@@ -155,7 +155,14 @@
     border:1px solid var(--rule);margin-top:var(--s3)}
   @media(max-width:480px){.capgrid{grid-template-columns:1fr}}
   .capslot{background:var(--void);padding:20px 18px;display:grid;gap:12px;justify-items:start}
-  .capslot img{width:100%;aspect-ratio:1;object-fit:cover;filter:grayscale(1) contrast(1.05)}
+  .capslot img,.capslot video{width:100%;aspect-ratio:1;object-fit:cover;filter:grayscale(1) contrast(1.05);display:block;background:#000}
+  .capbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .linesmap{margin-top:4px;font-family:'Fragment Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+  .linesmap:hover{color:var(--amber)}
+  .palmobs{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:14px 0 18px;font-size:14px;line-height:1.55;color:var(--dust)}
+  .palmobs .mono{color:var(--faint);padding-top:3px}
+  .palmobs .q{color:var(--amber)}
+  @media(max-width:480px){.palmobs{grid-template-columns:1fr;gap:4px}.palmobs .mono{margin-top:8px}}
   .visiongrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:var(--s3)}
   .visiongrid img{width:100%;aspect-ratio:1;object-fit:cover;border:1px solid var(--rule)}
   .filelb{display:inline-block;border:1px solid var(--rule);color:var(--dust);
@@ -681,11 +688,11 @@
       <div class="seclb"><span class="mono">Let me see you</span></div>
       <p class="secsub">The chart says who you were born as. Your palm and face say who you&rsquo;ve become. Photos stay on this device unless you tap Read &mdash; then the image is sent to your own Claude to read.</p>
       <div class="capgrid">
-        <div class="capslot"><span class="mono">Your palm</span><img id="palmImg" alt="" hidden><label class="filelb">Add a photo<input type="file" id="palmIn" accept="image/*" hidden></label></div>
-        <div class="capslot"><span class="mono">Your face</span><img id="faceImg" alt="" hidden><label class="filelb">Add a photo<input type="file" id="faceIn" accept="image/*" hidden></label></div>
+        <div class="capslot"><span class="mono">Your palm</span><img id="palmImg" alt="" hidden><video id="palmCam" autoplay playsinline muted hidden></video><div class="capbtns"><button class="cbtn" id="palmCamBtn" type="button">Use camera</button><label class="filelb">Add a photo<input type="file" id="palmIn" accept="image/*" capture="environment" hidden></label></div><button class="linesmap" id="palmLines" type="button" hidden>Show the lines I found</button></div>
+        <div class="capslot"><span class="mono">Your face</span><img id="faceImg" alt="" hidden><video id="faceCam" autoplay playsinline muted hidden></video><div class="capbtns"><button class="cbtn" id="faceCamBtn" type="button">Use camera</button><label class="filelb">Add a photo<input type="file" id="faceIn" accept="image/*" capture="user" hidden></label></div></div>
       </div>
       <div class="fieldrow" style="margin-top:16px"><button class="cbtn" id="readBody">Read my palm &amp; face</button><span class="savednote" id="bodyNote">Add a palm or face photo first.</span></div>
-      <div id="palmReadBlk" hidden style="margin-top:20px"><div class="seclb"><span class="mono">What your palm says</span></div><p class="body" id="palmRead">&mdash;</p></div>
+      <div id="palmReadBlk" hidden style="margin-top:20px"><div class="seclb"><span class="mono">What your palm says</span></div><div class="palmobs" id="palmObs" hidden></div><p class="body" id="palmRead">&mdash;</p></div>
       <div id="faceReadBlk" hidden style="margin-top:20px"><div class="seclb"><span class="mono">What your face says</span></div><p class="body" id="faceRead">&mdash;</p></div>
     </div>
 
@@ -1086,8 +1093,97 @@
   function slot(inId,imgId,which){ var el=$(inId); if(!el)return;
     if(BODY[which]){ var im0=$(imgId); if(im0){ im0.src=BODY[which]; im0.hidden=false; } }
     el.addEventListener('change',function(){ var f=this.files&&this.files[0]; if(!f)return;
-      compressImg(f,768,0.72).then(function(durl){ if(!durl)return; BODY[which]=durl; var img=$(imgId); if(img){ img.src=durl; img.hidden=false; } bodySave(); refreshBodyBtn(); }); }); }
+      compressImg(f,(which==='palm'?1024:768),0.72).then(function(durl){ if(!durl)return; BODY[which]=durl; var img=$(imgId); if(img){ img.src=durl; img.hidden=false; } bodySave(); refreshBodyBtn(); }); }); }
   slot('palmIn','palmImg','palm'); slot('faceIn','faceImg','face'); refreshBodyBtn();
+  /* camera: live preview in the slot, one tap to capture; falls back to the photo picker (which opens the camera on phones) */
+  function camSlot(which){ var btn=$(which+'CamBtn'),v=$(which+'Cam'),img=$(which+'Img'),inp=$(which+'In'); if(!btn||!v)return;
+    var stream=null;
+    function stop(){ if(stream){ stream.getTracks().forEach(function(t){t.stop();}); stream=null; } v.srcObject=null; v.hidden=true; btn.textContent='Use camera'; btn.dataset.live=''; }
+    function shoot(){ var w=v.videoWidth,h=v.videoHeight; if(!w||!h)return;
+      var sc=Math.min(1,(which==='palm'?1024:768)/Math.max(w,h)),c=document.createElement('canvas'); c.width=Math.round(w*sc); c.height=Math.round(h*sc);
+      c.getContext('2d').drawImage(v,0,0,c.width,c.height); var durl=c.toDataURL('image/jpeg',0.72); stop();
+      BODY[which]=durl; if(img){ img.src=durl; img.hidden=false; } bodySave(); refreshBodyBtn(); }
+    btn.addEventListener('click',function(){
+      if(btn.dataset.live){ shoot(); return; }
+      if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ if(inp)inp.click(); return; }
+      btn.textContent='Opening camera\u2026';
+      navigator.mediaDevices.getUserMedia({video:{facingMode:which==='palm'?'environment':'user',width:{ideal:1280},height:{ideal:1280}},audio:false})
+        .then(function(st){ stream=st; v.srcObject=st; v.hidden=false; if(img)img.hidden=true; btn.textContent='Capture'; btn.dataset.live='1'; })
+        .catch(function(){ btn.textContent='Use camera'; if(inp)inp.click(); });
+    });
+    document.addEventListener('visibilitychange',function(){ if(document.hidden&&stream){ stop(); if(img&&BODY[which])img.hidden=false; } });
+  }
+  camSlot('palm'); camSlot('face');
+
+  /* palm lines map: pull the creases out of the photo so both you and the model can actually see them.
+     Grayscale -> local contrast (subtract a wide blur) -> keep only what is darker than its surroundings
+     (creases are dark valleys) -> normalise. Runs on-device in a few ms; sent alongside the photo. */
+  var PALMMAP=null;
+  function boxBlur(src,w,h,r){ var tmp=new Float32Array(w*h),out=new Float32Array(w*h),n=2*r+1,x,y,i,acc;
+    for(y=0;y<h;y++){ acc=0; for(x=-r;x<=r;x++)acc+=src[y*w+Math.min(w-1,Math.max(0,x))];
+      for(x=0;x<w;x++){ tmp[y*w+x]=acc/n; acc+=src[y*w+Math.min(w-1,x+r+1)]-src[y*w+Math.max(0,x-r)]; } }
+    for(x=0;x<w;x++){ acc=0; for(y=-r;y<=r;y++)acc+=tmp[Math.min(h-1,Math.max(0,y))*w+x];
+      for(y=0;y<h;y++){ out[y*w+x]=acc/n; acc+=tmp[Math.min(h-1,y+r+1)*w+x]-tmp[Math.max(0,y-r)*w+x]; } }
+    return out; }
+  function palmLinesMap(durl){ return new Promise(function(res){ var img=new Image(); img.onerror=function(){res(null);};
+    img.onload=function(){ setTimeout(function(){ try{
+      var w=img.width,h=img.height,c=document.createElement('canvas'); c.width=w; c.height=h; var cx=c.getContext('2d'); cx.drawImage(img,0,0);
+      var d=cx.getImageData(0,0,w,h),px=d.data,n=w*h,g=new Float32Array(n),lum=new Float32Array(n),i,S=Math.max(w,h);
+      /* green channel: creases are redder and darker than the skin around them, so green carries the most crease contrast */
+      for(i=0;i<n;i++){ g[i]=px[i*4+1]; lum[i]=0.299*px[i*4]+0.587*px[i*4+1]+0.114*px[i*4+2]; }
+      /* band-pass at crease width: darker than an ~8px neighbourhood, after killing 1px pore texture */
+      var fine=boxBlur(g,w,h,1), wide=boxBlur(g,w,h,Math.max(4,Math.round(S/96)));
+      /* hand mask: skin is the bright part; erode so the hand's outline against the background doesn't read as a line */
+      var lb=boxBlur(lum,w,h,4),mx=0; for(i=0;i<n;i++)if(lb[i]>mx)mx=lb[i];
+      var m=new Float32Array(n); for(i=0;i<n;i++)m[i]=lb[i]>mx*0.3?1:0;
+      var me=boxBlur(m,w,h,Math.round(S/60)); for(i=0;i<n;i++)m[i]=me[i]>0.98?1:0;
+      var resp=new Float32Array(n); for(i=0;i<n;i++){ var v=wide[i]-fine[i]; resp[i]=v>0?v*m[i]:0; }
+      /* oriented smoothing: average along 8 directions and keep the best — creases are long, pores and noise are not */
+      var L=6,o2=new Float32Array(n),dirs=[[1,0],[0,1],[1,1],[1,-1],[2,1],[1,2],[2,-1],[1,-2]],x,y,k,dd,sx,sy,cnt,sum,best,nx,ny,ln;
+      for(y=0;y<h;y++)for(x=0;x<w;x++){ i=y*w+x; if(!m[i])continue; best=0;
+        for(dd=0;dd<8;dd++){ nx=dirs[dd][0]; ny=dirs[dd][1]; ln=Math.sqrt(nx*nx+ny*ny); sum=0; cnt=0;
+          for(k=-L;k<=L;k++){ sx=Math.round(x+k*nx/ln); sy=Math.round(y+k*ny/ln); if(sx<0||sy<0||sx>=w||sy>=h)continue; sum+=resp[sy*w+sx]; cnt++; }
+          if(cnt&&sum/cnt>best)best=sum/cnt; }
+        o2[i]=best; }
+      /* stretch: everything below the 80th percentile of the hand is skin, the top 1.5% is full black */
+      var vals=[]; for(i=0;i<n;i+=3)if(m[i])vals.push(o2[i]); vals.sort(function(p,q){return p-q;});
+      var lo=vals[Math.floor(vals.length*0.8)]||0, top=vals[Math.floor(vals.length*0.985)]||1; if(top<=lo)top=lo+1;
+      for(i=0;i<n;i++){ var t=(o2[i]-lo)/(top-lo); t=t<0?0:t>1?1:t; t=Math.pow(t,0.9); var o=m[i]?Math.round(245-t*235):200; px[i*4]=px[i*4+1]=px[i*4+2]=o; px[i*4+3]=255; }
+      cx.putImageData(d,0,0); res(c.toDataURL('image/jpeg',0.72)); }catch(e){ res(null); } },0); };
+    img.src=durl; }); }
+  function refreshPalmMap(){ var b=$('palmLines'),img=$('palmImg'); if(!b)return; PALMMAP=null; b.hidden=true; b.dataset.on='';
+    if(!BODY.palm)return; palmLinesMap(BODY.palm).then(function(m){ if(!m||m.length>400000)return; PALMMAP=m; b.hidden=false; b.textContent='Show the lines I found'; }); }
+  if($('palmLines'))$('palmLines').addEventListener('click',function(){ var img=$('palmImg'); if(!PALMMAP||!img)return;
+    var on=!this.dataset.on; this.dataset.on=on?'1':''; img.src=on?PALMMAP:BODY.palm; this.textContent=on?'Show the photo':'Show the lines I found'; });
+  refreshPalmMap();
+  var _bodySave=bodySave; bodySave=function(){ _bodySave(); refreshPalmMap(); };
+
+  /* structured palm read: the model must observe each line before it interprets — no interpretation without evidence */
+  var PALM_PROMPT='Two images: first my palm photo, second the same palm with the creases enhanced (dark lines on light). Read them together like a palmist who actually looks. '+
+    'First OBSERVE, then READ. Use exactly this format, one item per line, labels in capitals:\n'+
+    'QUALITY: readable | partial | unreadable — then one short reason (light, blur, angle, crop).\n'+
+    'HAND: shape (square/long/wide palm, finger length, thumb angle) — what you can see.\n'+
+    'HEART: the top major line under the fingers — length (ends under index/middle/ring), curve (straight/curved), depth, breaks, branches, chained or clear. If not visible, say "not visible".\n'+
+    'HEAD: the middle line — start (joined to or apart from life line), slope (straight across/sloping to wrist), length, depth, breaks, forks.\n'+
+    'LIFE: the curve around the thumb — sweep (wide/close), length, depth, breaks, islands, sister lines.\n'+
+    'FATE: the vertical line up the centre — present or absent, start point, depth, breaks; if absent say so.\n'+
+    'OTHER: anything else visible (sun/mercury lines, bracelets, crosses, stars, grilles, marriage lines) or "nothing clear".\n'+
+    'READING: 4–6 sentences, warm, second person, specific to what you observed above and to my chart — how I love, how I think, my vitality, my path. Say "your heart line does X, so…" not generic palmistry. No disclaimers.\n'+
+    'If QUALITY is unreadable, still fill the labels with what little you see and make READING two sentences telling me exactly how to retake the photo.';
+  var PALM_LABELS=['QUALITY','HAND','HEART','HEAD','LIFE','FATE','OTHER','READING'];
+  function parsePalm(text){ var out={},cur=null,lines=String(text||'').split(/\r?\n/),i,m;
+    for(i=0;i<lines.length;i++){ var L=lines[i]; m=L.match(/^\s*\**\s*([A-Z]{3,9})\s*\**\s*[:—-]\s*(.*)$/);
+      if(m&&PALM_LABELS.indexOf(m[1])>=0){ cur=m[1]; out[cur]=(m[2]||'').trim(); }
+      else if(cur&&L.trim()){ out[cur]+=(out[cur]?' ':'')+L.trim(); } }
+    return out; }
+  function renderPalm(text){ var obs=$('palmObs'),el=$('palmRead'); var o=parsePalm(text);
+    if(!o.READING&&!o.HEART&&!o.HEAD&&!o.LIFE){ if(obs)obs.hidden=true; el.textContent=text; return; }
+    var rows=[['QUALITY','Photo'],['HAND','Hand'],['HEART','Heart line'],['HEAD','Head line'],['LIFE','Life line'],['FATE','Fate line'],['OTHER','Also']];
+    if(obs){ obs.innerHTML=rows.filter(function(r){return o[r[0]];}).map(function(r){ var bad=r[0]==='QUALITY'&&/unreadable|partial/i.test(o[r[0]]);
+      return '<span class="mono">'+r[1]+'</span><span'+(bad?' class="q"':'')+'>'+esc(o[r[0]])+'</span>'; }).join(''); obs.hidden=false; }
+    el.textContent=o.READING||'';
+  }
+  ['palm'].forEach(function(w){ if(!BODY[w])return; try{ var c=JSON.parse(localStorage.getItem('prophexy.bodyread::'+pid+'::'+w)); if(c&&c.day===tk()&&c.text)renderPalm(c.text); }catch(e){} });
   ['palm','face'].forEach(function(w){ if(!BODY[w])return; try{ var c=JSON.parse(localStorage.getItem('prophexy.bodyread::'+pid+'::'+w)); if(c&&c.day===tk()&&c.text){ var el=$(w+'Read'),blk=$(w+'ReadBlk'); if(el&&blk){ el.textContent=c.text; blk.hidden=false; } } }catch(e){} });
 
   var HAND={Fire:'a Fire hand — warm, driven, quick to act on instinct',Water:'a Water hand — sensitive, intuitive, feeling its way',Earth:'an Earth hand — practical, solid, happiest building something real',Metal:'an Air hand — sharp-minded, communicative, restless in the head',Wood:'a growing hand — reaching, patient, steady as it climbs'};
@@ -1099,11 +1195,12 @@
     if(!aiReady()||AIMODE==='local'){ el.textContent=computed; return; }
     el.innerHTML=eyeLoader('reading your '+which+'…');
     var prompt=(which==='palm'
-      ? 'This is a photo of my palm. Read it for me as a palmist would, in 3–4 plain sentences. Look at the major lines (heart, head, life, and fate if visible) and the hand shape, and tell me what they suggest about how I love, how I think, and how I move through life. Warm, specific, second person, no disclaimers about it being for entertainment.'
+      ? PALM_PROMPT
       : 'This is a photo of my face. Read it for me the way a face reader (physiognomy) would, in 3–4 plain sentences. Read the three zones — forehead, midface, jaw and chin — and any notable features, and tell me what they suggest about my temperament and how I move through life. Warm, specific, second person, no disclaimers.');
     (async function(){ var acc='';
-      try{ for await (var d of aiStream({system:sysPrompt(),messages:[{role:'user',content:prompt}],attachments:[{role:which,data:BODY[which]}],maxTokens:320})){ if(d&&d.text){ acc+=d.text; el.textContent=acc; } }
-        acc=acc.trim(); if(acc){ el.textContent=acc; try{ localStorage.setItem('prophexy.bodyread::'+pid+'::'+which,JSON.stringify({day:tk(),text:acc})); }catch(e){} } else el.textContent=computed;
+      var att=[{role:which,data:BODY[which]}]; if(which==='palm'&&PALMMAP)att.push({role:'palm-lines',data:PALMMAP});
+      try{ for await (var d of aiStream({system:sysPrompt(),messages:[{role:'user',content:prompt}],attachments:att,maxTokens:(which==='palm'?640:320)})){ if(d&&d.text){ acc+=d.text; if(which==='palm')renderPalm(acc); else el.textContent=acc; } }
+        acc=acc.trim(); if(acc){ if(which==='palm')renderPalm(acc); else el.textContent=acc; try{ localStorage.setItem('prophexy.bodyread::'+pid+'::'+which,JSON.stringify({day:tk(),text:acc})); }catch(e){} } else el.textContent=computed;
       }catch(e){ el.textContent=computed; } })(); }
   if($('readBody'))$('readBody').addEventListener('click',function(){ readBodyOne('palm',$('palmRead'),$('palmReadBlk')); readBodyOne('face',$('faceRead'),$('faceReadBlk')); });
 
