@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900&family=Fragment+Mono&display=swap">
+<link rel="stylesheet" href="vision.css">
 <style>
   :root{
     --void:#000; --ink:#f5f5fc; --dust:#dcdce4; --faint:#9c9ca8;
@@ -572,6 +573,7 @@
 
 <nav class="snav" aria-label="Sections"><div class="snavin" id="snav">
   <a class="stab on" href="#s-tonight">Tonight</a>
+  <a class="stab" href="#s-tomorrow">Tomorrow ✦</a>
   <a class="stab" href="#s-move">Move</a>
   <a class="stab" href="#s-life">Your life</a>
   <a class="stab" href="#s-why">Why</a>
@@ -630,10 +632,22 @@
       </div>
     </div>
     <p class="body" id="lede">One honest paragraph about your day lands here.</p>
+    <a class="tomorrow-tease" href="#s-tomorrow">See tomorrow, drawn in 3D <span aria-hidden="true">↗</span></a>
     <div class="evidence" id="evidence"></div>
     <div class="askrow"><input id="askQ" placeholder="Ask me anything about today&hellip;"><button id="askGo">Ask</button></div>
     <p class="movenote" id="askNote">A decision, a person, a fear — I answer against your whole chart.</p>
     <div id="askThread"></div>
+  </section>
+
+  <section class="tomorrow-section" id="s-tomorrow" aria-labelledby="tomorrow-title">
+    <div class="tomorrow-overline mono"><span class="dot lit"></span> The next local day <span id="tomorrow-date"></span></div>
+    <div class="tomorrow-title-row"><h2 class="display" id="tomorrow-title">Tomorrow,<br><em>drawn.</em></h2><p id="tomorrow-for"></p></div>
+    <div class="tomorrow-stage">
+      <div class="tomorrow-cosmos" id="tomorrow-cosmos"><canvas id="tomorrow-canvas" aria-hidden="true"></canvas><div class="tomorrow-fallback" id="tomorrow-fallback" hidden><span>◐</span><p>The sky is still readable below.</p></div><span class="tomorrow-coordinate top">THE SKY AT LOCAL NOON</span><span class="tomorrow-coordinate bottom">DRAG TO TURN · SELECT A PLANET</span></div>
+      <div class="tomorrow-reading"><span class="mono">01 / THE READING</span><h3 class="display" id="tomorrow-headline">Drawing the next day…</h3><p id="tomorrow-summary"></p><div class="tomorrow-rule"></div><span class="mono">THE SKY BEHIND IT</span><div class="tomorrow-planets" id="tomorrow-planets" role="group" aria-label="Inspect tomorrow's planets"></div><div id="tomorrow-planet-detail" aria-live="polite"></div><button id="tomorrow-motion" type="button" aria-pressed="false">Pause motion</button></div>
+    </div>
+    <div class="tomorrow-signals" id="tomorrow-signals"></div>
+    <p class="tomorrow-method" id="tomorrow-method"></p>
   </section>
 
   <section id="s-move">
@@ -1856,6 +1870,7 @@
 </script>
 <script src="sky.js"></script>
 <script src="life.js"></script>
+<script type="module" src="vision.js"></script>
 <script src="deck.js"></script>
 <script>
 /* ================= the old tarot — full interactive deck (ported) ================= */
