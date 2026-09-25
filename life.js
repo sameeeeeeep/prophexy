@@ -161,6 +161,7 @@
       return '- '+p.name+' ('+roleLabel(p.role).toLowerCase()+(p.pr?(', '+p.pr):'')+(p.vibe?', things are '+p.vibe:'')+')'+(p.note?(' — "'+String(p.note).slice(0,160)+'"'):'')+
         (r.sunSign?(' · Sun '+r.sunSign+', Moon likely '+r.moonSign+'; their Sun falls in my '+ord(r.overlay)+' house; '+(r.syn.length?('with me: '+r.syn.map(function(s){return 'their Sun '+s.a+' my '+s.k+' ('+s.t+')';}).join(', ')):'no tight contacts with my chart')+'; today for them: '+r.today.slice(0,2).map(function(x){return x.k;}).join(', ')):' · birthday unknown');
     }).join('\n'));
+    if(life.here&&life.here.place)L.push('I LIVE IN: '+life.here.place+' (born in '+(person.place||'?')+').');
     if(real(life.mind))L.push('ON MY MIND LATELY: "'+String(life.mind).slice(0,400)+'"');
     var yes=life.facts.filter(function(f){return f.v==='yes';}), part=life.facts.filter(function(f){return f.v==='partly';}), no=life.facts.filter(function(f){return f.v==='no';});
     if(yes.length)L.push('TRUE ABOUT ME (I confirmed): '+yes.slice(-10).map(function(f){return f.t;}).join(' | '));
@@ -622,6 +623,7 @@
     else if(!life.work)Q={k:'work',q:'What do your days mostly go into?',opts:['A job','My own business','Freelance','Studying','Between things']};
     else if(/relationship|married|seeing|complicated|engaged/i.test(life.love)&&!life.people.some(function(p){return p.role==='partner';}))Q={k:'partner',q:'What’s their name?',input:'Their first name'};
     else if(!life.asked_hard&&!life.people.some(function(p){return p.vibe==='tense';}))Q={k:'hard',q:'Who is the hardest person in your life right now?',input:'Their first name',roles:['Partner','Mother','Father','Sibling','Boss','Colleague','Friend','Ex']};
+    else if(!life.here&&!life.asked_here&&Math.abs(-now.getTimezoneOffset()/60-S.tzGuess(person.lat,person.lng))>=1)Q={k:'here',q:'Where do you live now?',input:'City'};
     else if(!life.mind)Q={k:'mind',q:'What do you keep thinking about lately?',input:'A decision, a person, a worry, a hope'};
     if(!Q)return;
     var el=document.createElement('div'); el.id='oneQ'; el.className='oneq';
@@ -631,7 +633,7 @@
       (Q.input?'<div class="row oqrow"><input class="lin" id="oqIn" placeholder="'+esc(Q.input)+'" autocomplete="off"><button type="button" class="cbtn" id="oqGo">Tell me</button></div>':'')+
       '<button type="button" class="llink" id="oqSkip">Skip</button>';
     le.parentNode.insertBefore(el,le.nextSibling);
-    function done(){ save(LK,life); reads=life.people.map(readPerson); renderAll(); if(window.__lifeHero&&!(load('prophexy.daily::'+pid,{}).src||'').match(/switchboard|local/))window.__lifeHero();
+    function done(){ save(LK,life); reads=life.people.map(readPerson); renderAll(); renderTiming(); if(window.__lifeHero&&!(load('prophexy.daily::'+pid,{}).src||'').match(/switchboard|local/))window.__lifeHero();
       if(PX.aiReady()&&window.__readNow){ try{localStorage.removeItem('prophexy.daily::'+pid);}catch(e){} window.__readNow(); } askNext(); }
     if(Q.opts)el.querySelectorAll('.chips:not(#oqRole) .chip').forEach(function(c){ c.addEventListener('click',function(){ life[Q.k]=c.dataset.v; done(); }); });
     var role='';
@@ -641,10 +643,15 @@
         else if(Q.k==='hard'){ var rk='other'; ROLES.forEach(function(r){ if(r[1]===role)rk=r[0]; });
           var ex=life.people.filter(function(p){return p.name.toLowerCase()===v.toLowerCase();})[0];
           if(ex)ex.vibe='tense'; else life.people.push({name:v,role:rk,vibe:'tense'}); life.asked_hard=1; }
+        else if(Q.k==='here'){ life.asked_here=1; $('oqGo').disabled=true;
+          var fin=function(h){ life.here=h; done(); };
+          fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(v)).then(function(r){return r.json();})
+            .then(function(a){ var h=a&&a[0]; fin(h?{lat:+h.lat,lng:+h.lon,place:v}:{place:v}); }).catch(function(){ fin({place:v}); });
+          return; }
         else life[Q.k]=v;
         done(); };
       $('oqGo').addEventListener('click',go); $('oqIn').addEventListener('keydown',function(e){ if(e.key==='Enter')go(); }); }
-    $('oqSkip').addEventListener('click',function(){ if(Q.k==='hard')life.asked_hard=1; else if(Q.k==='partner')life.people.push({name:'my partner',role:'partner'}); else life[Q.k]='(skipped)'; save(LK,life); askNext(); });
+    $('oqSkip').addEventListener('click',function(){ if(Q.k==='hard')life.asked_hard=1; else if(Q.k==='here')life.asked_here=1; else if(Q.k==='partner')life.people.push({name:'my partner',role:'partner'}); else life[Q.k]='(skipped)'; save(LK,life); askNext(); });
   }
   askNext();
 
@@ -659,8 +666,8 @@
     return {rise:new Date(base+(noon-4*ha)*60000), set:new Date(base+(noon+4*ha)*60000)};
   }
   function hm(d){ var h=d.getHours(), m=d.getMinutes(); return ((h%12)||12)+':'+(m<10?'0':'')+m+' '+(h<12?'AM':'PM'); }
-  (function(){
-    var lat=person.lat!=null?person.lat:28.61, lng=person.lng!=null?person.lng:77.21;
+  function renderTiming(){
+    var H=(life.here&&life.here.lat!=null)?life.here:person, lat=H.lat!=null?H.lat:28.61, lng=H.lng!=null?H.lng:77.21, where=(life.here&&life.here.place)||person.place;
     var st=sunTimes(now,lat,lng), nx=new Date(now.getTime()+86400000), st2=sunTimes(nx,lat,lng);
     var CHAL=['Saturn','Jupiter','Mars','Sun','Venus','Mercury','Moon'], DAYR=['Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn'];
     var dayLen=(st.set-st.rise)/12, nightLen=(st2.rise-st.set)/12, start=CHAL.indexOf(DAYR[now.getDay()]), hours=[];
@@ -678,10 +685,11 @@
     var rows=[];
     if(best)rows.push(['Best stretch · '+hm(best.a)+' – '+hm(best.b),'This is '+PH[best.p]+'. It’s the right hour for today’s move'+(mv?(': '+mv.charAt(0).toLowerCase()+mv.slice(1)):'.')]);
     var worst=hours.filter(function(h){ return h.b>now&&h.p==='Saturn'&&h.a.getHours()>=8&&h.a.getHours()<22; })[0];
-    rows.push(['Let it pass · '+hm(rk.a)+' – '+hm(rk.b),'In Indian timekeeping this stretch is called Rahu kaal — a poor time to start anything new. Worked out from today’s sunrise ('+hm(st.rise)+') and sunset ('+hm(st.set)+')'+(person.place&&person.place!=='—'?(' in '+person.place):'')+'.']);
+    rows.push(['Let it pass · '+hm(rk.a)+' – '+hm(rk.b),'In Indian timekeeping this stretch is called Rahu kaal — a poor time to start anything new. Worked out from today’s sunrise ('+hm(st.rise)+') and sunset ('+hm(st.set)+')'+(where&&where!=='—'?(' in '+where):'')+'.']);
     if(worst&&(!best||worst.a>best.b||worst.b<best.a))rows.push(['Keep it light · '+hm(worst.a)+' – '+hm(worst.b),'Saturn’s hour — fine for focused work, bad for asking anyone for anything.']);
     tr.innerHTML=rows.map(function(r){ return '<div class="exp2"><span class="et">'+esc(r[0])+'</span><span class="ed">'+esc(r[1])+'</span></div>'; }).join('');
-  })();
+  }
+  renderTiming();
   renderAll();
   /* hand the ritual page what it needs: your houses and the full reading context */
   save('prophexy.chart::'+pid,{asc:ascIdx});
