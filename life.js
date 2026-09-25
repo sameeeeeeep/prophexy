@@ -572,6 +572,45 @@
     cells.forEach(function(c,i){ var w=week[i+1]; if(!w)return; var ppl=reads.filter(function(x){ return (ROLEDOM[x.p.role]||'friends')===w.dom; }).map(function(x){return x.first;});
       var sp=document.createElement('span'); sp.className='wlife'; sp.textContent=(w.dom?DOM[w.dom].label:'You')+(ppl.length?(' · '+ppl[0]):''); c.appendChild(sp); });
   })();
+
+  /* ============ tonight's remedy: aimed at your actual pressure point ============ */
+  (function(){
+    var rb=$('rembecause'), rh=$('remhead'), rn=$('remnote'); if(!rb||!rh||!rn)return;
+    var REMP={
+      Saturn:{why:'Saturn is testing',act:function(N){return 'Six rounds of slow breathing, then write '+(N?N+' ':'')+'one honest line you won’t send yet.';},note:'Saturn rewards patience, not force. Say Om Sham Shanaishcharaya Namah eleven times, and on Saturday evening light a small lamp for it.'},
+      Rahu:{why:'Rahu is stirring up',act:function(N){return 'Ten minutes with your phone in another room'+(N?', then decide what you actually want from '+N:'')+'.';},note:'Rahu feeds on restlessness. Say Om Ram Rahave Namah eighteen times before sleep, and keep tonight simple.'},
+      Ketu:{why:'Ketu is pulling you away from',act:function(N){return 'Name one thing you are ready to stop carrying'+(N?' about '+N:'')+', out loud.';},note:'Ketu is about letting go. A short Ganesha prayer, Om Gam Ganapataye Namah, clears the way.'},
+      Mars:{why:'Mars is heating up',act:function(N){return 'Move your body hard for twenty minutes before you talk to '+(N||'anyone')+' tonight.';},note:'Burn the heat off first. The Hanuman Chalisa once, slowly, turns it into courage instead of a fight.'},
+      Jupiter:{why:'Jupiter is opening',act:function(N){return 'Write down three things that are already going right'+(N?' with '+N:'')+'.';},note:'Jupiter grows what you notice. Om Gurave Namah, nine times, with thanks.'}
+    };
+    var hard=reads.filter(function(r){ return r.p.vibe==='tense'||r.p.vibe==='complicated'; })[0];
+    var dk=hard?(ROLEDOM[hard.p.role]||'friends'):null;
+    var pick=null, W={Saturn:5,Rahu:4,Mars:3,Ketu:3,Jupiter:1};
+    transits.forEach(function(t){ if(!REMP[t.b]||!t.dom)return; var sc=(W[t.b]||0)+(t.dom===dk?6:0)+(reads.some(function(r){return (ROLEDOM[r.p.role]||'friends')===t.dom;})?1:0);
+      if(!pick||sc>pick.sc)pick={t:t,sc:sc}; });
+    if(!pick)return;
+    var t=pick.t, R=REMP[t.b], who=(hard&&t.dom===dk)?hard:reads.filter(function(r){return (ROLEDOM[r.p.role]||'friends')===t.dom;})[0];
+    var AREA={love:'your relationship',family:'things at home',work:'your work',friends:'your friendships',money:'your money',you:'you'}[t.dom];
+    rb.textContent='Because '+R.why+' '+(who?('things with '+who.first):AREA);
+    rh.textContent=R.act(who?who.first:'');
+    rn.textContent=R.note;
+  })();
+
+  /* ============ the week: strongest / quietest from your chart, not just the numbers ============ */
+  (function(){
+    var cells=document.querySelectorAll('#week .wd'), wn=$('weeknote'); if(!cells.length||!wn)return;
+    var GOODH={1:1,10:1.5,11:1.5,5:1,9:0.5,2:0.5}, BADH={8:-1,12:-1.5,6:-0.5};
+    var benefic=transits.filter(function(t){return t.b==='Jupiter'||t.b==='Venus';}).map(function(t){return t.h;});
+    var heavy=transits.filter(function(t){return t.b==='Saturn'||t.b==='Rahu';}).map(function(t){return t.h;});
+    var sc=[], SD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    cells.forEach(function(c,i){ var w=week[i+1]; if(!w)return; var v=(GOODH[w.h]||0)+(BADH[w.h]||0)+(benefic.indexOf(w.h)>=0?2:0)+(heavy.indexOf(w.h)>=0?-1:0)+(c.classList.contains('best')?1:0)+(c.classList.contains('dim')?-0.5:0);
+      sc.push({c:c,w:w,v:v}); });
+    if(!sc.length)return;
+    var best=sc.reduce(function(m,x){return x.v>m.v?x:m;}), worst=sc.reduce(function(m,x){return x.v<m.v?x:m;});
+    cells.forEach(function(c){ c.classList.remove('best','dim'); }); best.c.classList.add('best'); if(worst!==best)worst.c.classList.add('dim');
+    var bd=SD[best.w.d.getDay()], wd=SD[worst.w.d.getDay()];
+    wn.textContent='Strongest '+bd+' — the Moon is in your '+ord(best.w.h)+' house, '+HOUSE[best.w.h]+'. Quietest '+wd+' — '+HOUSE[worst.w.h]+'. Hold the big ask for '+bd+'.';
+  })();
   renderAll();
   /* hand the ritual page what it needs: your houses and the full reading context */
   save('prophexy.chart::'+pid,{asc:ascIdx});
