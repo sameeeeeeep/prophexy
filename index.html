@@ -631,6 +631,7 @@
   </div>
 </div>
 
+<script src="sky.js?v=3"></script>
 <div class="page">
 
   <section class="hero" id="s-tonight">
@@ -909,9 +910,11 @@
 
   var jd=now.getTime()/86400000+2440587.5, fr=((jd-2451550.1)/29.530588853)%1; if(fr<0)fr+=1;
   var age=fr*29.530588853, illum=Math.round((1-Math.cos(fr*2*Math.PI))/2*100);
-  var phase=age<1.85?'New moon':age<5.54?'Waxing crescent':age<9.23?'First quarter':age<12.91?'Waxing gibbous':age<16.61?'Full moon':age<20.30?'Waning gibbous':age<23.99?'Last quarter':age<27.68?'Waning crescent':'New moon';
   var d0=jd-2451545.0, mlon=((218.316+13.176396*d0)%360+360)%360;
   var slon=((280.46+0.9856474*d0)%360+360)%360;
+  /* the accurate engine, when it's loaded (it is, before this script): real Moon/Sun, phase from their angle */
+  if(window.PXSky){ var _p=PXSky.positions(now); mlon=_p.Moon; slon=_p.Sun; var _el=PXSky.rev(mlon-slon); fr=_el/360; age=fr*29.530588853; illum=Math.round((1-Math.cos(_el*Math.PI/180))/2*100); }
+  var phase=age<1.85?'New moon':age<5.54?'Waxing crescent':age<9.23?'First quarter':age<12.91?'Waxing gibbous':age<16.61?'Full moon':age<20.30?'Waning gibbous':age<23.99?'Last quarter':age<27.68?'Waning crescent':'New moon';
   var SIGNS=['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
   var msign=SIGNS[Math.floor(mlon/30)], tsign=SIGNS[Math.floor(slon/30)], waning=fr>0.5;
   window.addEventListener('DOMContentLoaded',function(){var sh=$('moonshade');
@@ -1583,7 +1586,7 @@
       } else throw e;
     }
   }
-  var CORE='Write my reading for today as a confident forecast — commit to it. Predict what the day holds and how it will land, plainly and specifically: where you can, name a time of day (morning, mid-afternoon, after dark), a kind of moment, or a person-shaped situation. Do NOT hedge — avoid "maybe", "might", "probably", "you may", "tends to", "could", "you’ll likely"; at most ONE soft word in the whole reading. State the day. Open with ONE short, vivid headline on its own line — at most 7 words — that captures today with an image or a stance; do NOT start it with "Expect", and never generic (aim for lines like "The day pulls you home." or "You can push today, and win."). Then a blank line, then two short paragraphs that read my day to me with conviction: ground the day in something concrete — a likely moment, a domain (a message, money, a person, work, rest, a decision), a time of day — so it reads written for today, not any day. Say what happens, what I notice, how it lands. This is a reading, NOT advice — describe, don’t instruct; never say "you should". Keep it simple: short sentences, plain everyday words like texting a friend. No poetic phrases (nothing like "inward gravity"), no jargon, no emojis. If you know the people in my life, the reading is about THEM too: name at least one of them and say what specifically happens with them today, and land the day on the part of my life the Moon is in today. At the very end, on its own line, write DO: then one small concrete thing to do today.';
+  var CORE='Write my reading for today as a confident forecast — commit to it. Predict what the day holds and how it will land, plainly and specifically: where you can, name a time of day (morning, mid-afternoon, after dark), a kind of moment, or a person-shaped situation. Do NOT hedge — avoid "maybe", "might", "probably", "you may", "tends to", "could", "you’ll likely"; at most ONE soft word in the whole reading. State the day. Open with ONE short, vivid headline on its own line — at most 7 words — that captures today with an image or a stance; do NOT start it with "Expect", and never generic (aim for lines like "The day pulls you home." or "You can push today, and win."). Then a blank line, then two short paragraphs that read my day to me with conviction: ground the day in something concrete — a likely moment, a domain (a message, money, a person, work, rest, a decision), a time of day — so it reads written for today, not any day. Say what happens, what I notice, how it lands. This is a reading, NOT advice — describe, don’t instruct; never say "you should". Keep it simple: short sentences, plain everyday words like texting a friend. No poetic phrases (nothing like "inward gravity"), no jargon, no emojis. No astrology in the reading itself: no planet names, signs, moon phases, houses or numerology numbers — the reasons are shown separately; just say what happens. If you know the people in my life, the reading is about THEM too: name at least one of them and say what specifically happens with them today, and land the day on the part of my life the Moon is in today. At the very end, on its own line, write DO: then one small concrete thing to do today.';
   function sysPrompt(){
     var L=[];
     L.push('You are Prophexy, a personal oracle instrument. Speak in first person as the instrument. Plain, warm, specific. Never generic, no emojis.');
@@ -1883,8 +1886,7 @@
   });
 })();
 </script>
-<script src="sky.js?v=2"></script>
-<script src="life.js?v=21"></script>
+<script src="life.js?v=23"></script>
 <script type="module" src="vision.js"></script>
 <script src="deck.js"></script>
 <script>

@@ -158,7 +158,7 @@
     if(real(life.love))L.push('LOVE STATUS: '+life.love+'.');
     if(real(life.work)||life.workWhat)L.push('WORK: '+[real(life.work),life.workWhat].filter(Boolean).join(' — ')+'.');
     if(reads.length)L.push('MY PEOPLE:\n'+reads.map(function(r){ var p=r.p;
-      return '- '+p.name+' ('+roleLabel(p.role).toLowerCase()+(p.pr?(', '+p.pr):'')+(p.vibe?', things are '+p.vibe:'')+')'+(p.note?(' — "'+String(p.note).slice(0,160)+'"'):'')+
+      return '- '+p.name+' ('+roleLabel(p.role).toLowerCase()+((p.pr||{mother:'she/her',father:'he/him'}[p.role])?(', '+(p.pr||{mother:'she/her',father:'he/him'}[p.role])):'')+(p.vibe?', things are '+p.vibe:'')+')'+(p.note?(' — "'+String(p.note).slice(0,160)+'"'):'')+
         (r.sunSign?(' · Sun '+r.sunSign+', Moon likely '+r.moonSign+'; their Sun falls in my '+ord(r.overlay)+' house; '+(r.syn.length?('with me: '+r.syn.map(function(s){return 'their Sun '+s.a+' my '+s.k+' ('+s.t+')';}).join(', ')):'no tight contacts with my chart')+'; today for them: '+r.today.slice(0,2).map(function(x){return x.k;}).join(', ')):' · birthday unknown');
     }).join('\n'));
     if(life.here&&life.here.place)L.push('I LIVE IN: '+life.here.place+' (born in '+(person.place||'?')+').');
@@ -170,7 +170,7 @@
     return L.join('\n');
   }
   /* sysPrompt() calls this, so every reading, answer and card draw knows your life */
-  window.__lifeContext=function(){ var p=peopleContext(); return (p?('MY LIFE (what I have told you):\n'+p+'\n'):'')+'MY CHART:\n'+chartContext(); };
+  window.__lifeContext=function(){ var p=peopleContext(); return (p?('PRONOUNS: use he/she for one of my people only if listed below; otherwise their name or they/them — never guess from a name.\nMY LIFE (what I have told you):\n'+p+'\n'):'')+'MY CHART:\n'+chartContext(); };
   window.__lifeHas=hasLife;
   window.__lifePrompts=function(){ return {areas:areaPrompt(),hyp:hypPrompt()}; };
 
