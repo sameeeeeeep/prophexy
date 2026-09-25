@@ -1357,20 +1357,26 @@
     function enrich(r){ if(!aiReady())return; var el=$('cmpVR'),computed=el.textContent;
       var prompt='Give a compatibility reading between two people, 4–5 plain sentences, warm and specific, addressed to me ('+A.name+') in second person. '+
         'Us as '+r.L.noun+'. Me: Sun '+A.sun+', Chinese '+A.animal+', life path '+A.life+'. Them ('+B.name+'): Sun '+B.sun+', Chinese '+B.animal+', life path '+B.life+'. '+
-        'Signals: '+r.e.t+' '+r.c.t+' '+r.n.t+' Overall about '+r.pct+'% — "'+r.head+'". '+
+        'Signals: '+r.e.t+' '+r.c.t+' '+r.n.t+' Overall about '+r.pct+'% — "'+r.head+'". '+(B.life?(B.life+' Read THIS relationship as it actually is right now, not a generic pairing — say what is really going on between us and what shifts next. '):'')+
         'Weave the systems together (do not list them), focus on '+r.L.ask+', name the one real strength and the one real watch-out, and land on the same overall verdict. Be DEFINITIVE — commit to a clear verdict in the first sentence (does this work, will it last, is it worth it) and say it plainly; no hedging ("maybe / might / could / probably"). No disclaimers.';
       el.innerHTML=eyeLoader('reading the two of you…');
       (async function(){ var acc=''; try{ for await(var d of aiStream({system:sysPrompt(),messages:[{role:'user',content:prompt}],maxTokens:360})){ if(d&&d.text){acc+=d.text; el.textContent=acc;} } if(!acc.trim())el.textContent=computed; }catch(e){ el.textContent=computed; } })();
     }
     function renderWho(){ var others=people.filter(function(p){return p.id!==pid;});
-      var html=others.map(function(p){ return '<button class="cmp-p" type="button" data-id="'+p.id+'"><span class="nm">'+esc(p.name)+'</span><span class="mt">'+esc(p.dob||'')+(p.place?(' · '+esc(p.place)):'')+'</span></button>'; }).join('');
+      /* the people from your life come first — no re-typing Priya to read the two of you */
+      var RMAP={partner:'relationship',ex:'relationship',mother:'family',father:'family',sibling:'family',child:'family',relative:'family',boss:'coworkers',colleague:'coworkers',report:'coworkers',client:'business',friend:'friends'};
+      try{ var lf=JSON.parse(localStorage.getItem('prophexy.life::'+pid))||{}; (lf.people||[]).forEach(function(lp,i){ if(!lp.dob)return;
+        others.unshift({id:'life:'+i,name:lp.name,dob:lp.dob,place:'',rel:RMAP[lp.role]||'friends',role:lp.role,vibe:lp.vibe,note:lp.note}); }); }catch(e){}
+      var html=others.map(function(p){ return '<button class="cmp-p" type="button" data-id="'+p.id+'"><span class="nm">'+esc(p.name)+'</span><span class="mt">'+(p.role?esc(p.role)+(p.vibe?(' · '+esc(p.vibe)):''):(esc(p.dob||'')+(p.place?(' · '+esc(p.place)):'')))+'</span></button>'; }).join('');
       html+='<button class="cmp-p" type="button" data-id="__new"><span class="nm">Someone new</span><span class="mt">add a name + date</span></button>';
       $('cmpWho').innerHTML=html;
       [].slice.call($('cmpWho').querySelectorAll('.cmp-p')).forEach(function(btn){ btn.addEventListener('click',function(){
         $('cmpWho').querySelectorAll('.cmp-p').forEach(function(o){o.classList.remove('on');}); btn.classList.add('on');
         if(btn.dataset.id==='__new'){ $('cmpNew').hidden=false; B=null; $('cmpGo').disabled=true; $('cmpNote').textContent='Enter their name and date, then Use them.'; return; }
         $('cmpNew').hidden=true; var p=others.filter(function(x){return x.id===btn.dataset.id;})[0]; if(!p)return;
-        B=pdata(p.dob,String(p.name||'').split(/\s+/)[0]); $('cmpGo').disabled=false; $('cmpNote').textContent=''; }); });
+        B=pdata(p.dob,String(p.name||'').split(/\s+/)[0]); B.life=p.role?('They are my '+p.role+(p.vibe?('; things are '+p.vibe+' between us'):'')+(p.note?('; in my words: "'+p.note+'"'):'')+'.'):'';
+        if(p.rel){ var rb=$('cmpRel').querySelector('[data-r="'+p.rel+'"]'); if(rb){ $('cmpRel').querySelectorAll('button').forEach(function(o){o.classList.remove('on');}); rb.classList.add('on'); REL=p.rel; } }
+        $('cmpGo').disabled=false; $('cmpNote').textContent=''; }); });
     }
     renderWho();
     $('cmpAdd').addEventListener('click',function(){ var nm=($('cmpName').value||'').trim(),db=$('cmpDob').value||'1990-06-15';
