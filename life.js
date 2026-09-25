@@ -411,5 +411,36 @@
     });
   }
 
+
+  /* ============ the computed hero: today, from your chart and your people (not a number bucket) ============ */
+  var HEADM={1:'A day that’s about you',2:'A day about money',3:'A day of messages and errands',4:'A day that pulls you home',5:'A lighter day, for fun and love',6:'A heads-down work day',7:'A day about one person',8:'A day of deep feelings',9:'A day your mind goes far',10:'A day work notices you',11:'A day for your people',12:'A quiet day, for rest'};
+  var FORH={1:'Today is for you — how you feel, how you come across, what you want next.',2:'Today is for money and the things you own — what comes in, what goes out, what it is all worth to you.',3:'Today is for the small stuff that keeps life moving — replies, calls, errands, a sibling or a neighbour.',4:'Today is for home and family.',5:'Today is for the lighter side of life — romance, fun, play, anything you do just because you like it.',6:'Today is for getting through the list — work, chores, the people you work next to, your body.',7:'Today is for one other person — your partner, or someone you deal with face to face.',8:'Today is for what sits under the surface — deeper feelings, shared money, things you keep private.',9:'Today is for the bigger picture — a plan, a trip, something you want to learn or believe in.',10:'Today is for your work and how people above you see it.',11:'Today is for your people — friends, your circle, the groups you belong to.',12:'Today is for rest and letting things settle.'};
+  var MOVEH={1:'Take one hour that is only yours, and decide one thing you want next.',2:'Look at the one number you have been avoiding.',3:'Reply to the message you keep leaving for later.',4:'Call home, just to check in.',5:'Do one thing today purely because it is fun.',6:'Finish the task that has sat longest on your list.',7:'Give one person your full attention for an hour.',8:'Say the true thing you have been keeping to yourself, to one person.',9:'Write down the bigger plan on one page.',10:'Send the piece of work you have been polishing too long.',11:'Message the friend you have not heard from.',12:'Go to bed an hour early.'};
+  function moveFor(r,dk){ var N=r.first, role=r.p.role;
+    if(role==='partner')return 'Give '+N+' one hour tonight with no phone between you.';
+    if(role==='ex')return 'Leave the message to '+N+' in drafts. Look at it again tomorrow.';
+    if(dk==='family')return 'Call '+N+' — not for anything, just to talk.';
+    if(role==='boss')return 'Tell '+N+' plainly what you need from them this week.';
+    if(dk==='work')return 'Settle one open thing with '+N+', in writing.';
+    if(dk==='friends')return 'Message '+N+' first. Don’t wait for them.';
+    return 'Make time for '+N+' today.'; }
+  window.__lifeHero=function(){
+    var dk=domOf(moonH), hl=HEADM[moonH], L=[FORH[moonH]];
+    var inArea=reads.filter(function(r){ return (ROLEDOM[r.p.role]||'friends')===dk; });
+    var loud=reads.filter(function(r){ return r.today&&r.today[0].w>=3; }).sort(function(a,b){return b.today[0].w-a.today[0].w;});
+    var focus=inArea[0]||loud[0]||null;
+    if(focus){ L.push(focus.today?focus.today[0].t.replace(/\.$/,'')+(focus.today[0].w>=2?', and you’ll feel it.':'.'):(focus.first+' is likely to be on your mind today.'));
+      if(focus.p.vibe==='tense'||focus.p.vibe==='complicated')L.push('Things have been '+focus.p.vibe+' between you, so small things will land bigger than they are.'); }
+    var slow=transits.filter(function(t){ return (t.b==='Saturn'||t.b==='Jupiter'||t.b==='Rahu')&&t.dom===dk; })[0];
+    if(slow)L.push(EFF[slow.b][dk][1]);
+    else if(loud[0]&&loud[0]!==focus)L.push(loud[0].today[0].t);
+    var e0=events.filter(function(e){ return e.dom===dk&&(e.d-now)<21*86400000; })[0];
+    if(e0){ var ep=evPlain(e0); L.push('Around '+fmt(e0.d)+', '+ep.charAt(0).toLowerCase()+ep.slice(1)); }
+    var h=$('hl'), le=$('lede'), mv=$('move');
+    if(h)h.textContent=hl; if(le)le.textContent=L.join(' ');
+    if(mv)mv.textContent=focus?moveFor(focus,dk):MOVEH[moonH];
+    return true;
+  };
+  (function(){ var d=load('prophexy.daily::'+pid,null); if(!(d&&d.day===PX.tk()&&d.src&&d.src!=='computed'))window.__lifeHero(); })();
   renderAll();
 })();

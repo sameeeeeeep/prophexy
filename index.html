@@ -1610,6 +1610,7 @@
     $('kick').innerHTML='<b>Tonight&rsquo;s reading</b> · computed';
     $('hl').textContent=HL[pd]||'The day is being read.';
     $('lede').textContent=MEANING[pd]||MEANING[5];
+    if(window.__lifeHero)window.__lifeHero();
     updateAIUI();
   }
   function loadLocalThenRead(){
@@ -1868,8 +1869,8 @@
   });
 })();
 </script>
-<script src="sky.js"></script>
-<script src="life.js"></script>
+<script src="sky.js?v=2"></script>
+<script src="life.js?v=3"></script>
 <script type="module" src="vision.js"></script>
 <script src="deck.js"></script>
 <script>
