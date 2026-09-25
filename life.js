@@ -523,5 +523,33 @@
       life.facts.push({a:'Reading',t:(kind==='no'?'Wrong about my day ('+PX.tk()+'): ':'Right about my day ('+PX.tk()+'): ')+t,v:kind,d:PX.tk()}); save(LK,life);
       $('calTxt').value=''; $('calNote').textContent='Kept. The next reading knows.'; });
   })();
+
+  /* ============ the Chinese chart: day master (BaZi), this year, your people's animals ============ */
+  var ANI=['Rat','Ox','Tiger','Rabbit','Dragon','Snake','Horse','Goat','Monkey','Rooster','Dog','Pig'];
+  function cyear(y,m,d){ return y-((m<2||(m===2&&d<4))?1:0); }
+  function animalOf(y,m,d){ return ANI[((cyear(y,m,d)-4)%12+12)%12]; }
+  var STEM=[['Yang','Wood','a tall tree — you grow straight up, stubbornly, and people shelter under you'],['Yin','Wood','a climbing vine — flexible, you find a way round anything and get where you want'],['Yang','Fire','the sun — warm, open, generous, and hard to ignore'],['Yin','Fire','a candle — you light up the people close to you and see what others miss'],['Yang','Earth','a mountain — steady, dependable, slow to move and hard to shake'],['Yin','Earth','a field — you nourish people and quietly make things grow'],['Yang','Metal','a blade — decisive, direct, you cut to what matters'],['Yin','Metal','a jewel — refined, exact, you shine under pressure'],['Yang','Water','the ocean — big, restless, you need to keep moving'],['Yin','Water','the rain — gentle, intuitive, you seep into everything']];
+  function jdn(y,m,d){ var a=Math.floor((14-m)/12), yy=y+4800-a, mm=m+12*a-3; return d+Math.floor((153*mm+2)/5)+365*yy+Math.floor(yy/4)-Math.floor(yy/100)+Math.floor(yy/400)-32045; }
+  /* day pillar changes at 11pm local (zi hour) */
+  var bj=jdn(dp[0],dp[1],dp[2])+((tm[0]>=23&&timeKnown)?1:0), dayIdx=((bj+49)%60+60)%60, dm=STEM[dayIdx%10];
+  var myAni=animalOf(dp[0],dp[1],dp[2]), yrAni=animalOf(now.getFullYear(),now.getMonth()+1,now.getDate());
+  var CLASH=[['Rat','Horse'],['Ox','Goat'],['Tiger','Monkey'],['Rabbit','Rooster'],['Dragon','Dog'],['Snake','Pig']];
+  var HARM=[['Rat','Ox'],['Tiger','Pig'],['Rabbit','Dog'],['Dragon','Rooster'],['Snake','Monkey'],['Horse','Goat']];
+  var TRINE=[['Rat','Dragon','Monkey'],['Ox','Snake','Rooster'],['Tiger','Horse','Dog'],['Rabbit','Goat','Pig']];
+  function rel(a,b){ if(a===b)return 'same';
+    if(CLASH.some(function(p){return p.indexOf(a)>=0&&p.indexOf(b)>=0;}))return 'clash';
+    if(HARM.some(function(p){return p.indexOf(a)>=0&&p.indexOf(b)>=0;}))return 'harmony';
+    if(TRINE.some(function(t){return t.indexOf(a)>=0&&t.indexOf(b)>=0;}))return 'trine'; return ''; }
+  var YREL={same:'This is your own animal’s year — in Chinese tradition that is a testing year, not an easy one. Wear red, take fewer risks.',clash:'This year’s animal clashes with yours — expect things to shake loose: a move, a change at work, a relationship turning.',harmony:'This year’s animal is your natural ally — help turns up and things move easier than usual.',trine:'This year’s animal is in your team — a good year to push, and people back you.','':'This year neither helps nor fights you — what you put in is what you get.'};
+  var PREL={same:'you are alike — you get each other, and you fight about the same things',clash:'your animals clash — real friction, and real pull',harmony:'your animals are a natural pair — it feels easy',trine:'you are on the same team — you want the same things','':'no strong pull either way'};
+  var cpeople=reads.filter(function(r){return r.p.dob;}).map(function(r){ var q=r.p.dob.split('-').map(Number), a=animalOf(q[0],q[1],q[2]); return {r:r,a:a,rel:rel(myAni,a),yr:rel(yrAni,a)}; });
+  window.__chineseFacts=function(){ return 'My day master (the element of my birth day, the core of a BaZi chart) is '+dm[0]+' '+dm[1]+'. This year ('+now.getFullYear()+') is the year of the '+yrAni+'; with my '+myAni+' that is: '+(rel(yrAni,myAni)||'neutral')+'.'+
+    (cpeople.length?(' My people: '+cpeople.map(function(c){return c.r.p.name+' is a '+c.a+' ('+(c.rel||'neutral')+' with me'+(c.yr==='clash'||c.yr==='same'?', and a hard year for them':'')+')';}).join('; ')+'.'):''); };
+  window.__chineseComputed=function(){
+    var dd=dm[2].split(' — '); var L=['At your core you are '+dm[0]+' '+dm[1]+', like '+dd[0]+'. '+dd[1].charAt(0).toUpperCase()+dd[1].slice(1)+'.', 'Your birth-year animal is the '+myAni+'. '+YREL[rel(yrAni,myAni)]];
+    var strong=cpeople.filter(function(c){return c.rel||c.yr==='clash'||c.yr==='same';}); (strong.length?strong:cpeople).slice(0,3).forEach(function(c){ L.push(c.r.first+' is a '+c.a+': '+PREL[c.rel]+(c.yr==='clash'||c.yr==='same'?', and this is a rough year for them.':'.')); });
+    return L.join(' '); };
+  (function(){ var el=$('chineseRead'), c=load('prophexy.chinese2::'+pid,null); if(el&&!(c&&c.day===PX.tk()&&c.text))el.textContent=window.__chineseComputed();
+    var cells=$('chineseCells'); if(cells){ var last=cells.lastElementChild; if(last)last.outerHTML='<div class="way"><span class="mono">Day master</span><span class="wv">'+dm[0]+' '+dm[1]+'</span><span class="wnote">'+esc(dm[2].split(' — ')[0])+' — the core of you</span></div>'; } })();
   renderAll();
 })();
