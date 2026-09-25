@@ -19,7 +19,8 @@
   function first(n){ return String(n||'').trim().split(/\s+/)[0]||''; }
   function hashLife(){ var s=JSON.stringify([life.love,life.work,life.workWhat,life.mind,life.people.map(function(p){return [p.name,p.role,p.dob,p.vibe,p.note,p.pr];})]);
     var h=0; for(var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))|0; } return String(h); }
-  function hasLife(){ return !!(life.love||life.work||life.mind||life.people.length); }
+  function real(v){ return v&&v!=='(skipped)'?v:''; }
+  function hasLife(){ return !!(real(life.love)||real(life.work)||real(life.mind)||life.people.length); }
 
   /* ============ the chart ============ */
   var now=new Date(), MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -154,13 +155,13 @@
   }
   function peopleContext(){
     var L=[];
-    if(life.love)L.push('LOVE STATUS: '+life.love+'.');
-    if(life.work||life.workWhat)L.push('WORK: '+[life.work,life.workWhat].filter(Boolean).join(' — ')+'.');
+    if(real(life.love))L.push('LOVE STATUS: '+life.love+'.');
+    if(real(life.work)||life.workWhat)L.push('WORK: '+[real(life.work),life.workWhat].filter(Boolean).join(' — ')+'.');
     if(reads.length)L.push('MY PEOPLE:\n'+reads.map(function(r){ var p=r.p;
       return '- '+p.name+' ('+roleLabel(p.role).toLowerCase()+(p.pr?(', '+p.pr):'')+(p.vibe?', things are '+p.vibe:'')+')'+(p.note?(' — "'+String(p.note).slice(0,160)+'"'):'')+
         (r.sunSign?(' · Sun '+r.sunSign+', Moon likely '+r.moonSign+'; their Sun falls in my '+ord(r.overlay)+' house; '+(r.syn.length?('with me: '+r.syn.map(function(s){return 'their Sun '+s.a+' my '+s.k+' ('+s.t+')';}).join(', ')):'no tight contacts with my chart')+'; today for them: '+r.today.slice(0,2).map(function(x){return x.k;}).join(', ')):' · birthday unknown');
     }).join('\n'));
-    if(life.mind)L.push('ON MY MIND LATELY: "'+String(life.mind).slice(0,400)+'"');
+    if(real(life.mind))L.push('ON MY MIND LATELY: "'+String(life.mind).slice(0,400)+'"');
     var yes=life.facts.filter(function(f){return f.v==='yes';}), part=life.facts.filter(function(f){return f.v==='partly';}), no=life.facts.filter(function(f){return f.v==='no';});
     if(yes.length)L.push('TRUE ABOUT ME (I confirmed): '+yes.slice(-10).map(function(f){return f.t;}).join(' | '));
     if(part.length)L.push('PARTLY TRUE: '+part.slice(-6).map(function(f){return f.t;}).join(' | '));
@@ -611,6 +612,41 @@
     var bd=SD[best.w.d.getDay()], wd=SD[worst.w.d.getDay()];
     wn.textContent='Strongest '+bd+' — the Moon is in your '+ord(best.w.h)+' house, '+HOUSE[best.w.h]+'. Quietest '+wd+' — '+HOUSE[worst.w.h]+'. Hold the big ask for '+bd+'.';
   })();
+
+  /* ============ one question at a time, right under the reading, until I know enough ============ */
+  function askNext(){
+    var old=$('oneQ'); if(old)old.remove();
+    var le=$('lede'); if(!le)return;
+    var Q=null;
+    if(!life.love)Q={k:'love',q:'Are you seeing someone right now?',opts:['Single','Seeing someone','In a relationship','Married','It’s complicated']};
+    else if(!life.work)Q={k:'work',q:'What do your days mostly go into?',opts:['A job','My own business','Freelance','Studying','Between things']};
+    else if(/relationship|married|seeing|complicated|engaged/i.test(life.love)&&!life.people.some(function(p){return p.role==='partner';}))Q={k:'partner',q:'What’s their name?',input:'Their first name'};
+    else if(!life.asked_hard&&!life.people.some(function(p){return p.vibe==='tense';}))Q={k:'hard',q:'Who is the hardest person in your life right now?',input:'Their first name',roles:['Partner','Mother','Father','Sibling','Boss','Colleague','Friend','Ex']};
+    else if(!life.mind)Q={k:'mind',q:'What do you keep thinking about lately?',input:'A decision, a person, a worry, a hope'};
+    if(!Q)return;
+    var el=document.createElement('div'); el.id='oneQ'; el.className='oneq';
+    el.innerHTML='<span class="mono">So I can read you properly</span><p class="oq">'+esc(Q.q)+'</p>'+
+      (Q.opts?'<div class="chips lchips">'+Q.opts.map(function(o){return '<button type="button" class="chip" data-v="'+esc(o)+'">'+esc(o)+'</button>';}).join('')+'</div>':'')+
+      (Q.roles?'<div class="chips lchips" id="oqRole">'+Q.roles.map(function(o){return '<button type="button" class="chip" data-v="'+esc(o)+'">'+esc(o)+'</button>';}).join('')+'</div>':'')+
+      (Q.input?'<div class="row oqrow"><input class="lin" id="oqIn" placeholder="'+esc(Q.input)+'" autocomplete="off"><button type="button" class="cbtn" id="oqGo">Tell me</button></div>':'')+
+      '<button type="button" class="llink" id="oqSkip">Skip</button>';
+    le.parentNode.insertBefore(el,le.nextSibling);
+    function done(){ save(LK,life); reads=life.people.map(readPerson); renderAll(); if(window.__lifeHero&&!(load('prophexy.daily::'+pid,{}).src||'').match(/switchboard|local/))window.__lifeHero();
+      if(PX.aiReady()&&window.__readNow){ try{localStorage.removeItem('prophexy.daily::'+pid);}catch(e){} window.__readNow(); } askNext(); }
+    if(Q.opts)el.querySelectorAll('.chips:not(#oqRole) .chip').forEach(function(c){ c.addEventListener('click',function(){ life[Q.k]=c.dataset.v; done(); }); });
+    var role='';
+    if(Q.roles)el.querySelectorAll('#oqRole .chip').forEach(function(c){ c.addEventListener('click',function(){ el.querySelectorAll('#oqRole .chip').forEach(function(o){o.classList.remove('on');}); c.classList.add('on'); role=c.dataset.v; }); });
+    if(Q.input){ var go=function(){ var v=$('oqIn').value.trim(); if(!v)return;
+        if(Q.k==='partner')life.people.push({name:v,role:'partner',vibe:/complicated/i.test(life.love)?'complicated':''});
+        else if(Q.k==='hard'){ var rk='other'; ROLES.forEach(function(r){ if(r[1]===role)rk=r[0]; });
+          var ex=life.people.filter(function(p){return p.name.toLowerCase()===v.toLowerCase();})[0];
+          if(ex)ex.vibe='tense'; else life.people.push({name:v,role:rk,vibe:'tense'}); life.asked_hard=1; }
+        else life[Q.k]=v;
+        done(); };
+      $('oqGo').addEventListener('click',go); $('oqIn').addEventListener('keydown',function(e){ if(e.key==='Enter')go(); }); }
+    $('oqSkip').addEventListener('click',function(){ if(Q.k==='hard')life.asked_hard=1; else if(Q.k==='partner')life.people.push({name:'my partner',role:'partner'}); else life[Q.k]='(skipped)'; save(LK,life); askNext(); });
+  }
+  askNext();
   renderAll();
   /* hand the ritual page what it needs: your houses and the full reading context */
   save('prophexy.chart::'+pid,{asc:ascIdx});
