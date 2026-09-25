@@ -647,6 +647,41 @@
     $('oqSkip').addEventListener('click',function(){ if(Q.k==='hard')life.asked_hard=1; else if(Q.k==='partner')life.people.push({name:'my partner',role:'partner'}); else life[Q.k]='(skipped)'; save(LK,life); askNext(); });
   }
   askNext();
+
+  /* ============ the day's timing: real sunrise/sunset, planetary hours, Rahu kaal ============ */
+  function sunTimes(date,lat,lng){
+    var R=Math.PI/180, n=Math.floor((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(date.getFullYear(),0,0))/86400000);
+    var g=2*Math.PI/365*(n-1);
+    var eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
+    var decl=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+    var c=(Math.cos(90.833*R)-Math.sin(lat*R)*Math.sin(decl))/(Math.cos(lat*R)*Math.cos(decl)); c=Math.max(-1,Math.min(1,c));
+    var ha=Math.acos(c)/R, noon=720-4*lng-eq, base=Date.UTC(date.getFullYear(),date.getMonth(),date.getDate());
+    return {rise:new Date(base+(noon-4*ha)*60000), set:new Date(base+(noon+4*ha)*60000)};
+  }
+  function hm(d){ var h=d.getHours(), m=d.getMinutes(); return ((h%12)||12)+':'+(m<10?'0':'')+m+' '+(h<12?'AM':'PM'); }
+  (function(){
+    var lat=person.lat!=null?person.lat:28.61, lng=person.lng!=null?person.lng:77.21;
+    var st=sunTimes(now,lat,lng), nx=new Date(now.getTime()+86400000), st2=sunTimes(nx,lat,lng);
+    var CHAL=['Saturn','Jupiter','Mars','Sun','Venus','Mercury','Moon'], DAYR=['Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn'];
+    var dayLen=(st.set-st.rise)/12, nightLen=(st2.rise-st.set)/12, start=CHAL.indexOf(DAYR[now.getDay()]), hours=[];
+    for(var i=0;i<24;i++){ var a=i<12?new Date(st.rise.getTime()+i*dayLen):new Date(st.set.getTime()+(i-12)*nightLen);
+      var b=new Date(a.getTime()+(i<12?dayLen:nightLen)); hours.push({p:CHAL[(start+i)%7],a:a,b:b}); }
+    var dk=domOf(moonH);
+    var WANT={love:['Venus','Moon'],family:['Moon','Venus'],work:['Sun','Jupiter','Mercury'],friends:['Mercury','Jupiter','Venus'],money:['Jupiter','Venus','Mercury'],you:['Sun','Jupiter']}[dk];
+    var PH={Venus:'Venus’s hour — warmth lands, people soften',Moon:'the Moon’s hour — feelings are easy to share',Sun:'the Sun’s hour — you get seen and taken seriously',Jupiter:'Jupiter’s hour — things go your way and people say yes',Mercury:'Mercury’s hour — words come out right',Mars:'Mars’s hour — good for pushing, bad for talking',Saturn:'Saturn’s hour — slow, heavy, best for hard focused work'};
+    var cand=hours.filter(function(h){ return h.b>now&&WANT.indexOf(h.p)>=0&&h.a.getHours()>=7&&h.a.getHours()<23; });
+    var best=cand[0];
+    var RK={0:8,1:2,2:7,3:5,4:6,5:4,6:3}, seg=(st.set-st.rise)/8, ri=RK[now.getDay()]-1, rk={a:new Date(st.rise.getTime()+ri*seg),b:new Date(st.rise.getTime()+(ri+1)*seg)};
+    if(best){ var mw=$('movewhen'); if(mw)mw.textContent=hm(best.a)+' – '+hm(best.b); }
+    var tr=$('timingRows'); if(!tr)return;
+    var mv=($('move')&&$('move').textContent)||'';
+    var rows=[];
+    if(best)rows.push(['Best stretch · '+hm(best.a)+' – '+hm(best.b),'This is '+PH[best.p]+'. It’s the right hour for today’s move'+(mv?(': '+mv.charAt(0).toLowerCase()+mv.slice(1)):'.')]);
+    var worst=hours.filter(function(h){ return h.b>now&&h.p==='Saturn'&&h.a.getHours()>=8&&h.a.getHours()<22; })[0];
+    rows.push(['Let it pass · '+hm(rk.a)+' – '+hm(rk.b),'In Indian timekeeping this stretch is called Rahu kaal — a poor time to start anything new. Worked out from today’s sunrise ('+hm(st.rise)+') and sunset ('+hm(st.set)+')'+(person.place&&person.place!=='—'?(' in '+person.place):'')+'.']);
+    if(worst&&(!best||worst.a>best.b||worst.b<best.a))rows.push(['Keep it light · '+hm(worst.a)+' – '+hm(worst.b),'Saturn’s hour — fine for focused work, bad for asking anyone for anything.']);
+    tr.innerHTML=rows.map(function(r){ return '<div class="exp2"><span class="et">'+esc(r[0])+'</span><span class="ed">'+esc(r[1])+'</span></div>'; }).join('');
+  })();
   renderAll();
   /* hand the ritual page what it needs: your houses and the full reading context */
   save('prophexy.chart::'+pid,{asc:ascIdx});
