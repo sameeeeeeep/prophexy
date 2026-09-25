@@ -690,6 +690,22 @@
     tr.innerHTML=rows.map(function(r){ return '<div class="exp2"><span class="et">'+esc(r[0])+'</span><span class="ed">'+esc(r[1])+'</span></div>'; }).join('');
   }
   renderTiming();
+
+  /* ============ the part that never moves: a natal portrait, in plain words ============ */
+  (function(){
+    var box=$('youRows'); if(!box)return;
+    var RISE={Aries:'direct and quick — people see someone who acts first',Taurus:'calm and solid — people see someone steady they can lean on',Gemini:'quick and chatty — people see someone curious and fun',Cancer:'warm and careful — people see someone who looks after them',Leo:'bright and confident — people notice you when you walk in',Virgo:'neat and sharp — people see someone capable and a little reserved',Libra:'easy and charming — people see someone fair and pleasant',Scorpio:'intense and private — people sense there is more to you',Sagittarius:'open and upbeat — people see someone honest and up for anything',Capricorn:'serious and capable — people see someone in charge',Aquarius:'different and independent — people see someone who does it their own way',Pisces:'soft and dreamy — people see someone gentle and hard to pin down'};
+    var SUNH={1:'being yourself, out in front',2:'building security you can touch',3:'talking, writing, connecting people',4:'home and the people you call family',5:'making things and being enjoyed',6:'being useful and doing the work well',7:'partnership — you come alive with one other person',8:'depth, shared resources and what’s hidden',9:'meaning, travel and big ideas',10:'your work and your name in the world',11:'your circle, your causes, the future',12:'the inner life, and the work nobody sees'};
+    var VENUS={Aries:'you fall fast and want to be chased back',Taurus:'you love with touch, food and time, and you are loyal',Gemini:'you need someone you can talk to for hours',Cancer:'you love by taking care, and you need to feel safe first',Leo:'you love big and need to be adored back',Virgo:'you show love by doing things for people',Libra:'you want partnership, fairness and beauty',Scorpio:'all or nothing — you love deeply and don’t forgive easily',Sagittarius:'you need freedom inside love',Capricorn:'you take love seriously and build it slowly',Aquarius:'you need a friend first and room to be yourself',Pisces:'you love with no walls, sometimes too much'};
+    var SATH={1:'believing you are enough as you are',2:'trusting money will be there',3:'saying what you really think',4:'feeling safe at home — family asked a lot of you early',5:'letting yourself enjoy things without earning it',6:'not working yourself into the ground',7:'letting someone close without it feeling like a test',8:'trusting people with what is yours',9:'believing in something bigger',10:'feeling your work is recognised',11:'feeling you belong in a group',12:'resting without guilt'};
+    var rows=[];
+    if(timeKnown)var rs=RISE[S.sign(ascLon)]; rows.push(['People meet you as '+S.sign(ascLon)+' rising.',rs.charAt(0).toUpperCase()+rs.slice(1)+'.']);
+    rows.push(['You are built for '+SUNH[house(natal.Sun)]+'.','Your Sun sits in your '+ord(house(natal.Sun))+' house'+(timeKnown?'':' (counted from your Sun sign; add a birth time to sharpen it)')+'. This is where you feel most alive.']);
+    rows.push(['Your feelings run in '+S.sign(natal.Moon)+'.',MOONSIGN[S.sign(natal.Moon)].charAt(0).toUpperCase()+MOONSIGN[S.sign(natal.Moon)].slice(1)+'.']);
+    rows.push(['In love, '+VENUS[S.sign(natal.Venus)]+'.','Your Venus is in '+S.sign(natal.Venus)+'.']);
+    rows.push(['Your lifelong lesson is '+SATH[house(natal.Saturn)]+'.','Saturn sits in your '+ord(house(natal.Saturn))+' house. It gets easier after your first Saturn return, around 29, and easier again after 40.']);
+    box.innerHTML=rows.map(function(r){ return '<div class="exp2"><span class="et">'+esc(r[0])+'</span><span class="ed">'+esc(r[1])+'</span></div>'; }).join('');
+  })();
   renderAll();
   /* hand the ritual page what it needs: your houses and the full reading context */
   save('prophexy.chart::'+pid,{asc:ascIdx});
