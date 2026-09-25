@@ -456,7 +456,7 @@
       var b=ev.target.closest('.chip'); if(!b)return; var m=b.textContent.trim();
       var f=focusToday(), base=out.textContent;
       var line=(MOODWHY[m]?('Today it’s likely because '+MOODWHY[m]+'. '):'')+
-        (f.p?(f.p.first+' is part of it'+(f.p.today?(' — '+f.p.today[0].t.charAt(0).toLowerCase()+f.p.today[0].t.slice(1)):'.')+' '):'')+base;
+        (f.p?((f.p.today?f.p.today[0].t:(f.p.first+' is part of it.'))+' '):'')+base;
       out.textContent=line;
       if(!PX.aiReady())return;
       out.innerHTML=PX.eyeLoader('reading you…');
