@@ -442,5 +442,51 @@
     return true;
   };
   (function(){ var d=load('prophexy.daily::'+pid,null); if(!(d&&d.day===PX.tk()&&d.src&&d.src!=='computed'))window.__lifeHero(); })();
+
+  /* ============ check-in, journal, week — all read against your life ============ */
+  function focusToday(){ var dk=domOf(moonH);
+    var inArea=reads.filter(function(r){ return (ROLEDOM[r.p.role]||'friends')===dk; });
+    var loud=reads.filter(function(r){ return r.today&&r.today[0].w>=3; });
+    var hard=reads.filter(function(r){ return r.p.vibe==='tense'||r.p.vibe==='complicated'; });
+    return {dk:dk, p:inArea[0]||loud[0]||hard[0]||null, hard:hard[0]||null}; }
+  var MOODWHY={anxious:'the worry has a face',low:'you are running on less than you are giving',restless:'something wants to move and hasn’t been allowed to',angry:'a line got crossed and nobody has said so',flat:'you have been holding a lot steady for a while',overwhelmed:'too many people want a piece of you at once',good:'something is working and you can feel it'};
+  (function(){
+    var chips=$('moodChips'), out=$('moodTxt'); if(!chips||!out)return;
+    chips.addEventListener('click',function(ev){
+      var b=ev.target.closest('.chip'); if(!b)return; var m=b.textContent.trim();
+      var f=focusToday(), base=out.textContent;
+      var line=(MOODWHY[m]?('Today it’s likely because '+MOODWHY[m]+'. '):'')+
+        (f.p?(f.p.first+' is part of it'+(f.p.today?(' — '+f.p.today[0].t.charAt(0).toLowerCase()+f.p.today[0].t.slice(1)):'.')+' '):'')+base;
+      out.textContent=line;
+      if(!PX.aiReady())return;
+      out.innerHTML=PX.eyeLoader('reading you…');
+      (async function(){ var acc='';
+        try{ for await (var d of PX.aiStream({system:PX.sysPrompt(),messages:[{role:'user',content:'I just checked in: I’m feeling '+m+' today. In 3 short sentences, tell me why — tie it to what is actually going on in my life right now (name the person or situation from what you know, and today’s sky), say it plainly like a friend who knows me. Then one small thing to do in the next hour. No astrology words, no "you should", no emojis.'}],maxTokens:220})){ if(d&&d.text){ acc+=d.text; out.textContent=acc; } }
+          if(!acc.trim())out.textContent=line; }catch(e){ out.textContent=line; }
+      })();
+    });
+  })();
+  (function(){
+    var jp=$('jprompt'); if(!jp||!hasLife())return;
+    var f=focusToday(), q='';
+    if(f.hard){ var N=f.hard.first, r=f.hard.p.role;
+      q=r==='partner'?'What do you actually want from '+N+' right now — not the argument, the thing under it?'
+       :(ROLEDOM[r]==='work'?'If '+N+' could hear it without it becoming a fight, what would you tell them?'
+       :(ROLEDOM[r]==='family'?'What have you never quite said to '+N+'?':'What happened between you and '+N+', really?')); }
+    else if(life.mind){ q='About “'+String(life.mind).slice(0,80)+'” — what would you do if you knew it would work?'; }
+    else if(f.p){ q='What does '+f.p.first+' need from you this week that they haven’t asked for?'; }
+    if(q)jp.textContent=q;
+  })();
+  (function(){
+    var wn=$('weeknote'); if(!wn)return;
+    var runs=[], cur=null;
+    week.forEach(function(w,i){ if(i===0)return; var k=w.dom||'you';
+      if(cur&&cur.k===k){ cur.to=w.d; } else { cur={k:k,from:w.d,to:w.d}; runs.push(cur); } });
+    var SD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var txt=runs.map(function(r){ var ppl=reads.filter(function(x){ return (ROLEDOM[x.p.role]||'friends')===r.k; }).map(function(x){return x.first;}).slice(0,2);
+      return SD[r.from.getDay()]+(r.to!==r.from?('–'+SD[r.to.getDay()]):'')+': '+DOM[r.k].label.toLowerCase()+(ppl.length?(' ('+ppl.join(', ')+')'):''); }).join(' · ');
+    var p=document.createElement('p'); p.className='weeknote'; p.style.color='var(--ink)';
+    p.textContent='Where your week lands — '+txt+'.'; wn.parentNode.insertBefore(p,wn.nextSibling);
+  })();
   renderAll();
 })();
