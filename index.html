@@ -210,6 +210,7 @@
   .lprh b{font-weight:500;color:var(--ink);font-size:16px}
   .lprh .llink{margin-left:auto}
   .lprow p{font-size:14px;color:var(--faint);margin-top:4px}
+  .calfix{max-width:52ch;padding-bottom:40px}
   /* capture + vision */
   .capgrid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--rule);
     border:1px solid var(--rule);margin-top:var(--s3)}
@@ -1086,7 +1087,7 @@
 
   /* upgrade to a real AI reading when a source is connected; computed prose is the instant fallback */
   function sysReadPrompt(kind){
-    if(kind==='vedic') return 'Write my Vedic (sidereal) astrology reading in 2–3 plain sentences. My Vedic Sun is '+vsun+' (for reference my Western Sun is '+wsun+', but do NOT make the reading about the difference). Second person, warm, specific, and DEFINITIVE — state plainly who I am and how I move through things; commit, do not hedge (no "maybe / might / you may / tends to"). A reading not advice, no headline and no label — lead with what my Vedic '+vsun+' Sun says about me. Mention the Western sign only as a brief aside at the very end, if at all.';
+    if(kind==='vedic') return 'Write my Vedic (sidereal) astrology reading in 3–4 plain sentences. My Vedic Sun is '+vsun+' (for reference my Western Sun is '+wsun+', but do NOT make the reading about the difference).'+(window.__vedicFacts?(' '+window.__vedicFacts()+' Lead with the Moon and its nakshatra — that is the most personal part of a Vedic chart — and tie it to how I am in love, family and work, naming my people where it fits.'):'')+' Second person, warm, specific, and DEFINITIVE — state plainly who I am and how I move through things; commit, do not hedge (no "maybe / might / you may / tends to"). A reading not advice, no headline and no label — lead with what my Vedic '+vsun+' Sun says about me. Mention the Western sign only as a brief aside at the very end, if at all.';
     return 'Write my Chinese astrology reading in 2–3 plain sentences. I am a '+yy+' '+elem+' '+animal+' (born '+by+'). Second person, warm, specific, and DEFINITIVE — say plainly how I actually operate and commit to it; no hedging (no "maybe / might / you may / tends to"). A reading not advice, no headline and no label.';
   }
   function streamInto(el,prompt,cacheKey,fallback){
@@ -1113,7 +1114,7 @@
     io.observe(sec);
   }
   window.__enrichSystems=function(){
-    lazyEnrich('s-vedic',$('vedicRead'),sysReadPrompt('vedic'),'prophexy.vedic::'+pid,VEDIC_COMPUTED);
+    lazyEnrich('s-vedic',$('vedicRead'),sysReadPrompt('vedic'),'prophexy.vedic2::'+pid,(window.__vedicComputed&&window.__vedicComputed())||VEDIC_COMPUTED);
     lazyEnrich('s-chinese',$('chineseRead'),sysReadPrompt('chinese'),'prophexy.chinese::'+pid,CHINESE_COMPUTED);
   };
   if(aiReady()) window.__enrichSystems();
@@ -1870,7 +1871,7 @@
 })();
 </script>
 <script src="sky.js?v=2"></script>
-<script src="life.js?v=6"></script>
+<script src="life.js?v=8"></script>
 <script type="module" src="vision.js"></script>
 <script src="deck.js"></script>
 <script>

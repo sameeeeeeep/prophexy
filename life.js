@@ -488,5 +488,40 @@
     var p=document.createElement('p'); p.className='weeknote'; p.style.color='var(--ink)';
     p.textContent='Where your week lands — '+txt+'.'; wn.parentNode.insertBefore(p,wn.nextSibling);
   })();
+
+  /* ============ the Vedic chart, for real: sidereal Moon, nakshatra, lagna ============ */
+  var AYAN=23.853+0.013969*(dp[0]-2000);
+  function sid(l){ return S.rev(l-AYAN); }
+  var NAK=[['Ashwini','quick to start and quick to heal — you move before others have decided'],['Bharani','you carry a lot and hold it steady, including other people’s weight'],['Krittika','sharp and honest — you cut through what is false'],['Rohini','you want beauty, comfort and to be adored, and you grow things that last'],['Mrigashira','always searching — curious, restless, looking for the next thing'],['Ardra','you feel storms fully and come out clearer after them'],['Punarvasu','you bounce back — whatever falls apart, you rebuild and come home'],['Pushya','you look after people; being needed matters to you'],['Ashlesha','you read people deeply and hold on tight to those you choose'],['Magha','you carry your family’s pride and want to be respected'],['Purva Phalguni','you love pleasure, rest and romance, and you are generous with it'],['Uttara Phalguni','loyal and dependable — you keep your promises to people'],['Hasta','clever with your hands and your words; you make things work'],['Chitra','you want to build something beautiful that people notice'],['Swati','independent — you need room to move and hate being boxed in'],['Vishakha','set on a goal and patient until you get there'],['Anuradha','devoted to your people; friendship runs deep for you'],['Jyeshtha','you are the one others lean on, and you feel that responsibility'],['Mula','you go to the root of things and are not afraid to tear down to rebuild'],['Purva Ashadha','you believe you will win, and that belief carries you'],['Uttara Ashadha','steady and principled — your wins come late and they last'],['Shravana','you listen closely and learn from everyone around you'],['Dhanishta','you have rhythm and drive, and success comes with it'],['Shatabhisha','private and a bit of a loner, a healer who keeps secrets well'],['Purva Bhadrapada','intense, with two sides — idealistic and fierce'],['Uttara Bhadrapada','deep and calm; you hold still in a crisis'],['Revati','gentle and kind, looking out for anyone who is lost']];
+  var vMoon=sid(natal.Moon), vMoonSign=S.sign(vMoon), nak=NAK[Math.floor(vMoon/(360/27))];
+  var vLagna=timeKnown?S.sign(sid(ascLon)):'', vSun=S.sign(sid(natal.Sun));
+  var MOONSIGN={Aries:'you react fast and cool down fast',Taurus:'you need calm and comfort to feel safe',Gemini:'you talk your feelings through',Cancer:'you feel everything and protect your people',Leo:'you need to be seen and appreciated',Virgo:'you worry by fixing things',Libra:'you need peace with the people close to you',Scorpio:'you feel deeply and don’t forget',Sagittarius:'you need room and hope to feel okay',Capricorn:'you handle feelings by getting on with it',Aquarius:'you step back from feelings to understand them',Pisces:'you soak up the moods around you'};
+  window.__vedicFacts=function(){ return 'My Vedic Moon is in '+vMoonSign+(timeKnown?'':' (approx, birth time unknown)')+', nakshatra '+nak[0]+'.'+(vLagna?' My Vedic rising sign (lagna) is '+vLagna+'.':''); };
+  window.__vedicComputed=function(){
+    var p=reads.filter(function(r){return r.p.role==='partner';})[0];
+    return 'In the Vedic chart the Moon matters most, and yours sits in '+vMoonSign+', in the nakshatra called '+nak[0]+'. In plain words: '+nak[1]+'. When it comes to feelings, '+MOONSIGN[vMoonSign]+'.'+
+      (p?(' With '+p.first+', that shows up as the need to feel it, not just hear it.'):'')+
+      (vLagna?(' You rise in '+vLagna+' — that is how people meet you first.'):'');
+  };
+  (function(){ var el=$('vedicRead'), c=load('prophexy.vedic2::'+pid,null); if(el&&!(c&&c.day===PX.tk()&&c.text))el.textContent=window.__vedicComputed();
+    var rows=$('vedicRows'); if(rows)rows.innerHTML=
+      '<a class="brow"><span class="sig">Moon in <b>'+vMoonSign+'</b> · '+nak[0]+'</span><span class="meta mono">your nakshatra · the heart of a Vedic chart</span></a>'+
+      '<a class="brow"><span class="sig">Sun in <b>'+vSun+'</b></span><span class="meta mono">vedic · fixed stars</span></a>'+
+      (vLagna?'<a class="brow"><span class="sig">Rising in <b>'+vLagna+'</b></span><span class="meta mono">your lagna · from your birth time</span></a>':'<a class="brow"><span class="sig">Rising sign</span><span class="meta mono">add your birth time to see it</span></a>');
+  })();
+
+  /* ============ calibration that learns: ask what was off, keep it ============ */
+  (function(){
+    var yes=$('cyes'), no=$('cno'); if(!no)return;
+    var box=document.createElement('div'); box.className='calfix'; box.hidden=true;
+    box.innerHTML='<input class="lin" id="calTxt" placeholder=""><div class="fieldrow"><button class="cbtn" id="calSave" type="button">Tell me</button><span class="savednote" id="calNote"></span></div>';
+    no.parentNode.parentNode.insertBefore(box,no.parentNode.nextSibling);
+    var kind='no';
+    function open(k){ kind=k; box.hidden=false; $('calTxt').placeholder=k==='no'?'What did I get wrong? e.g. it’s not work that’s heavy, it’s family':'What did I get right?'; $('calTxt').focus(); }
+    no.addEventListener('click',function(){ open('no'); }); if(yes)yes.addEventListener('click',function(){ open('yes'); });
+    $('calSave').addEventListener('click',function(){ var t=$('calTxt').value.trim(); if(!t)return;
+      life.facts.push({a:'Reading',t:(kind==='no'?'Wrong about my day ('+PX.tk()+'): ':'Right about my day ('+PX.tk()+'): ')+t,v:kind,d:PX.tk()}); save(LK,life);
+      $('calTxt').value=''; $('calNote').textContent='Kept. The next reading knows.'; });
+  })();
   renderAll();
 })();
