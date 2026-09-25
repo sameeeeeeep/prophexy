@@ -55,6 +55,7 @@
 <div class="top"><span class="mono">Prophexy</span><label class="mono filelb" id="imgLb">Use my own image<input type="file" id="imgIn" accept="image/*" hidden></label></div>
 <div class="ui"><div class="panel" id="panel"></div></div>
 
+<script src="sky.js?v=2"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -300,18 +301,76 @@ const who = (() => { try {
   const me = ppl.find(p => p.id === id) || ppl[ppl.length - 1];
   const life = me ? JSON.parse(localStorage.getItem('prophexy.life::' + me.id)) || {} : {};
   const partner = (life.people || []).find(p => p.role === 'partner');
-  return { name: me ? String(me.name).split(/\s+/)[0] : '', partner: partner ? partner.name : '' };
+  return { name: me ? String(me.name).split(/\s+/)[0] : '', partner: partner ? partner.name : '', me, id: me ? me.id : '',
+    sys: me ? localStorage.getItem('prophexy.sys::' + me.id) || '' : '', chart: me ? JSON.parse(localStorage.getItem('prophexy.chart::' + me.id) || 'null') : null };
 } catch (e) { return {}; } })();
 
 /* ================= the ritual ================= */
 const panel = document.getElementById('panel');
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let desire = '';
+let desire = '', lastBlock = '', aiMove = null;
 const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-/* in the app this window comes from the chart (sky.js + the reading); here it's the next strong stretch */
-function windowFor() { const d = new Date(); d.setDate(d.getDate() + 49); const e = new Date(d); e.setDate(e.getDate() + 14);
-  return { a: d, b: e, txt: `${d.getDate()}–${e.getDate()} ${MON[e.getMonth()]}`.replace(/^(\d+)–(\d+) /, (m, x, y) => (d.getMonth() === e.getMonth() ? `${x}–${y} ` : `${x} ${MON[d.getMonth()]} – ${y} `)) }; }
+/* ================= the window: from your chart ================= */
+const SK = window.PXSky;
+const DOMH = { love: [7, 5], family: [4], work: [10, 6], money: [2, 8, 11], home: [4, 2], you: [1, 9] };
+function domainOf(t) { t = t.toLowerCase();
+  if (/house|flat|apartment|home|move out|move to/.test(t)) return 'home';
+  if (/love|partner|marr|wedding|move in|together|date|girlfriend|boyfriend|wife|husband|relationship/.test(t)) return 'love';
+  if (/raise|money|fund|invest|salary|debt|rich|revenue|sell|deal/.test(t)) return 'money';
+  if (/job|work|promot|business|startup|launch|career|boss|client|hire|quit|leave my/.test(t)) return 'work';
+  if (/mom|mum|dad|father|mother|family|sister|brother|baby|kid|child/.test(t)) return 'family';
+  return 'you'; }
+const PLAINH = { 1: 'you', 2: 'money', 4: 'home and family', 5: 'romance', 6: 'daily work', 7: 'partnership', 8: 'shared money', 9: 'the bigger picture', 10: 'career', 11: 'gains' };
+function windowFor() {
+  const MONS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const fmtW = (a, b) => a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${MONS[b.getMonth()]}` : `${a.getDate()} ${MONS[a.getMonth()]} – ${b.getDate()} ${MONS[b.getMonth()]}`;
+  const c = who.chart;
+  if (!SK || !c) { const d = new Date(); d.setDate(d.getDate() + 49); const e = new Date(d); e.setDate(e.getDate() + 14); return { a: d, b: e, txt: fmtW(d, e), why: '' }; }
+  const dom = domainOf(desire), H = DOMH[dom];
+  const house = lon => ((Math.floor(SK.rev(lon) / 30) - c.asc + 12) % 12) + 1;
+  const days = [];
+  for (let t = 3; t <= 240; t++) {
+    const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + t);
+    const p = SK.positions(d); let sc = 0, why = [];
+    if (H.includes(house(p.Jupiter))) { sc += 3; why.push('Jupiter is in your ' + PLAINH[house(p.Jupiter)] + ' zone'); }
+    if (H.includes(house(p.Venus))) { sc += 2; why.push('Venus is in your ' + PLAINH[house(p.Venus)] + ' zone'); }
+    if (H.includes(house(p.Sun))) { sc += 1.5; why.push('the Sun lights your ' + PLAINH[house(p.Sun)] + ' zone'); }
+    if (H.includes(house(p.Mars))) sc += (dom === 'work' ? 1 : -1);
+    if (SK.retro('Mercury', d)) sc -= 2; if (SK.retro('Venus', d) && (dom === 'love' || dom === 'money')) sc -= 3;
+    const el = SK.rev(p.Moon - p.Sun); if (el < 40 && H.includes(house(p.Moon))) { sc += 2; why.push('a new moon starts things there'); }
+    const blk = SK.retro('Mercury', d) || (SK.retro('Venus', d) && (dom === 'love' || dom === 'money'));
+    days.push({ d, sc, why, blk });
+  }
+  /* a window is a stretch, not a day: average the score over 10 days and take the first strong stretch */
+  const L = 10, avg = []; for (let i = 0; i + L <= days.length; i++) { let t = 0; for (let k = 0; k < L; k++) t += days[i + k].sc; avg.push(t / L); }
+  let i0 = avg.findIndex((v, i) => v >= 2.5 && !days[i].blk && !days[i + 3].blk); if (i0 < 0) i0 = avg.indexOf(Math.max(...avg));
+  let i1 = i0 + L - 1; while (i1 + 1 < days.length && days[i1 + 1].sc >= 2.5 && i1 - i0 < 24) i1++;
+  for (let k = i0 + 3; k <= i1; k++) if (days[k].blk) { i1 = k - 1; break; }
+  let why = ''; for (let k = i0; k <= i1 && !why; k++) why = days[k].why[0] || '';
+  const best = { a: days[i0].d, b: days[i1].d, why };
+  best.txt = fmtW(best.a, best.b);
+  return best;
+}
+
+/* ================= your Claude, if it's connected on this device ================= */
+async function claudeReady() {
+  if (!(window.claude && window.claude.isRelay)) await new Promise(r => { addEventListener('claude#initialized', r, { once: true }); setTimeout(r, 1600); });
+  if (!(window.claude && window.claude.isRelay)) return false;
+  try { const perm = await window.claude.request({ method: 'claude_permissions', params: {} }); return !!(perm && perm.models && perm.models.length); } catch (e) { return false; }
+}
+const aiOK = claudeReady();
+async function ask(prompt, max) {
+  if (!(await aiOK)) return null;
+  const content = (who.sys ? who.sys + '\n\n' : '') + prompt;
+  try {
+    const out = await Promise.race([
+      window.claude.request({ method: 'claude_complete', params: { model: 'claude-sonnet-5', maxTokens: max, max_tokens: max, messages: [{ role: 'user', content }] } }),
+      new Promise(r => setTimeout(() => r(null), 40000))]);
+    const t = out && (out.text || (out.content && out.content.map && out.content.map(b => b.text || '').join('')));
+    return t && t.trim() ? t.trim() : null;
+  } catch (e) { return null; }
+}
 
 function step1() {
   panel.innerHTML = `<div class="fade"><div class="kick"><span class="dot"></span><span class="mono">The day it happens</span></div>
@@ -328,7 +387,7 @@ function step2() {
   layout(pts, cv, { width: Math.min(viewW() * .86, 7), yOff: viewH() * .16, alpha: 1, keep: .6 });
   const w = windowFor();
   panel.innerHTML = `<div class="fade"><div class="kick"><span class="dot"></span><span class="mono">Your window</span></div>
-    <h1>It lands <span class="amber">${esc(w.txt)}</span>.</h1><p class="mono">Reading the day&hellip;</p></div>`;
+    <h1>It lands <span class="amber">${esc(w.txt)}</span>.</h1>${w.why ? `<p class="mono" style="text-transform:none;letter-spacing:.04em">Because ${esc(w.why)}.</p>` : ''}</div>`;
   setTimeout(() => step3(w), 3200);
 }
 function step3(w) {
@@ -336,20 +395,25 @@ function step3(w) {
   const day = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(w.a.getTime() + 4 * 86400000).getDay()];
   const d4 = new Date(w.a.getTime() + 4 * 86400000).getDate();
   const P = who.partner || 'the person you call first';
-  const lines = [
+  let lines = [
     `It's ${day}, the ${d4}${[, 'st', 'nd', 'rd'][d4 % 10 > 3 || ~~(d4 % 100 / 10) === 1 ? 0 : d4 % 10] || 'th'}.`,
     `Late afternoon. You're walking when the message comes in, and you read it twice.`,
     `"${esc(desire)}" — done. Not almost. Done.`,
     `The first call isn't to the team. It's to ${esc(P)}, and neither of you says much for a second.`,
     `That evening the thing you carried for months weighs nothing.`
   ];
-  panel.innerHTML = `<div><div class="kick"><span class="dot"></span><span class="mono">${esc(w.txt)}</span></div>
-    <p class="scene">${lines.map(l => `<span>${l} </span>`).join('')}</p>
-    <div class="acts" id="acts" hidden><button class="cbtn" id="next">What's in the way?</button></div></div>`;
-  const sp = panel.querySelectorAll('.scene span');
-  sp.forEach((s, i) => setTimeout(() => s.classList.add('on'), 900 + i * 1700));
-  setTimeout(() => { const a = $('acts'); if (a) { a.hidden = false; a.classList.add('fade'); } }, 900 + sp.length * 1700);
-  $('next').onclick = step4;
+  const paint = () => {
+    panel.innerHTML = `<div><div class="kick"><span class="dot"></span><span class="mono">${esc(w.txt)}</span></div>
+      <p class="scene">${lines.map(l => `<span>${esc(l)} </span>`).join('')}</p>
+      <div class="acts" id="acts" hidden><button class="cbtn" id="next">What's in the way?</button></div></div>`;
+    const sp = panel.querySelectorAll('.scene span');
+    sp.forEach((s, i) => setTimeout(() => s.classList.add('on'), 600 + i * 1700));
+    setTimeout(() => { const a = $('acts'); if (a) { a.hidden = false; a.classList.add('fade'); } }, 600 + sp.length * 1700);
+    $('next').onclick = step4;
+  };
+  panel.innerHTML = `<div class="fade"><div class="kick"><span class="dot"></span><span class="mono">${esc(w.txt)}</span></div><p class="mono">Seeing the day&hellip;</p></div>`;
+  ask(`Write the scene of the day this happens for me: "${desire}". It happens on ${day} ${d4} ${MON[w.a.getMonth()]}, inside my window ${w.txt}. Five short sentences, second person, present tense. Concrete and sensory: where I am, the time of day, what I see and hear, who is there or who I tell first — use the real people from my life where it fits. Pronouns: only use he/she for someone if my people list gives their pronouns; for everyone else, never he/she — use their name or they/them. The first sentence names the day and date. The last sentence is how it feels in my body. Plain everyday words, no astrology, no poetry, no emojis. Output only the five sentences.`, 420)
+    .then(t => { if (t) { const ls = t.replace(/\n+/g, ' ').match(/[^.!?]+[.!?]+["”']?/g); if (ls && ls.length >= 3) lines = ls.map(x => x.trim()).slice(0, 6); } paint(); });
 }
 function step4() {
   toFog(.14); driftAmp = 1.6;
@@ -364,8 +428,12 @@ function step5(block) {
   const cv = textCanvas(block, 300); const pts = sampleCanvas(cv, { step: 3, min: .5 });
   blockerCount = layout(pts, cv, { width: Math.min(viewW() * .86, 7), yOff: viewH() * .14, color: ASH, alpha: .9, keep: .55 });
   panel.innerHTML = `<div class="fade"><div class="kick"><span class="dot"></span><span class="mono">Held since this spring</span></div>
-    <p class="scene" style="opacity:.9">That fear isn't a warning. It's the part of you that got tested this year and is still bracing. It has done its job.</p>
+    <p class="scene" id="fearRead" style="opacity:.9">That fear isn't a warning. It's the part of you that got tested this year and is still bracing. It has done its job.</p>
     <div class="acts"><button class="cbtn hold" id="hold"><i id="holdf"></i><b>Hold to let it go</b></button></div></div>`;
+  const w = windowFor(); lastBlock = block; aiMove = null;
+  ask(`I want "${desire}" (my window: ${w.txt}). What is holding me back, in my words: "${block}". Using my chart and everything you know about my life, answer in exactly this format:\nREAD: two plain sentences — what this fear really is and where it comes from in my life right now (name the person or situation if you know it). Not a warning; compassionate and true.\nMOVE: one concrete action that takes the fear's power away, naming a real person from my life if it fits, at most 12 words (never he/she for anyone whose pronouns I haven't given).\nBY: a weekday or date before my window.\nNo astrology words, no emojis.`, 260)
+    .then(t => { if (!t) return; const r = (t.match(/READ:\s*([\s\S]*?)(?:\n\s*MOVE:|$)/i) || [])[1], m = (t.match(/MOVE:\s*(.+)/i) || [])[1], b = (t.match(/BY:\s*(.+)/i) || [])[1];
+      if (r && $('fearRead')) $('fearRead').textContent = r.trim(); if (m) aiMove = { m: m.trim().replace(/\.$/, ''), by: (b || '').trim().replace(/\.$/, '') }; });
   const hb = $('hold'), hf = $('holdf'); let raf = 0, start = 0, done = false;
   const tick = now => { const p = Math.min(1, (now - start) / 1800); hf.style.width = (p * 100) + '%'; shaking = p;
     if (Math.random() < .25) tone(120 + p * 260, .08, .02, 'triangle');
@@ -380,10 +448,10 @@ function step6() {
   tone(528, 2.2, .04); setTimeout(() => tone(792, 2.4, .03), 300);
   const w = windowFor(); const by = new Date(); by.setDate(by.getDate() + ((7 - by.getDay()) % 7 || 7));
   panel.innerHTML = `<div class="fade"><div class="kick"><span class="dot"></span><span class="mono">Your move</span></div>
-    <h1>${esc(who.partner ? `Tell ${who.partner} the plan` : 'Say the plan out loud to one person')} <span class="amber">before ${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][by.getDay()]}</span>.</h1>
+    <h1>${aiMove ? `${esc(aiMove.m)}${aiMove.by ? ` <span class="amber">${/^(by|before|on)\b/i.test(aiMove.by) ? '' : 'by '}${esc(aiMove.by)}</span>` : ''}.` : `${esc(who.partner ? `Tell ${who.partner} the plan` : 'Say the plan out loud to one person')} <span class="amber">before ${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][by.getDay()]}</span>.`}</h1>
     <p class="scene" style="font-size:16px">The path to ${esc(w.txt)} runs through that one conversation.</p>
     <div class="acts"><button class="cbtn" id="keep">Keep this</button><button class="cbtn q" id="again">Again</button></div></div>`;
-  $('keep').onclick = () => { try { const k = 'prophexy.visions'; const a = JSON.parse(localStorage.getItem(k)) || []; a.push({ d: Date.now(), desire, window: w.txt }); localStorage.setItem(k, JSON.stringify(a)); } catch (e) {} $('keep').textContent = 'Kept'; };
+  $('keep').onclick = () => { try { const k = 'prophexy.visions'; const a = JSON.parse(localStorage.getItem(k)) || []; a.push({ d: Date.now(), desire, window: w.txt, from: +w.a, to: +w.b, block: lastBlock, move: aiMove }); localStorage.setItem(k, JSON.stringify(a)); } catch (e) {} $('keep').textContent = 'Kept'; };
   $('again').onclick = () => { lineMat.opacity = 0; toFog(.16); step1(); };
 }
 

@@ -11,7 +11,7 @@ git -C "$TLP" fetch -q origin
 git -C "$TLP" worktree add --detach "$WT" origin/main >/dev/null 2>&1
 trap 'git -C "$TLP" worktree remove --force "$WT" >/dev/null 2>&1 || true' EXIT
 mkdir -p "$WT/prophexy"
-cp "$SRC/index.html" "$SRC/deck.js" "$SRC/sky.js" "$SRC/life.js" "$SRC/vision.js" "$SRC/vision-scene.js" "$SRC/vision.css" "$WT/prophexy/"
+cp "$SRC/index.html" "$SRC/deck.js" "$SRC/sky.js" "$SRC/life.js" "$SRC/vision.js" "$SRC/vision-scene.js" "$SRC/vision.css" "$SRC/vision-ritual.html" "$WT/prophexy/"
 cd "$WT"
 git add prophexy
 if git diff --cached --quiet; then echo "prophexy: nothing to publish"; exit 0; fi

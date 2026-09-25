@@ -216,7 +216,7 @@
   function areaPrompt(){
     return 'Read my life right now, area by area, like a sharp astrologer who has known me for years. Use everything you know: the people I have named, how things are between us, what is on my mind, what I confirmed or corrected, my chart, what is moving through each house, each person’s own sky today and how their chart hits mine.\n'+
       'Be SPECIFIC to my life, not generic: name my people and say what happens with each of them — who reaches out, what gets said or left unsaid, what shifts, what they are going through right now. Where I have told you nothing about an area, read what the chart says is most likely going on there and state it plainly; I will correct you. Commit: no "may", "might", "could", "perhaps". Predict — say what WILL happen and what IS likely going on underneath. Name real timing: a part of today, or a named day this week from MOON THIS WEEK, or a date from COMING UP.\n'+
-      'Use each person’s pronouns exactly as given; where none are given, use their name or they/them — never guess from a name.\n'+
+      'Pronouns: only use he/she for someone if MY PEOPLE lists their pronouns; for everyone else never he/she — use their name or they/them. Never guess from a name.\n'+
       'Plain everyday words, short sentences, like talking to a friend. No astrology words in HEAD/READ/UNDER/DO (the planets go only in WHY). No emojis, no advice-speak ("you should", "remember to").\n'+
       'Write exactly these six blocks in this order: LOVE, FAMILY, WORK, FRIENDS, MONEY, YOU. Each block:\n'+
       '## LOVE\nWHO: names involved, or —\nHEAD: the headline, at most 8 words\nREAD: 3–4 sentences — what happens in this part of my life today and this week, with names and moments\nUNDER: 1–2 sentences — what is really going on underneath: the unspoken dynamic, what someone wants but isn’t saying, the pattern\nWHEN: the key moment — a time today or a named day/date\nDO: one concrete move\nWHY: the chart behind it in one short line (planet, house, their transits)';
@@ -268,6 +268,7 @@
     h+='<div id="lifeAreas" class="lareas"></div>';
     h+='<div class="lsub"><span class="mono">What I think is going on</span></div><p class="secsub lss">Tell me where I’m right. Every answer goes into the next reading.</p><div id="lifeHyp"></div>';
     h+='<div class="lsub"><span class="mono">Coming up in your life</span></div><div id="lifeEvents"></div>';
+    h+='<a class="ldoor" href="vision-ritual.html"><span class="mono">The day it happens</span><span class="dt">Tell me what you want. I\u2019ll show you the day it lands \u2014 and help you drop what\u2019s in the way.</span><span class="go mono">Begin &rarr;</span></a>';
     h+='<div class="fieldrow"><button class="cbtn" id="lifeEdit" type="button">'+(hasLife()?'Edit who’s in your life':'Tell me about your life')+'</button></div>';
     h+='<div id="lifeEditor" hidden></div>';
     root.innerHTML=h;
@@ -552,4 +553,7 @@
   (function(){ var el=$('chineseRead'), c=load('prophexy.chinese2::'+pid,null); if(el&&!(c&&c.day===PX.tk()&&c.text))el.textContent=window.__chineseComputed();
     var cells=$('chineseCells'); if(cells){ var last=cells.lastElementChild; if(last)last.outerHTML='<div class="way"><span class="mono">Day master</span><span class="wv">'+dm[0]+' '+dm[1]+'</span><span class="wnote">'+esc(dm[2].split(' — ')[0])+' — the core of you</span></div>'; } })();
   renderAll();
+  /* hand the ritual page what it needs: your houses and the full reading context */
+  save('prophexy.chart::'+pid,{asc:ascIdx});
+  try{ localStorage.setItem('prophexy.sys::'+pid,PX.sysPrompt()); }catch(e){}
 })();
