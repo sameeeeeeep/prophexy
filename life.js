@@ -49,7 +49,7 @@
   var moonH=house(sky.Moon);
 
   /* the moon through the week — which part of your life each day lands on */
-  var week=[]; for(var i=0;i<7;i++){ var d=new Date(now.getTime()+i*86400000); d.setHours(12,0,0,0);
+  var week=[]; for(var i=0;i<8;i++){ var d=new Date(now.getTime()+i*86400000); d.setHours(12,0,0,0);
     var mh=house(S.lonOf('Moon',d)); week.push({d:d,h:mh,dom:domOf(mh)}); }
 
   /* the dated turns ahead: sign changes into a part of your life, retrogrades, new + full moons */
@@ -552,6 +552,26 @@
     return L.join(' '); };
   (function(){ var el=$('chineseRead'), c=load('prophexy.chinese2::'+pid,null); if(el&&!(c&&c.day===PX.tk()&&c.text))el.textContent=window.__chineseComputed();
     var cells=$('chineseCells'); if(cells){ var last=cells.lastElementChild; if(last)last.outerHTML='<div class="way"><span class="mono">Day master</span><span class="wv">'+dm[0]+' '+dm[1]+'</span><span class="wnote">'+esc(dm[2].split(' — ')[0])+' — the core of you</span></div>'; } })();
+
+  /* ============ why: the real reasons behind today, each explained ============ */
+  (function(){
+    var box=$('behindRows'); if(!box)return;
+    var dk=domOf(moonH), rows=[];
+    function row(t,d){ rows.push('<div class="exp2"><span class="et">'+t+'</span><span class="ed">'+d+'</span></div>'); }
+    row('The Moon is in your '+ord(moonH)+' house today — '+esc(HOUSE[moonH])+'.', esc(FORH[moonH])+' The Moon moves on in about two days, so this is a today thing.');
+    var slow=transits.filter(function(t){ return t.b==='Saturn'||t.b==='Jupiter'||t.b==='Rahu'; });
+    slow.forEach(function(t){ if(!t.dom)return; row(esc(BODYPLAIN[t.b].replace(/^the /,'').replace(/^./,function(c){return c.toUpperCase();}))+' is in your '+ord(t.h)+' house '+esc(durTxt(t))+'.', esc(EFF[t.b][t.dom][1])+' This is the long background to '+({love:'your love life',family:'your family life',work:'your work',friends:'your friendships',money:'your money',you:'your own life'}[t.dom])+', not just today.'); });
+    var fast=transits.filter(function(t){ return (t.b==='Venus'||t.b==='Mars'||t.b==='Mercury')&&t.dom; })[0];
+    if(fast)row(esc(BODYPLAIN[fast.b])+(fast.rx?' (moving backwards)':'')+' is in your '+ord(fast.h)+' house '+esc(durTxt(fast))+'.', esc(EFF[fast.b][fast.dom][1])+(fast.rx&&RXPLAIN[fast.b]?(' Because it’s moving backwards: '+RXPLAIN[fast.b]+'.'):''));
+    reads.filter(function(r){ return r.today&&r.today[0].w>=2; }).slice(0,2).forEach(function(r){ row(esc(r.first)+': '+esc(r.today[0].k.replace(/^The /,'the '))+'.', esc(r.today[0].t)+' Keep that in mind when you deal with '+esc(r.first)+' today.'); });
+    box.innerHTML=rows.join('');
+  })();
+  /* week strip: which part of your life each day lands on */
+  (function(){
+    var cells=document.querySelectorAll('#week .wd'); if(!cells.length)return;
+    cells.forEach(function(c,i){ var w=week[i+1]; if(!w)return; var ppl=reads.filter(function(x){ return (ROLEDOM[x.p.role]||'friends')===w.dom; }).map(function(x){return x.first;});
+      var sp=document.createElement('span'); sp.className='wlife'; sp.textContent=(w.dom?DOM[w.dom].label:'You')+(ppl.length?(' · '+ppl[0]):''); c.appendChild(sp); });
+  })();
   renderAll();
   /* hand the ritual page what it needs: your houses and the full reading context */
   save('prophexy.chart::'+pid,{asc:ascIdx});
