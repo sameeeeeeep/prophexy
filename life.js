@@ -750,6 +750,27 @@
       n.onchange=function(){ due.n=n.value.trim().slice(0,200); save(PK,preds); el.querySelector('.mono').textContent='Kept — the next reading knows'; };
     }); });
   });
+
+  /* ============ ask: questions from your own life, one tap ============ */
+  guard(function(){
+    var q=$('askQ'), go=$('askGo'); if(!q||!go)return;
+    var Q=[];
+    reads.forEach(function(r){ var N=r.first, role=r.p.role, v=r.p.vibe;
+      if(role==='partner')Q.push(v==='complicated'||v==='tense'?'When do things get easier with '+N+'?':'Where is it going with '+N+'?');
+      else if(role==='ex')Q.push('Is '+N+' really behind me?');
+      else if(role==='boss')Q.push('How do I get '+N+' on my side this month?');
+      else if(ROLEDOM[role]==='work'&&(v==='tense'||v==='complicated'))Q.push('Will '+N+' and I sort it out?');
+      else if(ROLEDOM[role]==='family'&&v==='distant')Q.push('What would bring '+N+' and me closer?');
+      else if(role==='friend'&&v==='distant')Q.push('Should I reach out to '+N+'?'); });
+    if(real(life.mind))Q.unshift(/^(whether|if)\b/i.test(life.mind)?('Should I '+life.mind.replace(/^(whether|if)\s+(to\s+)?/i,'').replace(/\s+or\s+/,' or ')+'?'):('What should I do about '+String(life.mind).replace(/[.?!]+$/,'')+'?'));
+    if(/single/i.test(life.love||''))Q.push('When will I meet someone who matters?');
+    if(/between|not working/i.test(life.work||''))Q.push('When does work pick up for me?');
+    Q=Q.filter(function(x,i){return Q.indexOf(x)===i;}).slice(0,4); if(!Q.length)return;
+    var box=document.createElement('div'); box.className='chips askchips';
+    box.innerHTML=Q.map(function(x){ return '<button type="button" class="chip">'+esc(x)+'</button>'; }).join('');
+    var row=q.closest('.askrow'); row.parentNode.insertBefore(box,row.nextSibling);
+    box.querySelectorAll('.chip').forEach(function(c){ c.addEventListener('click',function(){ q.value=c.textContent; go.click(); }); });
+  });
   renderAll();
   /* hand the ritual page what it needs: your houses and the full reading context */
   save('prophexy.chart::'+pid,{asc:ascIdx});
