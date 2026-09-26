@@ -706,6 +706,49 @@
     rows.push(['Your lifelong lesson is '+SATH[house(natal.Saturn)]+'.','Saturn sits in your '+ord(house(natal.Saturn))+' house. It gets easier after your first Saturn return, around 29, and easier again after 40.']);
     box.innerHTML=rows.map(function(r){ return '<div class="exp2"><span class="et">'+esc(r[0])+'</span><span class="ed">'+esc(r[1])+'</span></div>'; }).join('');
   })();
+
+  /* ============ memory: every prediction is logged, then followed up after its day ============ */
+  var PK='prophexy.preds::'+pid, preds=load(PK,[]);
+  var MONI={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+  function dayKey(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+  function parseWhen(t,from){ t=String(t||'').toLowerCase(); var base=new Date(from+'T12:00:00');
+    var m=t.match(/(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/)||t.match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})/);
+    if(m){ var dd=+(isNaN(+m[1])?m[2]:m[1]), mm=MONI[(isNaN(+m[1])?m[1]:m[2]).slice(0,3)]; var d=new Date(base.getFullYear(),mm,dd,12); if(d<base-864e5*60)d.setFullYear(d.getFullYear()+1); return d; }
+    if(/\btoday|tonight|this (morning|afternoon|evening)/.test(t))return base;
+    if(/\btomorrow/.test(t))return new Date(base.getTime()+864e5);
+    for(var i=0;i<7;i++){ if(t.indexOf(DAYN[i].toLowerCase())>=0){ var d2=new Date(base); var k=(i-base.getDay()+7)%7; d2.setDate(d2.getDate()+(k||7)); return d2; } }
+    return null; }
+  function logPred(id,text,due,area){ if(!text||!due)return; if(preds.some(function(x){return x.id===id;}))return;
+    preds.push({id:id,t:String(text).slice(0,220),due:dayKey(due),a:area||'',v:''}); if(preds.length>60)preds=preds.slice(-60); save(PK,preds); }
+  function firstSentence(t){ var m=String(t||'').match(/^[^.!?]+[.!?]/); return m?m[0]:String(t||''); }
+  /* the daily reading */
+  (function(){ var d=load('prophexy.daily::'+pid,null); if(d&&d.day&&d.line&&d.src&&d.src!=='computed'){
+      var body=String(d.base||'').split('\n').slice(1).join(' ').trim();
+      logPred('day:'+d.day,d.line+' — '+firstSentence(body),new Date(d.day+'T12:00:00'),'Today'); } })();
+  /* the area-by-area reading: each dated WHEN */
+  (function(){ var c=load(RK,null); if(!(c&&c.text))return; var pz=parseAreas(c.text);
+    Object.keys(pz).forEach(function(k){ var a=pz[k]; var due=parseWhen(a.when,c.day); if(!due||!a.head)return;
+      logPred('area:'+c.day+':'+k,(a.who?a.who+': ':'')+a.head+' — '+firstSentence(a.read),due,DOM[k].label); }); })();
+  /* feed the follow-ups into every reading */
+  var _ctx=window.__lifeContext;
+  window.__lifeContext=function(){ var done=preds.filter(function(x){return x.v;}).slice(-8);
+    return _ctx()+(done.length?('\nHOW MY PAST PREDICTIONS LANDED (learn from this; build on what came true, drop what missed):\n'+done.map(function(x){ return '- '+x.due+' '+x.t+' → '+({yes:'it happened',partly:'partly',no:'it did not happen'}[x.v])+(x.n?(' ("'+x.n+'")'):''); }).join('\n')):''); };
+  /* ask about the oldest unanswered one whose day has passed */
+  (function(){
+    var today=dayKey(now), due=preds.filter(function(x){ return !x.v&&x.due<today; }).sort(function(a,b){return a.due<b.due?-1:1;})[0];
+    var le=$('lede'); if(!due||!le)return;
+    var el=document.createElement('div'); el.className='oneq followup';
+    var dd=new Date(due.due+'T12:00:00'), when=(dayKey(new Date(now.getTime()-864e5))===due.due)?'Yesterday':('On '+DAYN[dd.getDay()]+' '+fmt(dd));
+    el.innerHTML='<span class="mono">'+esc(when)+', I said</span><p class="oq">“'+esc(due.t)+'”</p><div class="chips lchips">'+
+      [['yes','It happened'],['partly','Partly'],['no','It didn’t']].map(function(o){ return '<button type="button" class="chip" data-v="'+o[0]+'">'+o[1]+'</button>'; }).join('')+'</div>'+
+      '<input class="lin" id="fuNote" placeholder="What actually happened? (optional)" hidden>';
+    le.parentNode.insertBefore(el,le.nextSibling);
+    el.querySelectorAll('.chip').forEach(function(c){ c.addEventListener('click',function(){
+      due.v=c.dataset.v; save(PK,preds); el.querySelectorAll('.chip').forEach(function(o){o.classList.toggle('on',o===c);});
+      var n=$('fuNote'); n.hidden=false; n.focus();
+      n.onchange=function(){ due.n=n.value.trim().slice(0,200); save(PK,preds); el.querySelector('.mono').textContent='Kept — the next reading knows'; };
+    }); });
+  })();
   renderAll();
   /* hand the ritual page what it needs: your houses and the full reading context */
   save('prophexy.chart::'+pid,{asc:ascIdx});
