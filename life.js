@@ -781,6 +781,18 @@
     if(inArea[0])out+=' It lands on '+inArea[0].first+(inArea[0].p.vibe==='tense'||inArea[0].p.vibe==='complicated'?(' — and things have been '+inArea[0].p.vibe+' between you, so go gently.'):'.');
     if(moonOn[0]&&moonOn[0]!==inArea[0])out+=' '+moonOn[0].first+' is more emotional than usual tomorrow.';
     return out; }catch(e){ return ''; } };
+
+  /* four ways: each tradition's most personal marker, not just the Sun */
+  guard(function(){
+    var box=$('ways'); if(!box)return;
+    function way(sys,val,note){ return '<div class="way"><span class="mono">'+sys+'</span><span class="wv">'+esc(val)+'</span><span class="wnote">'+esc(note)+'</span></div>'; }
+    var lp=(function(){ var t=String(dp[0])+String(dp[1])+String(dp[2]); var n=t.split('').reduce(function(a,c){return a+ +c;},0); return red(n); })();
+    box.innerHTML=
+      way('Western',(timeKnown?S.sign(ascLon)+' rising, ':'')+'Moon in '+S.sign(natal.Moon),MOONSIGN[S.sign(natal.Moon)])+
+      way('Vedic','Moon in '+nak[0],nak[1])+
+      way('Chinese',dm[0]+' '+dm[1]+' '+myAni,dm[2].split(' — ')[1]||dm[2])+
+      way('Numbers','Life path '+lp,'the lens under every day — '+(NW[lp]||''));
+  });
   renderAll();
   /* hand the ritual page what it needs: your houses and the full reading context */
   save('prophexy.chart::'+pid,{asc:ascIdx});
