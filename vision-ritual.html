@@ -354,6 +354,14 @@ function windowFor() {
 }
 
 /* ================= your Claude, if it's connected on this device ================= */
+/* models get weekdays wrong; if a date is given, the weekday comes from the date */
+function fixDay(t) {
+  const M = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'], W = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const m = t.match(/(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})[a-z]*/) || t.match(/([A-Za-z]{3})[a-z]*\s+(\d{1,2})/);
+  if (!m) return t; const day = +(isNaN(+m[1]) ? m[2] : m[1]), mi = M.indexOf((isNaN(+m[1]) ? m[1] : m[2]).toLowerCase()); if (mi < 0) return t;
+  const now = new Date(); let d = new Date(now.getFullYear(), mi, day); if (d < now - 60 * 864e5) d.setFullYear(d.getFullYear() + 1);
+  return W[d.getDay()] + ' ' + day + ' ' + ['January','February','March','April','May','June','July','August','September','October','November','December'][mi];
+}
 async function claudeReady() {
   if (!(window.claude && window.claude.isRelay)) await new Promise(r => { addEventListener('claude#initialized', r, { once: true }); setTimeout(r, 1600); });
   if (!(window.claude && window.claude.isRelay)) return false;
@@ -433,7 +441,7 @@ function step5(block) {
   const w = windowFor(); lastBlock = block; aiMove = null;
   ask(`I want "${desire}" (my window: ${w.txt}). What is holding me back, in my words: "${block}". Using my chart and everything you know about my life, answer in exactly this format:\nREAD: two plain sentences — what this fear really is and where it comes from in my life right now (name the person or situation if you know it). Not a warning; compassionate and true.\nMOVE: one concrete action that takes the fear's power away, naming a real person from my life if it fits, at most 12 words (never he/she for anyone whose pronouns I haven't given).\nBY: a weekday or date before my window.\nNo astrology words, no emojis.`, 260)
     .then(t => { if (!t) return; const r = (t.match(/READ:\s*([\s\S]*?)(?:\n\s*MOVE:|$)/i) || [])[1], m = (t.match(/MOVE:\s*(.+)/i) || [])[1], b = (t.match(/BY:\s*(.+)/i) || [])[1];
-      if (r && $('fearRead')) $('fearRead').textContent = r.trim(); if (m) aiMove = { m: m.trim().replace(/\.$/, ''), by: (b || '').trim().replace(/\.$/, '') }; });
+      if (r && $('fearRead')) $('fearRead').textContent = r.trim(); if (m) aiMove = { m: m.trim().replace(/\.$/, ''), by: fixDay((b || '').trim().replace(/\.$/, '')) }; });
   const hb = $('hold'), hf = $('holdf'); let raf = 0, start = 0, done = false;
   const tick = now => { const p = Math.min(1, (now - start) / 1800); hf.style.width = (p * 100) + '%'; shaking = p;
     if (Math.random() < .25) tone(120 + p * 260, .08, .02, 'triangle');
