@@ -5,6 +5,7 @@
    confirm or correct, and the dated turns coming up. All stored on this device. */
 (function(){
   var PX=window.__PX, S=window.PXSky; if(!PX||!S)return;
+  function guard(fn){ try{ fn(); }catch(e){ try{ console.warn('prophexy life:',e); }catch(_){} } }
   function $(i){return document.getElementById(i);}
   function esc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   var root=$('lifeRoot'); if(!root)return;
@@ -453,7 +454,7 @@
     var hard=reads.filter(function(r){ return r.p.vibe==='tense'||r.p.vibe==='complicated'; });
     return {dk:dk, p:inArea[0]||loud[0]||hard[0]||null, hard:hard[0]||null}; }
   var MOODWHY={anxious:'the worry has a face',low:'you are running on less than you are giving',restless:'something wants to move and hasn’t been allowed to',angry:'a line got crossed and nobody has said so',flat:'you have been holding a lot steady for a while',overwhelmed:'too many people want a piece of you at once',good:'something is working and you can feel it'};
-  (function(){
+  guard(function(){
     var chips=$('moodChips'), out=$('moodTxt'); if(!chips||!out)return;
     chips.addEventListener('click',function(ev){
       var b=ev.target.closest('.chip'); if(!b)return; var m=b.textContent.trim();
@@ -468,8 +469,8 @@
           if(!acc.trim())out.textContent=line; }catch(e){ out.textContent=line; }
       })();
     });
-  })();
-  (function(){
+  });
+  guard(function(){
     var jp=$('jprompt'); if(!jp||!hasLife())return;
     var f=focusToday(), q='';
     if(f.hard){ var N=f.hard.first, r=f.hard.p.role;
@@ -479,8 +480,8 @@
     else if(life.mind){ q='About “'+String(life.mind).slice(0,80)+'” — what would you do if you knew it would work?'; }
     else if(f.p){ q='What does '+f.p.first+' need from you this week that they haven’t asked for?'; }
     if(q)jp.textContent=q;
-  })();
-  (function(){
+  });
+  guard(function(){
     var wn=$('weeknote'); if(!wn)return;
     var runs=[], cur=null;
     week.forEach(function(w,i){ if(i===0)return; var k=w.dom||'you';
@@ -490,7 +491,7 @@
       return SD[r.from.getDay()]+(r.to!==r.from?('–'+SD[r.to.getDay()]):'')+': '+DOM[r.k].label.toLowerCase()+(ppl.length?(' ('+ppl.join(', ')+')'):''); }).join(' · ');
     var p=document.createElement('p'); p.className='weeknote'; p.style.color='var(--ink)';
     p.textContent='Where your week lands — '+txt+'.'; wn.parentNode.insertBefore(p,wn.nextSibling);
-  })();
+  });
 
   /* ============ the Vedic chart, for real: sidereal Moon, nakshatra, lagna ============ */
   var AYAN=23.853+0.013969*(dp[0]-2000);
@@ -514,7 +515,7 @@
   })();
 
   /* ============ calibration that learns: ask what was off, keep it ============ */
-  (function(){
+  guard(function(){
     var yes=$('cyes'), no=$('cno'); if(!no)return;
     var box=document.createElement('div'); box.className='calfix'; box.hidden=true;
     box.innerHTML='<input class="lin" id="calTxt" placeholder=""><div class="fieldrow"><button class="cbtn" id="calSave" type="button">Tell me</button><span class="savednote" id="calNote"></span></div>';
@@ -525,7 +526,7 @@
     $('calSave').addEventListener('click',function(){ var t=$('calTxt').value.trim(); if(!t)return;
       life.facts.push({a:'Reading',t:(kind==='no'?'Wrong about my day ('+PX.tk()+'): ':'Right about my day ('+PX.tk()+'): ')+t,v:kind,d:PX.tk()}); save(LK,life);
       $('calTxt').value=''; $('calNote').textContent='Kept. The next reading knows.'; });
-  })();
+  });
 
   /* ============ the Chinese chart: day master (BaZi), this year, your people's animals ============ */
   var ANI=['Rat','Ox','Tiger','Rabbit','Dragon','Snake','Horse','Goat','Monkey','Rooster','Dog','Pig'];
@@ -556,7 +557,7 @@
     var cells=$('chineseCells'); if(cells){ var last=cells.lastElementChild; if(last)last.outerHTML='<div class="way"><span class="mono">Day master</span><span class="wv">'+dm[0]+' '+dm[1]+'</span><span class="wnote">'+esc(dm[2].split(' — ')[0])+' — the core of you</span></div>'; } })();
 
   /* ============ why: the real reasons behind today, each explained ============ */
-  (function(){
+  guard(function(){
     var box=$('behindRows'); if(!box)return;
     var dk=domOf(moonH), rows=[];
     function row(t,d){ rows.push('<div class="exp2"><span class="et">'+t+'</span><span class="ed">'+d+'</span></div>'); }
@@ -567,16 +568,16 @@
     if(fast)row(esc(BODYPLAIN[fast.b])+(fast.rx?' (moving backwards)':'')+' is in your '+ord(fast.h)+' house '+esc(durTxt(fast))+'.', esc(EFF[fast.b][fast.dom][1])+(fast.rx&&RXPLAIN[fast.b]?(' Because it’s moving backwards: '+RXPLAIN[fast.b]+'.'):''));
     reads.filter(function(r){ return r.today&&r.today[0].w>=2; }).slice(0,2).forEach(function(r){ row(esc(r.first)+': '+esc(r.today[0].k.replace(/^The /,'the '))+'.', esc(r.today[0].t)+' Keep that in mind when you deal with '+esc(r.first)+' today.'); });
     box.innerHTML=rows.join('');
-  })();
+  });
   /* week strip: which part of your life each day lands on */
-  (function(){
+  guard(function(){
     var cells=document.querySelectorAll('#week .wd'); if(!cells.length)return;
     cells.forEach(function(c,i){ var w=week[i+1]; if(!w)return; var ppl=reads.filter(function(x){ return (ROLEDOM[x.p.role]||'friends')===w.dom; }).map(function(x){return x.first;});
       var sp=document.createElement('span'); sp.className='wlife'; sp.textContent=(w.dom?DOM[w.dom].label:'You')+(ppl.length?(' · '+ppl[0]):''); c.appendChild(sp); });
-  })();
+  });
 
   /* ============ tonight's remedy: aimed at your actual pressure point ============ */
-  (function(){
+  guard(function(){
     var rb=$('rembecause'), rh=$('remhead'), rn=$('remnote'); if(!rb||!rh||!rn)return;
     var REMP={
       Saturn:{why:'Saturn is testing',act:function(N){return 'Six rounds of slow breathing, then write '+(N?N+' ':'')+'one honest line you won’t send yet.';},note:'Saturn rewards patience, not force. Say Om Sham Shanaishcharaya Namah eleven times, and on Saturday evening light a small lamp for it.'},
@@ -596,10 +597,10 @@
     rb.textContent='Because '+R.why+' '+(who?('things with '+who.first):AREA);
     rh.textContent=R.act(who?who.first:'');
     rn.textContent=R.note;
-  })();
+  });
 
   /* ============ the week: strongest / quietest from your chart, not just the numbers ============ */
-  (function(){
+  guard(function(){
     var cells=document.querySelectorAll('#week .wd'), wn=$('weeknote'); if(!cells.length||!wn)return;
     var GOODH={1:1,10:1.5,11:1.5,5:1,9:0.5,2:0.5}, BADH={8:-1,12:-1.5,6:-0.5};
     var benefic=transits.filter(function(t){return t.b==='Jupiter'||t.b==='Venus';}).map(function(t){return t.h;});
@@ -612,7 +613,7 @@
     cells.forEach(function(c){ c.classList.remove('best','dim'); }); best.c.classList.add('best'); if(worst!==best)worst.c.classList.add('dim');
     var bd=SD[best.w.d.getDay()], wd=SD[worst.w.d.getDay()];
     wn.textContent='Strongest '+bd+' — the Moon is in your '+ord(best.w.h)+' house, '+HOUSE[best.w.h]+'. Quietest '+wd+' — '+HOUSE[worst.w.h]+'. Hold the big ask for '+bd+'.';
-  })();
+  });
 
   /* ============ one question at a time, right under the reading, until I know enough ============ */
   function askNext(){
@@ -689,23 +690,23 @@
     if(worst&&(!best||worst.a>best.b||worst.b<best.a))rows.push(['Keep it light · '+hm(worst.a)+' – '+hm(worst.b),'Saturn’s hour — fine for focused work, bad for asking anyone for anything.']);
     tr.innerHTML=rows.map(function(r){ return '<div class="exp2"><span class="et">'+esc(r[0])+'</span><span class="ed">'+esc(r[1])+'</span></div>'; }).join('');
   }
-  renderTiming();
+  guard(renderTiming);
 
   /* ============ the part that never moves: a natal portrait, in plain words ============ */
-  (function(){
+  guard(function(){
     var box=$('youRows'); if(!box)return;
     var RISE={Aries:'direct and quick — people see someone who acts first',Taurus:'calm and solid — people see someone steady they can lean on',Gemini:'quick and chatty — people see someone curious and fun',Cancer:'warm and careful — people see someone who looks after them',Leo:'bright and confident — people notice you when you walk in',Virgo:'neat and sharp — people see someone capable and a little reserved',Libra:'easy and charming — people see someone fair and pleasant',Scorpio:'intense and private — people sense there is more to you',Sagittarius:'open and upbeat — people see someone honest and up for anything',Capricorn:'serious and capable — people see someone in charge',Aquarius:'different and independent — people see someone who does it their own way',Pisces:'soft and dreamy — people see someone gentle and hard to pin down'};
     var SUNH={1:'being yourself, out in front',2:'building security you can touch',3:'talking, writing, connecting people',4:'home and the people you call family',5:'making things and being enjoyed',6:'being useful and doing the work well',7:'partnership — you come alive with one other person',8:'depth, shared resources and what’s hidden',9:'meaning, travel and big ideas',10:'your work and your name in the world',11:'your circle, your causes, the future',12:'the inner life, and the work nobody sees'};
     var VENUS={Aries:'you fall fast and want to be chased back',Taurus:'you love with touch, food and time, and you are loyal',Gemini:'you need someone you can talk to for hours',Cancer:'you love by taking care, and you need to feel safe first',Leo:'you love big and need to be adored back',Virgo:'you show love by doing things for people',Libra:'you want partnership, fairness and beauty',Scorpio:'all or nothing — you love deeply and don’t forgive easily',Sagittarius:'you need freedom inside love',Capricorn:'you take love seriously and build it slowly',Aquarius:'you need a friend first and room to be yourself',Pisces:'you love with no walls, sometimes too much'};
     var SATH={1:'believing you are enough as you are',2:'trusting money will be there',3:'saying what you really think',4:'feeling safe at home — family asked a lot of you early',5:'letting yourself enjoy things without earning it',6:'not working yourself into the ground',7:'letting someone close without it feeling like a test',8:'trusting people with what is yours',9:'believing in something bigger',10:'feeling your work is recognised',11:'feeling you belong in a group',12:'resting without guilt'};
     var rows=[];
-    if(timeKnown)var rs=RISE[S.sign(ascLon)]; rows.push(['People meet you as '+S.sign(ascLon)+' rising.',rs.charAt(0).toUpperCase()+rs.slice(1)+'.']);
-    rows.push(['You are built for '+SUNH[house(natal.Sun)]+'.','Your Sun sits in your '+ord(house(natal.Sun))+' house'+(timeKnown?'':' (counted from your Sun sign; add a birth time to sharpen it)')+'. This is where you feel most alive.']);
+    if(timeKnown){ var rs=RISE[S.sign(ascLon)]; rows.push(['People meet you as '+S.sign(ascLon)+' rising.',rs.charAt(0).toUpperCase()+rs.slice(1)+'.']); }
+    if(timeKnown)rows.push(['You are built for '+SUNH[house(natal.Sun)]+'.','Your Sun sits in your '+ord(house(natal.Sun))+' house'+(timeKnown?'':' (counted from your Sun sign; add a birth time to sharpen it)')+'. This is where you feel most alive.']);
     rows.push(['Your feelings run in '+S.sign(natal.Moon)+'.',MOONSIGN[S.sign(natal.Moon)].charAt(0).toUpperCase()+MOONSIGN[S.sign(natal.Moon)].slice(1)+'.']);
     rows.push(['In love, '+VENUS[S.sign(natal.Venus)]+'.','Your Venus is in '+S.sign(natal.Venus)+'.']);
     rows.push(['Your lifelong lesson is '+SATH[house(natal.Saturn)]+'.','Saturn sits in your '+ord(house(natal.Saturn))+' house. It gets easier after your first Saturn return, around 29, and easier again after 40.']);
     box.innerHTML=rows.map(function(r){ return '<div class="exp2"><span class="et">'+esc(r[0])+'</span><span class="ed">'+esc(r[1])+'</span></div>'; }).join('');
-  })();
+  });
 
   /* ============ memory: every prediction is logged, then followed up after its day ============ */
   var PK='prophexy.preds::'+pid, preds=load(PK,[]);
@@ -734,7 +735,7 @@
   window.__lifeContext=function(){ var done=preds.filter(function(x){return x.v;}).slice(-8);
     return _ctx()+(done.length?('\nHOW MY PAST PREDICTIONS LANDED (learn from this; build on what came true, drop what missed):\n'+done.map(function(x){ return '- '+x.due+' '+x.t+' → '+({yes:'it happened',partly:'partly',no:'it did not happen'}[x.v])+(x.n?(' ("'+x.n+'")'):''); }).join('\n')):''); };
   /* ask about the oldest unanswered one whose day has passed */
-  (function(){
+  guard(function(){
     var today=dayKey(now), due=preds.filter(function(x){ return !x.v&&x.due<today; }).sort(function(a,b){return a.due<b.due?-1:1;})[0];
     var le=$('lede'); if(!due||!le)return;
     var el=document.createElement('div'); el.className='oneq followup';
@@ -748,7 +749,7 @@
       var n=$('fuNote'); n.hidden=false; n.focus();
       n.onchange=function(){ due.n=n.value.trim().slice(0,200); save(PK,preds); el.querySelector('.mono').textContent='Kept — the next reading knows'; };
     }); });
-  })();
+  });
   renderAll();
   /* hand the ritual page what it needs: your houses and the full reading context */
   save('prophexy.chart::'+pid,{asc:ascIdx});
