@@ -771,6 +771,16 @@
     var row=q.closest('.askrow'); row.parentNode.insertBefore(box,row.nextSibling);
     box.querySelectorAll('.chip').forEach(function(c){ c.addEventListener('click',function(){ q.value=c.textContent; go.click(); }); });
   });
+
+  /* tomorrow's vision (vision.js) asks who tomorrow lands on */
+  window.__lifeTomorrow=function(h){ try{
+    var dk=domOf(h), t=new Date(now.getTime()+864e5); t.setHours(12,0,0,0); var tm=S.sign(S.lonOf('Moon',t));
+    var inArea=reads.filter(function(r){ return (ROLEDOM[r.p.role]||'friends')===dk; });
+    var moonOn=reads.filter(function(r){ return r.sunSign===tm; });
+    var out='';
+    if(inArea[0])out+=' It lands on '+inArea[0].first+(inArea[0].p.vibe==='tense'||inArea[0].p.vibe==='complicated'?(' — and things have been '+inArea[0].p.vibe+' between you, so go gently.'):'.');
+    if(moonOn[0]&&moonOn[0]!==inArea[0])out+=' '+moonOn[0].first+' is more emotional than usual tomorrow.';
+    return out; }catch(e){ return ''; } };
   renderAll();
   /* hand the ritual page what it needs: your houses and the full reading context */
   save('prophexy.chart::'+pid,{asc:ascIdx});

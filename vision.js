@@ -15,18 +15,18 @@
   const sky={moonPhase:angle,current,transits:[]};
   const houseHeads=['Your own pace takes the lead.','Comfort asks for attention.','Words set the rhythm.','Home holds the center.','A little joy wants room.','Small duties take the stage.','Someone else comes into focus.','Look beneath the surface.','The wider view returns.','Your work is visible.','Your circle comes closer.','A quieter answer arrives.'];
   const houseLines=[
-    'You may feel more aware of what is yours to choose. Let your own energy set the scale of the day.',
-    'Money, possessions, and simple comforts may matter more than usual. Notice what helps you feel steady.',
-    'A message or conversation may change the way you see a small problem. Say the plain thing first.',
-    'Familiar places and family can pull at your attention. Home may be where the day makes most sense.',
-    'Play, creativity, or affection may feel less optional. Give an ordinary pleasure some room.',
-    'Work and daily tasks may ask for care. The useful move is small enough to finish.',
-    'A partner or one close person may be the mirror of the day. Listen for what is actually being asked.',
-    'A private feeling or shared responsibility may need a closer look. Let the first reaction settle.',
-    'You may want more space, learning, or a change of perspective. One new angle could be enough.',
-    'A visible piece of work may ask for your attention. Show what is ready, even if it is not perfect.',
-    'Friends and future plans may feel closer. One conversation could help a wish take shape.',
-    'Your inner life may speak more loudly than the schedule. A quieter stretch could tell you what needs rest.'
+    'Tomorrow is about you: what you want, how you come across. Your own energy sets the pace.',
+    'Money and the things you own take more of your attention. Something practical gets sorted.',
+    'A message or a quick conversation changes how you see a small problem.',
+    'Home and family pull you in. The day makes most sense close to home.',
+    'Something fun, creative or affectionate gets room. An ordinary pleasure lands well.',
+    'Work and daily tasks take the day. You finish something small and it feels good.',
+    'One person takes the focus: a partner, or someone you deal with face to face.',
+    'A private feeling or shared money needs a closer look. Your first reaction settles by evening.',
+    'You want more space: something to learn, somewhere to go, a new angle.',
+    'Your work is visible. People above you notice what you show them.',
+    'Friends and future plans come closer. One conversation moves a wish forward.',
+    'A quieter day. You feel what needs rest, and the schedule matters less.'
   ];
   let house=null,method='shared sky',natal=null;
   if(person&&person.dob){
@@ -47,7 +47,7 @@
   $('tomorrow-for').textContent=person?(('For '+(PX.first||person.name||'you'))+' · '+method):'The shared sky · add your details for a personal reading';
   $('tomorrow-headline').textContent=house?houseHeads[house-1]:'The Moon moves into '+S.sign(positions.Moon)+'.';
   $('tomorrow-summary').textContent=house
-    ?'Tomorrow the Moon moves through '+S.sign(positions.Moon)+' and your '+ordinal(house)+' '+(method.startsWith('solar')?'solar house':'house')+'. '+houseLines[house-1]+(personalDay?' Your '+personalDay+' day adds a thread of '+(numberMeaning[personalDay]||'reflection')+'.':'')
+    ?'Tomorrow the Moon moves through '+S.sign(positions.Moon)+' and your '+ordinal(house)+' '+(method.startsWith('solar')?'solar house':'house')+'. '+houseLines[house-1]+(personalDay?' Your '+personalDay+' day adds a thread of '+(numberMeaning[personalDay]||'reflection')+'.':'')+((window.__lifeTomorrow&&window.__lifeTomorrow(house))||'')
     :'The Moon moves through '+S.sign(positions.Moon)+' tomorrow. Add your birth date to see which part of your life this lights up.';
   $('tomorrow-method').textContent='Planet positions use Prophexy’s on-device sky calculation at local noon tomorrow. '+(person?'The house uses '+method+'. ':'')+'The reading is a symbolic interpretation, not a certain account of future events.';
   $('tomorrow-signals').innerHTML='<div><b>THE MOON</b><span>'+escape(S.sign(positions.Moon))+' · '+illum+'% lit</span></div><div><b>YOUR PART OF THE SKY</b><span>'+(house?escape(ordinal(house)+' house · '+method):'Add birth details')+'</span></div><div><b>YOUR NUMBER</b><span>'+(personalDay?escape(personalDay+' · '+(numberMeaning[personalDay]||'reflection')):'Add birth date')+'</span></div>';
