@@ -236,9 +236,15 @@
     blocks.forEach(function(b){ var m=b.match(/^([A-Z]+)\s*\n([\s\S]*)$/); if(!m)return; var k=AREAKEY[m[1].trim()]; if(!k)return;
       var o={k:k}; m[2].split('\n').forEach(function(line){ var mm=line.match(/^\s*(WHO|HEAD|READ|UNDER|WHEN|DO|WHY)\s*:\s*(.*)$/i);
         if(mm){ o._last=mm[1].toLowerCase(); o[o._last]=mm[2].trim(); } else if(o._last&&line.trim()){ o[o._last]+=' '+line.trim(); } });
-      delete o._last; if(o.who==='—'||o.who==='-')o.who=''; if(o.when)o.when=o.when.replace(/\.$/,''); out[k]=o; });
+      delete o._last; if(o.who==='—'||o.who==='-')o.who=''; if(o.when)o.when=fixWhen(o.when.replace(/\.$/,'')); out[k]=o; });
     return out;
   }
+  /* models get weekdays wrong: when a date is given, its weekday is recomputed */
+  function fixWhen(t){ var M=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+    var m=t.match(/(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})[a-z]*/)||t.match(/([A-Za-z]{3})[a-z]*\s+(\d{1,2})/); if(!m)return t;
+    var dd=+(isNaN(+m[1])?m[2]:m[1]), mi=M.indexOf((isNaN(+m[1])?m[1]:m[2]).toLowerCase()); if(mi<0)return t;
+    var d=new Date(now.getFullYear(),mi,dd); if(d<now-60*864e5)d.setFullYear(d.getFullYear()+1);
+    return t.replace(/\b(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day\b/i,DAYN[d.getDay()]); }
   function areaHTML(a,badge){
     return '<article class="larea" data-k="'+a.k+'">'+
       '<div class="lahd"><span class="mono">'+DOM[a.k].label+(a.who?(' &middot; <b>'+esc(a.who)+'</b>'):'')+'</span>'+(badge?'<span class="lbadge mono">'+badge+'</span>':'')+'</div>'+
