@@ -79,18 +79,18 @@
       var RING = 12, sky = new THREE.Group(); scene.add(sky);
       function circlePts(rad, seg) { var a = []; for (var i = 0; i <= seg; i++) { var t = i / seg * Math.PI * 2; a.push(new THREE.Vector3(Math.cos(t) * rad, 0, -Math.sin(t) * rad)); } return a; }
       var bandTex = canvasTex(THREE, 512, 8, function (x, w, h) { var g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
-      var band = new THREE.Mesh(new THREE.RingGeometry(RING * 1.16, RING * 1.3, 256, 1), new THREE.MeshBasicMaterial({ color: '#6c5cff', transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      var band = new THREE.Mesh(new THREE.RingGeometry(RING * 1.16, RING * 1.3, 256, 1), new THREE.MeshBasicMaterial({ color: '#4b3fd1', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
       band.rotation.x = -Math.PI / 2; sky.add(band);
-      [1.16, 1.3].forEach(function (k, j) { sky.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(circlePts(RING * k, 256)), new THREE.LineBasicMaterial({ color: '#b9b3ff', transparent: true, opacity: j ? 0.5 : 0.28 }))); });
+      [1.16, 1.3].forEach(function (k, j) { sky.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(circlePts(RING * k, 256)), new THREE.LineBasicMaterial({ color: '#c9c3ff', transparent: true, opacity: j ? 0.6 : 0.35, toneMapped: false }))); });
       var signLabels = [];
       SIGNS.forEach(function (sg, k) {
         var t0 = k * Math.PI / 6, mine = sg === opts.sun;
         sky.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(Math.cos(t0) * RING * 1.16, 0, -Math.sin(t0) * RING * 1.16), new THREE.Vector3(Math.cos(t0) * RING * 1.3, 0, -Math.sin(t0) * RING * 1.3)]),
-          new THREE.LineBasicMaterial({ color: '#b9b3ff', transparent: true, opacity: 0.45 })));
-        if (mine) { var seg = new THREE.Mesh(new THREE.RingGeometry(RING * 1.16, RING * 1.3, 48, 1, t0, Math.PI / 6), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+          new THREE.LineBasicMaterial({ color: '#c9c3ff', transparent: true, opacity: 0.4, toneMapped: false })));
+        if (mine) { var seg = new THREE.Mesh(new THREE.RingGeometry(RING * 1.16, RING * 1.3, 48, 1, t0, Math.PI / 6), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
           seg.rotation.x = -Math.PI / 2; sky.add(seg); }
         var tm = t0 + Math.PI / 12, anchor = new THREE.Object3D(); anchor.position.set(Math.cos(tm) * RING * 1.23, 0, -Math.sin(tm) * RING * 1.23); sky.add(anchor);
-        var el = document.createElement('span'); el.className = 'sl' + (mine ? ' mine' : ''); el.innerHTML = '<i>' + GLYPH[k] + '</i>' + sg; labels.appendChild(el);
+        var el = document.createElement('span'); el.className = 'sl' + (mine ? ' mine' : ''); el.innerHTML = '<i>' + GLYPH[k] + '</i>' + (mine ? '<b>' + sg + '</b>' : ''); el.title = sg; labels.appendChild(el);
         signLabels.push({ o: anchor, el: el });
       });
 
@@ -132,7 +132,7 @@
       var mring = new THREE.Mesh(new THREE.RingGeometry(1, 1.03, 128), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })); mark.add(mring);
 
       // frame the whole ring whatever the screen shape: portrait phones pull the camera back
-      function homeDist() { var vf = cam.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect), need = RING * 1.42; return Math.max(need / Math.tan(hf / 2), need * 0.9 / Math.tan(vf / 2)); }
+      function homeDist() { var vf = cam.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect), need = RING * 1.42; return Math.max(need * 0.98 / Math.tan(hf / 2), need * 0.62 / Math.tan(vf / 2)); }
       var t0 = performance.now(), focus = null, alive = true, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       var camFrom = new THREE.Vector3(), camTo = new THREE.Vector3(), look = new THREE.Vector3(), lookFrom = new THREE.Vector3(), lookTo = new THREE.Vector3(), fstart = 0;
       function homePos(el) { var d = homeDist(), a = el * 0.06; return new THREE.Vector3(Math.sin(a) * d * 0.25, d * 0.62, d * 0.8); }
@@ -153,13 +153,16 @@
           var vis = v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1;
           it.el.style.opacity = vis ? '' : 0;
           it.x = (v.x + 1) / 2 * W; it.y = (1 - v.y) / 2 * H; it.z = v.z; it.vis = vis;
-          if (vis) it.el.style.transform = 'translate(-50%,-100%) translate(' + it.x.toFixed(1) + 'px,' + it.y.toFixed(1) + 'px)'; });
-        if (!lift) return;
-        // labels never sit on top of each other: the nearer body (or the one in focus) keeps its name
-        var order = list.filter(function (a) { return a.vis; }).sort(function (a, b) { return (b.el.classList.contains('on') - a.el.classList.contains('on')) || a.z - b.z; }), kept = [];
+          if (vis) it.el.style.transform = (lift ? 'translate(-50%,-100%)' : 'translate(-50%,-50%)') + ' translate(' + it.x.toFixed(1) + 'px,' + it.y.toFixed(1) + 'px)'; });
+      }
+      // no two labels touch: the planet in focus first, then nearer planets, then your sign, then the other signs
+      function declutter() {
+        var on = function (a) { return a.el.classList.contains('on') || a.el.classList.contains('mine'); };
+        var order = bodyLabels.filter(function (a) { return a.vis; }).sort(function (a, b) { return (on(b) - on(a)) || a.z - b.z; })
+          .concat(signLabels.filter(function (a) { return a.vis; }).sort(function (a, b) { return on(b) - on(a); })), kept = [];
         order.forEach(function (a) { var w = a.el.offsetWidth || 60, h = a.el.offsetHeight || 18;
-          var hit = kept.some(function (k) { return Math.abs(k.x - a.x) < (w + k.w) / 2 + 4 && Math.abs(k.y - a.y) < (h + k.h) / 2 + 8; });
-          if (hit) a.el.style.opacity = 0; else { a.w = w; a.h = h; kept.push(a); } });
+          var hit = kept.some(function (k) { return Math.abs(k.x - a.x) < (w + k.w) / 2 + 8 && Math.abs(k.cy - (a.cy = a.y - (bodyLabels.indexOf(a) >= 0 ? h / 2 : 0))) < (h + k.h) / 2 + 6; });
+          if (hit) a.el.style.opacity = 0; else { a.w = w; a.h = h; a.cy = a.y - (bodyLabels.indexOf(a) >= 0 ? h / 2 : 0); kept.push(a); } });
       }
       function frame(now) {
         if (!alive) return;
@@ -177,7 +180,7 @@
           mring.material.opacity = 0.9 * k; mglow.material.opacity = 0.75 * k;
         }
         r.render(scene, cam);
-        place(signLabels, false); place(bodyLabels, true);
+        place(signLabels, false); place(bodyLabels, true); declutter();
         requestAnimationFrame(frame);
       }
       requestAnimationFrame(frame);

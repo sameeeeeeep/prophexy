@@ -62,7 +62,7 @@
 
   /* ================= the opening: a ring of real pictures around the headline (after Cosmos) ================= */
   var PICS = [];
-  ['00', '01', '02', '06', '09', '10', '13', '16', '17', '18', '19', '21', '40', '63'].forEach(function (n) { PICS.push({ src: 'art/cards/' + n + '.jpg', ar: 360 / 241 }); });
+  ['00', '01', '02', '06', '09', '10', '13', '16', '17', '18', '19', '21', '40', '63'].forEach(function (n) { PICS.push({ src: 'art/cards/' + n + '.jpg', ar: 1.5 }); });
   for (var pi = 1; pi <= 14; pi++) PICS.push({ src: 'art/photos/' + (pi < 10 ? '0' : '') + pi + '.jpg', ar: 4 / 3 });
   // interleave cards and photos
   PICS = PICS.slice(0, 14).reduce(function (acc, c, i) { acc.push(c); if (PICS[14 + i]) acc.push(PICS[14 + i]); return acc; }, []);
@@ -113,7 +113,7 @@
   var PH = { moon: '01', crescent: '02', palm: '03', candle: '04', astrolabe: '05', crystal: '06', light: '07', incense: '08', draw: '09', milky: '10', marigold: '11', diya: '12', hourglass: '13', trails: '14' };
   var TOPIC_PIC = { love: 'marigold', marriage: 'marigold', breakup: 'candle', job: 'astrolabe', career: 'astrolabe', money: 'diya', move: 'milky', health: 'crystal', family: 'incense', study: 'light', life: 'trails' };
   // each paragraph of a fresh card comes in one after another
-  function stagger(d) { [].forEach.call(d.querySelectorAll('.body p, .body .move, .body .months, .body .mlabels'), function (el, i) { el.style.setProperty('--i', i); }); }
+  function stagger(d) { [].forEach.call(d.querySelectorAll('.body .rule, .body .why, .body p, .body .move'), function (el, i) { el.style.setProperty('--i', i); }); }
   function picSrc(k) { return k.indexOf('/') > -1 ? k : 'art/photos/' + (PH[k] || PH.trails) + '.jpg'; }
   function scene(pic, inner, ctx, cls) {
     return node('<figure class="pic"><img src="' + picSrc(pic) + '" alt="" decoding="async"></figure><div class="body">' + inner + '</div>', 'scene ' + (cls || ''), ctx);
@@ -123,11 +123,11 @@
   function typing() { return node('<span class="dots"><i></i><i></i><i></i></span>', 'k'); }
 
   function moonSVG(fr) {
-    // lit fraction drawn as two arcs; fr 0..1 through the cycle
-    var r = 16, il = (1 - Math.cos(fr * 2 * Math.PI)) / 2, waxing = fr < 0.5, k = Math.abs(1 - 2 * il) * r, sweep = il > 0.5 ? 1 : 0;
-    var right = waxing ? 1 : 0;
-    var d = 'M17,1 A16,16 0 0,' + right + ' 17,33 A' + k.toFixed(1) + ',16 0 0,' + (right ^ (sweep ? 0 : 1) ? 1 : 0) + ' 17,1';
-    return '<svg class="moon" viewBox="0 0 34 34"><circle cx="17" cy="17" r="16" fill="var(--moonlit)"/><path d="' + d + '" fill="var(--moondark)"/></svg>';
+    // a dark disc with the lit part on top: the bright limb on the lit side, the terminator an ellipse back
+    var il = (1 - Math.cos(fr * 2 * Math.PI)) / 2, waxing = fr < 0.5, k = Math.abs(1 - 2 * il) * 16;
+    var limb = waxing ? 1 : 0, term = il < 0.5 ? (waxing ? 0 : 1) : (waxing ? 1 : 0);
+    var d = il < 0.02 ? '' : 'M17,1 A16,16 0 0,' + limb + ' 17,33 A' + k.toFixed(2) + ',16 0 0,' + term + ' 17,1';
+    return '<svg class="moon" viewBox="0 0 34 34"><circle cx="17" cy="17" r="16" fill="var(--moondark)" stroke="var(--fill2)" stroke-width="1"/>' + (il > 0.98 ? '<circle cx="17" cy="17" r="16" fill="var(--moonlit)"/>' : d ? '<path d="' + d + '" fill="var(--moonlit)"/>' : '') + '</svg>';
   }
 
   var HEAD = {
@@ -161,9 +161,9 @@
       '<div class="big">' + esc(head) + '</div>';
     if (R) {
       var rc = record(), ar = R.areas.slice().sort(function (x, y) { return y.score - x.score; }), hi = ar[0], lo = ar[ar.length - 1];
-      var lede = hi.name + ' is your strong suit today' + (lo.score <= 2 ? ', and ' + lo.name.toLowerCase() + ' needs patience' : lo.score < hi.score ? '; ' + lo.name.toLowerCase() + ' is quieter' : '') + '. ' + C.ruler + ' rules ' + DAYS[dd.getDay()] + ', and the Moon is in ' + C.msign + ', so ' + (MOONSAYS[C.msign] || 'the day turns inward') + '.';
+      var lede = hi.name + ' is strong today' + (lo.score <= 2 ? '; ' + lo.name.toLowerCase() + ' needs patience' : lo.score < hi.score ? '; ' + lo.name.toLowerCase() + ' is quieter' : '') + '.', ledeWhy = 'With the Moon in ' + C.msign + ', ' + (MOONSAYS[C.msign] || 'the day turns inward') + '.';
       var AC = { love: 'var(--rose)', money: 'var(--gold)', work: 'var(--violet)', health: 'var(--teal)' }, n = 0, bc = function (title, inner, cls) { return '<section class="bc' + (cls ? ' ' + cls : '') + '" style="--i:' + (n++) + '"><h3>' + title + '</h3>' + inner + '</section>'; };
-      html += '<p class="lede">' + esc(lede) + '</p>' +
+      html += '<p class="lede"><b>' + esc(lede) + '</b> <span>' + esc(ledeWhy) + '</span></p>' +
         '<div class="burst" tabindex="0" aria-label="Today, card by card">' +
         bc(esc(cap(R.agree)), '<div class="sys">' + R.systems.map(function (x) { return '<div class="' + x.word.toLowerCase() + '"><span>' + esc(x.name) + '</span><b>' + x.word + '</b></div>'; }).join('') + '</div>' + (rc.n >= 2 ? '<p class="mute">Right or close on ' + rc.right + ' of your last ' + rc.n + ' days.</p>' : ''), 'wide') +
         bc('Your day by area', '<div class="meters">' + R.areas.map(function (x) { return '<div><span>' + x.name + '</span><i style="--v:' + (x.score / 5) + ';--c:' + (AC[x.k] || 'var(--violet)') + '"></i><b>' + x.score + '</b></div>'; }).join('') + '</div>') +
@@ -262,15 +262,16 @@
     if (!draws) { var C = chart(); draws = topic ? T.draw(O._fnv(drawKey(topic, day) + '|spread'), 3) : T.draw(O._fnv(C.pid + '|' + (day || C.day) + '|tarot'), 1); }
     if (!topic) {
       var one = draws[0];
-      var html = '<div class="card"><div class="big">' + esc(T.title(one)) + '</div><p>' + esc(T.meaning(one)) + '</p><p>Your card for today. Ask it something specific and I’ll lay out three.</p></div>';
+      var m1 = T.meaning(one);
+      var html = '<div class="card"><p class="rule">Your card today: ' + esc(T.title(one)) + '</p><div class="big' + (m1.length > 40 ? ' long' : '') + '">' + esc(m1) + '</div><p class="why">Ask it something specific and I’ll lay out three.</p></div>';
       return scene(T.img(one.card), html, { kind: 'tarot' }, 'tarot' + (one.reversed ? ' rev' : ''));
     }
     var three = draws;
     var lean = three.reduce(function (a, x) { return a + T.lean(x); }, 0);
-    var sum = lean >= 1.5 ? 'The cards lean yes on ' : lean <= -1 ? 'The cards say not like this, not yet, on ' : 'The cards say it can go either way on ';
-    var html2 = '<div class="card"><div class="big">Three cards on ' + esc(TOPIC_NAME[topic] || topic) + '</div>' +
-      three.map(function (x, i) { return '<p><b>' + SPREAD_AT[i] + ': ' + esc(T.title(x)) + '.</b> ' + esc(T.meaning(x)) + '</p>'; }).join('') +
-      '<div class="move">' + esc(sum + (TOPIC_NAME[topic] || topic) + '. The last card is your move.') + '</div></div>';
+    var sum = lean >= 1.5 ? 'They lean yes.' : lean <= -1 ? 'Not like this, not yet.' : 'It can go either way.';
+    var html2 = '<div class="card"><p class="rule">Three cards on ' + esc(TOPIC_NAME[topic] || topic) + '</p><div class="big">' + sum + '</div><div class="whys">' +
+      three.map(function (x, i) { return '<p class="why"><b>' + SPREAD_AT[i] + ': ' + esc(T.title(x)) + '.</b> ' + esc(firstSentence(T.meaning(x))) + '</p>'; }).join('') +
+      '</div><div class="move"><b>The last card is your move.</b></div></div>';
     var fig = '<figure class="pic spread">' + three.map(function (x) { return '<img class="' + (x.reversed ? 'rev' : '') + '" src="' + T.img(x.card) + '" alt="' + esc(T.title(x)) + '" decoding="async">'; }).join('') + '</figure>';
     return node(fig + '<div class="body">' + html2 + '</div>', 'scene tarot', { kind: 'tarot', topic: topic });
   }
@@ -415,27 +416,30 @@
   }
 
   // the months searched, each bar its real score for this question; the chosen one is black
+  // the months ahead as labelled bars: the best one in gold, named above it
   function timeline(F) {
     var w = F.window; if (!w || !w.months || !w.months.length) return '';
     var ms = w.months, lo = Math.min.apply(null, ms.map(function (x) { return x.sc; })), hi = Math.max.apply(null, ms.map(function (x) { return x.sc; })), span = hi - lo || 1;
-    var bars = ms.map(function (x, i) { var hit = x.year === w.year && x.month === w.month; return '<i class="' + (hit ? 'hit' : '') + '" style="--i:' + i + ';height:' + Math.round(14 + (x.sc - lo) / span * 86) + '%" title="' + MONTHS[x.month] + ' ' + x.year + '"></i>'; }).join('');
-    var a0 = ms[0], a1 = ms[ms.length - 1];
-    return '<div class="months" style="grid-template-columns:repeat(' + ms.length + ',1fr)">' + bars + '</div><div class="mlabels"><span>' + MONTHS[a0.month].slice(0, 3) + ' ' + a0.year + '</span><span>' + MONTHS[a1.month].slice(0, 3) + ' ' + a1.year + '</span></div>';
+    return '<div class="tl" role="img" aria-label="Best month: ' + MONTHS[w.month] + ' ' + w.year + '">' + ms.map(function (x, i) { var hit = x.year === w.year && x.month === w.month;
+      return '<div class="tm' + (hit ? ' hit' : '') + '" style="--i:' + i + '">' + (hit ? '<b>' + MONTHS[x.month].slice(0, 3) + '</b>' : '') + '<i style="height:' + (hit ? 100 : Math.min(88, Math.round(12 + (x.sc - lo) / span * 76))) + '%"></i><span>' + MONTHS[x.month].charAt(0) + '</span></div>'; }).join('') + '</div>';
   }
+  var TOPIC_WORD = { love: 'love', marriage: 'marriage', breakup: 'endings', friends: 'friendship', children: 'children', family: 'family', home: 'home', conflict: 'conflict', job: 'work', career: 'career', money: 'money', move: 'moves', luck: 'luck', health: 'health', study: 'study', create: 'creative work', self: 'who you are', life: 'growth', today: 'today' };
+  function firstSentence(t) { t = String(t || '').trim(); var m = t.match(/^.*?[.!?](\s|$)/); t = (m ? m[0] : t).trim(); var c = t.indexOf(';'); return c > 20 ? t.slice(0, c) + '.' : t; }
 
+  // an answer reads in beats: why this picture (light), the prediction (bold), up to three reasons (light), one thing to do
   function answerCard(res, text, src, fresh) {
-    var F = res.facts, rq = res.q, html = '<div class="card">';
-    var whenish = rq.kind === 'when' && F.when;
-    if (whenish) html += '<div class="big">' + esc(F.when.replace(/^this month, /, '').replace(/^./, function (c) { return c.toUpperCase(); })) + '</div>' + timeline(F);
-    else if (res.tone) html += '<div class="big">' + esc(res.head) + '</div>';
-    if (!whenish && !res.tone) html += res.head.length < 90 ? '<div class="big">' + esc(res.head) + '</div>' : '<p>' + esc(res.head) + '</p>';
-    if (text) html += '<p>' + esc(text) + '</p>';
-    else html += (res.paras || [res.body]).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
-    if (!text) html += '<div class="move"><b>Do this:</b> ' + esc(res.move) + '</div>';
-    if (src === 'ai') html += '<p class="mute">Worded by your Claude, from your chart.</p>';
-    html += '</div>';
-    var pic = res.card ? res.card.img : whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails');
-    var d = scene(pic, html, { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] }, (res.card ? 'tarot' + (res.card.reversed ? ' rev' : '') : '') + (fresh ? ' arrive' : ''));
+    var F = res.facts, rq = res.q, whenish = rq.kind === 'when' && F.when;
+    var lord = /^(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(F.planet || '') ? F.planet : '';
+    var big = whenish ? cap(F.when.replace(/^this month, /, '')) : res.card && F.card && !res.tone ? firstSentence(T.meaning(F.card)) : res.head;
+    var rule = res.card ? 'Your card: ' + res.card.name + (res.card.reversed ? ', reversed' : '') : lord ? lord + ' rules ' + (TOPIC_WORD[rq.topic] || 'this') : '';
+    var why = text ? [text] : (res.paras || [res.body]).map(firstSentence).filter(function (x) { return x && x.length > 8 && x !== big; }).slice(0, 2);
+    var html = '<div class="card">' + (rule ? '<p class="rule">' + esc(rule) + '</p>' : '') + '<div class="big' + (big.length > 40 ? ' long' : '') + '">' + esc(big) + '</div>' +
+      (whenish ? timeline(F) : '') + '<div class="whys">' + why.map(function (p) { return '<p class="why">' + esc(p) + '</p>'; }).join('') + '</div>' +
+      (!text && res.move ? '<div class="move"><b>' + esc(cap(res.move.replace(/\.$/, ''))) + '.</b></div>' : '') +
+      (src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : '') + '</div>';
+    // the answer keeps the plate of the planet that rules the question (a drawn card keeps the card)
+    var pic = res.card ? res.card.img : lord ? 'art/sky/' + lord.toLowerCase() + '.jpg' : whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails');
+    var d = scene(pic, html, { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] }, (res.card ? 'tarot' + (res.card.reversed ? ' rev' : '') : lord ? 'plate' : '') + (fresh ? ' arrive' : ''));
     if (fresh) { stagger(d); verdictSound(res.tone); }
     var say1 = spoken(res, text), hb = hearButton(d, say1);
     if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(say1, hb); }, 900); }
@@ -458,12 +462,14 @@
     return out;
   }
   function consult(res, ai, quick) {
-    var d = node('<figure class="pic sky3d"><img src="' + picSrc('milky') + '" alt=""></figure><div class="body"><div class="card"><div class="big">Reading your sky</div><div class="steps"></div></div></div>', 'scene consult', null);
+    var d = node('<figure class="pic plates"><img class="on" src="art/sky/sky.jpg" alt=""></figure><div class="body"><div class="card"><div class="big">Reading your sky</div><div class="steps"></div></div></div>', 'scene consult', null);
     toBottom();
-    var steps = stepsFor(res, ai), box = d.querySelector('.steps'), sky = null, gap = quick ? 260 : 520;
-    if (window.KSky && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      window.KSky.mount(d.querySelector('.pic'), { sun: res.facts.sun, date: new Date() }).then(function (k) { sky = k; var im = d.querySelector('.pic img'); if (im) im.remove(); if (dead) k.stop(); }).catch(function () { /* the photo stays */ });
-    }
+    var steps = stepsFor(res, ai), box = d.querySelector('.steps'), gap = quick ? 260 : 520, fig = d.querySelector('.pic');
+    // the sky first, then the one planet that rules the question comes in and stays
+    var lord = res.facts.planet && /^(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(res.facts.planet) ? res.facts.planet : 'Moon', pre = new Image(); pre.src = 'art/sky/' + lord.toLowerCase() + '.jpg';
+    var sky = { focus: function (name) { if (name !== lord) return; var src = 'art/sky/' + String(name).toLowerCase() + '.jpg', cur = fig.querySelector('img.on');
+      if (cur && cur.getAttribute('src') === src) return; var im = new Image(); im.alt = ''; im.src = src;
+      im.onload = function () { fig.appendChild(im); requestAnimationFrame(function () { requestAnimationFrame(function () { im.classList.add('on'); if (cur) setTimeout(function () { cur.remove(); }, 1100); }); }); }; } };
     var dead = false;
     var doneP = new Promise(function (ok) {
       steps.forEach(function (st, i) {
@@ -477,7 +483,7 @@
         }, 500 + i * gap);
       });
     });
-    return { done: doneP, remove: function () { dead = true; if (sky) sky.stop(); d.remove(); } };
+    return { done: doneP, remove: function () { dead = true; d.remove(); } };
   }
   function verdictSound(tone) {
     if (tone === 'yes') chord([261.63, 329.63, 392, 523.25], 0.045, 2.2);
@@ -942,9 +948,11 @@
       '<p>' + esc(DAYS[new Date().getDay()]) + ' belongs to ' + esc(C.ruler) + '. Its mantra is <b>' + esc(MANTRA[C.ruler]) + '</b>. Say it under your breath as you breathe out.</p>' +
       (R ? '<p>Hold one thought: ' + esc(R.dos[0]) + '.</p>' : '') +
       '<div class="acts"><button type="button" class="hear med-go"><span>Begin</span></button></div></div>';
-    var orb = '<figure class="pic orbwrap"><div class="orb"><i></i><i></i><i></i><b>Ready</b></div></figure>';
+    var orb = '<figure class="pic orbwrap" role="button" tabindex="0" aria-label="Begin three minutes"><div class="orb"><i></i><i></i><i></i><b>Tap to begin</b></div></figure>';
     var d = node(orb + '<div class="body">' + html + '</div>', 'scene med' + (fresh ? ' arrive' : ''), { kind: 'med' });
-    d.querySelector('.med-go').onclick = function () { MED && MED.el === d ? stopMed(true) : startMed(d); };
+    var go = function () { MED && MED.el === d ? stopMed(true) : startMed(d); };
+    d.querySelector('.med-go').onclick = go; d.querySelector('.orbwrap').onclick = go;
+    d.querySelector('.orbwrap').onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } };
     if (fresh) stagger(d);
     return d;
   }
@@ -965,7 +973,7 @@
   function stopMed(say1, finished) {
     if (!MED) return; var M = MED; MED = null; clearInterval(M.iv);
     var ac = audio(); M.nodes.forEach(function (n) { try { n[1].gain.linearRampToValueAtTime(0, ac.currentTime + 1.5); n[0].stop(ac.currentTime + 1.6); } catch (e) {} });
-    M.wrap.classList.remove('on'); M.lab.textContent = finished ? 'Done' : 'Ready'; M.btn.textContent = 'Begin again';
+    M.wrap.classList.remove('on'); M.lab.textContent = finished ? 'Done' : 'Tap to begin'; M.btn.textContent = 'Begin again';
     if (finished) { P.med = (P.med || 0) + 1; persist(); chord([261.63, 392, 523.25], 0.05, 2.4); var l = 'Done. That’s ' + P.med + (P.med === 1 ? ' sitting' : ' sittings') + ' with me. Carry that quiet into the next hour.'; kText(l, true); logMsg({ t: 'k', s: l }); toBottom(); }
   }
 
