@@ -52,7 +52,7 @@
     var phase = age < 1.85 ? 'New moon' : age < 5.54 ? 'Waxing crescent' : age < 9.23 ? 'First quarter' : age < 12.91 ? 'Waxing gibbous' : age < 16.61 ? 'Full moon' : age < 20.3 ? 'Waning gibbous' : age < 23.99 ? 'Last quarter' : age < 27.68 ? 'Waning crescent' : 'New moon';
     var by = q[0] - ((q[1] < 2 || (q[1] === 2 && q[2] < 4)) ? 1 : 0);
     var ANI = ['Rat', 'Ox', 'Tiger', 'Rabbit', 'Dragon', 'Snake', 'Horse', 'Goat', 'Monkey', 'Rooster', 'Dog', 'Pig'];
-    return { pid: pidOf(P), dob: P.dob, day: tk(date), now: date, pd: pd, lifePath: lifePath, py: py, pm: pm,
+    return { pid: pidOf(P), dob: P.dob, tob: P.tob || '', day: tk(date), now: date, pd: pd, lifePath: lifePath, py: py, pm: pm,
       msign: SIGNS[Math.floor(pos.Moon / 30) % 12], phase: phase, illum: illum, waxing: fr < 0.5, fr: fr,
       ruler: ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'][date.getDay()],
       sun: sunSign(q[1], q[2]), animal: ANI[((by - 4) % 12 + 12) % 12], people: P.people || [] };
@@ -105,6 +105,8 @@
   // a scene fills the screen: a picture on one side, the answer large on the other
   var PH = { moon: '01', crescent: '02', palm: '03', candle: '04', astrolabe: '05', crystal: '06', light: '07', incense: '08', draw: '09', milky: '10', marigold: '11', diya: '12', hourglass: '13', trails: '14' };
   var TOPIC_PIC = { love: 'marigold', marriage: 'marigold', breakup: 'candle', job: 'astrolabe', career: 'astrolabe', money: 'diya', move: 'milky', health: 'crystal', family: 'incense', study: 'light', life: 'trails' };
+  // each paragraph of a fresh card comes in one after another
+  function stagger(d) { [].forEach.call(d.querySelectorAll('.body p, .body .move, .body .months, .body .mlabels'), function (el, i) { el.style.setProperty('--i', i); }); }
   function picSrc(k) { return k.indexOf('/') > -1 ? k : 'art/photos/' + (PH[k] || PH.trails) + '.jpg'; }
   function scene(pic, inner, ctx, cls) {
     return node('<figure class="pic"><img src="' + picSrc(pic) + '" alt="" decoding="async"></figure><div class="body">' + inner + '</div>', 'scene ' + (cls || ''), ctx);
@@ -137,16 +139,39 @@
   var DAYDO = { 1: 'start the thing you keep postponing', 2: 'reply instead of pushing', 3: 'post, call, or say it', 4: 'clear the boring task first', 5: 'take the unplanned option', 6: 'check on the person who never asks', 7: 'take an hour with no screen', 8: 'send the invoice or ask for the raise', 9: 'finish or end one thing', 11: 'act on the first instinct', 22: 'plan one size bigger' };
   var MOONSAYS = { Aries: 'tempers run quick', Taurus: 'comfort and money pull at you', Gemini: 'messages fly', Cancer: 'home and family pull you in', Leo: 'you want to be seen', Virgo: 'details and health ask for care', Libra: 'partners take the spotlight', Scorpio: 'feelings run deep and private', Sagittarius: 'you want space and a plan', Capricorn: 'work feels heavy but pays', Aquarius: 'friends and ideas lead', Pisces: 'you feel everything' };
 
+  // today, read by every system at once: your signs, the Vedic stars, your numbers, the Moon, your card
   function todayCard(fresh, date) {
-    var C = chart(date), seed = O._fnv(C.pid + '|' + C.day);
-    var h = HEAD[C.pd] || HEAD[5], head = h[seed % h.length];
-    var dd = date || new Date();
+    var C = chart(date), seed = O._fnv(C.pid + '|' + C.day), dd = date || new Date();
+    var one = (savedDraw(null, C.day) || T.draw(O._fnv(C.pid + '|' + C.day + '|tarot'), 1))[0];
+    var R = O.day ? O.day(C, dd, one) : null;
+    var h = HEAD[C.pd] || HEAD[5], head = R && R.verdict === 'wait' ? ['Hold back today.', 'Keep today small.', 'Not today. Soon.'][seed % 3] : h[seed % h.length];
     var html = '<div class="card"><div class="dayhead">' + moonSVG(C.fr) + '<span>' + (date ? 'Tomorrow, ' : '') + DAYS[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()] + '</span></div>' +
-      '<div class="big">' + esc(head) + '</div>' +
-      '<p>The Moon is a ' + esc(C.phase.toLowerCase()) + ' in ' + esc(C.msign) + ', so ' + esc(MOONSAYS[C.msign] || 'the day turns inward') + '. Your day number is ' + C.pd + ', and ' + esc(C.ruler) + ' rules ' + DAYS[dd.getDay()] + '.</p>' +
-      '<div class="move"><b>One move today:</b> ' + esc(DAYDO[C.pd] || 'keep it simple') + '.</div></div>';
-    return scene(date ? 'crescent' : 'moon', html, { kind: 'today' });
+      '<div class="big">' + esc(head) + '</div>';
+    if (R) {
+      html += '<div class="agree"><p><b>' + esc(R.agree) + '.</b></p><div class="sys">' + R.systems.map(function (x) {
+        return '<div class="' + x.word.toLowerCase() + '"><span>' + esc(x.name) + '</span><b>' + x.word + '</b></div>'; }).join('') + '</div></div>' +
+        '<div class="why">' + R.systems.map(function (x) { return '<p><b>' + esc(x.name) + '.</b> ' + esc(x.line) + '</p>'; }).join('') + '</div>' +
+        '<div class="areas">' + R.areas.map(function (a) { var pips = ''; for (var i = 1; i <= 5; i++) pips += '<i' + (i <= a.score ? ' class="on"' : '') + '></i>'; return '<div><span>' + a.name + '</span><span class="pips" aria-label="' + a.score + ' of 5">' + pips + '</span></div>'; }).join('') + '</div>' +
+        '<div class="lucky">' +
+          '<div><span>Wear</span><b><i class="sw" style="background:' + R.lucky.hex + '"></i>' + esc(R.lucky.colour) + '</b></div>' +
+          '<div><span>Number</span><b>' + R.lucky.number + '</b></div>' +
+          '<div><span>Best hour</span><b>' + esc(R.lucky.hour) + '</b></div>' +
+          '<div><span>Your stone</span><b>' + esc(cap(R.lucky.stone)) + '</b></div>' +
+          '<div><span>Rahu Kaal</span><b>' + esc(R.lucky.rahu) + '</b></div>' +
+          '<div><span>Don’t travel</span><b>' + esc(cap(R.lucky.noTravel)) + '</b></div>' +
+        '</div>' +
+        '<div class="todo"><div><b>Do</b><ul>' + R.dos.map(function (x) { return '<li>' + esc(cap(x)) + '</li>'; }).join('') + '</ul></div>' +
+        '<div><b>Avoid</b><ul>' + R.avoid.map(function (x) { return '<li>' + esc(cap(x)) + '</li>'; }).join('') + '</ul></div></div>';
+    } else html += '<p>The Moon is a ' + esc(C.phase.toLowerCase()) + ' in ' + esc(C.msign) + ', so ' + esc(MOONSAYS[C.msign] || 'the day turns inward') + '.</p>';
+    html += '<div class="move"><b>Best hour:</b> ' + (R ? esc(R.lucky.hour) + ', the hour of ' + R.lucky.hourLord + ', for ' + esc(R.lucky.hourFor) : esc(DAYDO[C.pd] || 'keep it simple')) + '.</div></div>';
+    var dc = scene(T.img(one.card), html, { kind: 'today' }, 'tarot today' + (one.reversed ? ' rev' : '') + (fresh ? ' arrive' : ''));
+    if (fresh) { stagger(dc); chord(R && R.verdict === 'wait' ? [220, 261.63, 329.63] : [293.66, 369.99, 440, 587.33], 0.035, 2); }
+    var tdText = R ? [head, R.agree + '.', 'Do: ' + R.dos.slice(0, 2).join(', and ') + '.', 'Avoid ' + R.avoid[0] + '.', 'Wear ' + R.lucky.colour.toLowerCase() + '. Your number is ' + R.lucky.number + '.'].join(' ') : head;
+    var hb3 = hearButton(dc, tdText);
+    if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(tdText, hb3); }, 900); }
+    return dc;
   }
+  function cap(x) { return String(x).charAt(0).toUpperCase() + String(x).slice(1); }
 
   var NUMS = { 1: ['The starter', 'You go first; waiting drains you.'], 2: ['The partner', 'You see both sides and hold people together.'], 3: ['The voice', 'You are meant to be heard; silence costs you.'], 4: ['The builder', 'You make things that last, slowly.'], 5: ['The mover', 'You need change the way others need rest.'], 6: ['The carer', 'Love and home are your work.'], 7: ['The seeker', 'You need quiet to know what you know.'], 8: ['The power', 'Money and authority come to you; use them.'], 9: ['The finisher', 'You end things so better ones can start.'], 11: ['The intuitive', 'Your hunches are data.'], 22: ['The master builder', 'You are here to build something big.'] };
   function numbersCard() {
@@ -155,14 +180,162 @@
     return scene('light', '<div class="card"><div class="big">Your numbers</div><div class="nums">' + cell(C.lifePath, 'Life path') + cell(C.py, String(new Date().getFullYear())) + cell(C.pm, MONTHS[new Date().getMonth()]) + cell(C.pd, 'Today') + '</div></div>', { kind: 'numbers' });
   }
 
-  var MAJORS = [['0', 'The Fool', '✦', 'A leap you are allowed to take without the full plan.', 'You are about to jump for the wrong reason; look once more.'], ['I', 'The Magician', '∞', 'You already have every tool you need. Use them today.', 'Someone is performing; check the trick, maybe your own.'], ['II', 'The High Priestess', '☽', 'Say less. What you sense is right.', 'You know, and you are pretending not to.'], ['III', 'The Empress', '♀', 'Something you planted grows. Feed it.', 'You are giving more than you get back.'], ['IV', 'The Emperor', '♂', 'Take charge. Structure wins today.', 'Control is costing you the people.'], ['V', 'The Hierophant', '☧', 'Ask someone who has done it before.', 'The rule you follow isn’t yours.'], ['VI', 'The Lovers', '♡', 'A choice of the heart; choose with your whole self.', 'Two things you want can’t both stay.'], ['VII', 'The Chariot', '↑', 'Drive. Momentum is on your side.', 'You are pulling in two directions.'], ['VIII', 'Strength', '∞', 'Gentle wins over force.', 'You are tired of being the strong one. Say so.'], ['IX', 'The Hermit', '✧', 'Step back to see it clearly.', 'You’ve been alone with this too long.'], ['X', 'Wheel of Fortune', '☸', 'Luck turns your way. Be ready.', 'A delay, not a no.'], ['XI', 'Justice', '⚖', 'What is fair comes back to you.', 'Be honest about your part.'], ['XII', 'The Hanged Man', '☥', 'Pause. A new angle changes everything.', 'Stop waiting for permission.'], ['XIII', 'Death', '☠', 'An ending clears the way.', 'You are holding on to what has already gone.'], ['XIV', 'Temperance', '⚗', 'Mix slowly. Patience makes it work.', 'Too much of one thing.'], ['XV', 'The Devil', '⛧', 'See the chain, and that it is loose.', 'You are free sooner than you think.'], ['XVI', 'The Tower', '⚡', 'What breaks today was already cracked.', 'You are avoiding a necessary fall.'], ['XVII', 'The Star', '★', 'Hope is real. Healing has started.', 'You have stopped believing; start small.'], ['XVIII', 'The Moon', '☾', 'Not everything is what it seems. Wait for daylight.', 'The fog lifts; the fear was bigger than the thing.'], ['XIX', 'The Sun', '☉', 'Yes. Joy, clarity, success.', 'The good news is delayed, not cancelled.'], ['XX', 'Judgement', '♅', 'A calling you can’t ignore. Answer it.', 'Forgive the old version of you.'], ['XXI', 'The World', '◯', 'Completion. A chapter closes well.', 'Almost; one last step.']];
-  function tarotCard(topic) {
-    var C = chart(), seed = O._fnv(C.pid + '|' + C.day + '|tarot|' + (topic || ''));
-    var m = MAJORS[seed % MAJORS.length], rev = (seed >>> 8) % 5 === 0;
-    var ix = MAJORS.indexOf(m), num = (ix < 10 ? '0' : '') + ix;
-    var html = '<div class="card"><div class="big">' + esc(m[1]) + (rev ? ', reversed' : '') + '</div><p>' + esc(rev ? m[4] : m[3]) + '</p></div>';
-    var d = scene('art/cards/' + num + '.jpg', html, { kind: 'tarot' }, 'tarot' + (rev ? ' rev' : ''));
-    return d;
+  var T = window.PXTarot;
+  var SPREAD_AT = ['What is going on', 'What is in the way', 'What to do'];
+  var TOPIC_NAME = { love: 'love', marriage: 'marriage', breakup: 'the ending', job: 'the job', career: 'your work', work: 'your work', money: 'money', move: 'the move', home: 'home', health: 'your health', study: 'your studies', family: 'family', friends: 'friends', conflict: 'the fight', self: 'you', life: 'your life' };
+  // draws you made are kept: a card of the day for the day, a spread for the week, so asking again shows the same cards
+  function drawKey(topic, day) { var C = chart(), d0 = day || C.day; return C.pid + '|' + (topic ? d0.slice(0, 8) + Math.ceil(+d0.slice(8, 10) / 7) + '|' + topic : d0); }
+  function savedDraw(topic, day) { var all = load('kismat.draws', {}); var x = all[drawKey(topic, day)]; return x ? x.map(function (y) { return { card: T.CARDS[y.n], reversed: !!y.r }; }) : null; }
+  function keepDraw(topic, draws) { var all = load('kismat.draws', {}); all[drawKey(topic)] = draws.map(function (x) { return { n: x.card.n, r: x.reversed ? 1 : 0 }; }); var ks = Object.keys(all); if (ks.length > 200) delete all[ks[0]]; save('kismat.draws', all); }
+
+  function tarotCard(topic, day, draws) {
+    draws = draws || savedDraw(topic, day);
+    if (!draws) { var C = chart(); draws = topic ? T.draw(O._fnv(drawKey(topic, day) + '|spread'), 3) : T.draw(O._fnv(C.pid + '|' + (day || C.day) + '|tarot'), 1); }
+    if (!topic) {
+      var one = draws[0];
+      var html = '<div class="card"><div class="big">' + esc(T.title(one)) + '</div><p>' + esc(T.meaning(one)) + '</p><p>Your card for today. Ask it something specific and I’ll lay out three.</p></div>';
+      return scene(T.img(one.card), html, { kind: 'tarot' }, 'tarot' + (one.reversed ? ' rev' : ''));
+    }
+    var three = draws;
+    var lean = three.reduce(function (a, x) { return a + T.lean(x); }, 0);
+    var sum = lean >= 1.5 ? 'The cards lean yes on ' : lean <= -1 ? 'The cards say not like this, not yet, on ' : 'The cards say it can go either way on ';
+    var html2 = '<div class="card"><div class="big">Three cards on ' + esc(TOPIC_NAME[topic] || topic) + '</div>' +
+      three.map(function (x, i) { return '<p><b>' + SPREAD_AT[i] + ': ' + esc(T.title(x)) + '.</b> ' + esc(T.meaning(x)) + '</p>'; }).join('') +
+      '<div class="move">' + esc(sum + (TOPIC_NAME[topic] || topic) + '. The last card is your move.') + '</div></div>';
+    var fig = '<figure class="pic spread">' + three.map(function (x) { return '<img class="' + (x.reversed ? 'rev' : '') + '" src="' + T.img(x.card) + '" alt="' + esc(T.title(x)) + '" decoding="async">'; }).join('') + '</figure>';
+    return node(fig + '<div class="body">' + html2 + '</div>', 'scene tarot', { kind: 'tarot', topic: topic });
+  }
+
+  /* ================= the draw: shuffle the whole deck, fan it out, pick your cards ================= */
+  var AC = null;
+  function audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; } return AC; }
+  // a riffle: a short run of filtered clicks, like cards falling into each other
+  function riffle() {
+    var ac = audio(); if (!ac) return;
+    var len = Math.floor(ac.sampleRate * 0.32), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) { var t = i / len, tick = Math.random() < 0.012 ? 1 : 0; d[i] = (Math.random() * 2 - 1) * (0.25 + tick * 2) * Math.pow(1 - t, 1.5); }
+    var src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.8; g.gain.value = 0.22;
+    src.buffer = buf; src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+  }
+  function flipSnd() {
+    var ac = audio(); if (!ac) return;
+    var o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(520, ac.currentTime); o.frequency.exponentialRampToValueAtTime(880, ac.currentTime + 0.12);
+    g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.06, ac.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.4);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.45);
+  }
+
+  function chord(freqs, vol, dur) {
+    var ac = audio(); if (!ac) return;
+    freqs.forEach(function (f, i) { var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.05; o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.05); });
+  }
+  function whoosh() {
+    var ac = audio(); if (!ac) return;
+    var len = Math.floor(ac.sampleRate * 0.7), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) { var t = i / len; d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t) * 0.5; }
+    var src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(400, ac.currentTime); f.frequency.exponentialRampToValueAtTime(3200, ac.currentTime + 0.6); g.gain.value = 0.25;
+    src.buffer = buf; src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+  }
+
+  var RIT = null;
+  function ritual(topic) {
+    var k = topic ? 3 : 1;
+    var order = T.draw(O._fnv(drawKey(topic) + '|deck|' + Date.now()), 78);
+    var slots = ''; for (var i = 0; i < k; i++) slots += '<div class="slot"><span>' + (topic ? SPREAD_AT[i] : 'Today') + '</span></div>';
+    var ask = topic ? 'Hold your question about ' + (TOPIC_NAME[topic] || topic) + ' in mind.' : 'Hold today in mind.';
+    var html = '<div class="card"><div class="big">' + esc(ask) + '</div><p class="hint">Shuffling the deck…</p>' +
+      (topic ? '<div class="picks">' + SPREAD_AT.map(function (t) { return '<p class="pk"><b>' + t + ':</b> <span>not picked yet</span></p>'; }).join('') + '</div>' : '') + '</div>';
+    var d = node('<figure class="pic deck"><div class="slots k' + k + '">' + slots + '</div><div class="wheel"></div><div class="reveal"><b></b></div></figure><div class="body">' + html + '</div>', 'scene ritual', null);
+    var wheel = d.querySelector('.wheel'), cards = [];
+    for (var j = 0; j < 78; j++) { var c = document.createElement('button'); c.type = 'button'; c.className = 'dcard'; c.setAttribute('aria-label', 'Card ' + (j + 1)); c.dataset.i = j; wheel.appendChild(c); cards.push({ el: c, th: j / 78 * Math.PI * 2, gone: false }); }
+    RIT = { topic: topic, k: k, el: d, order: order, cards: cards, picked: [], ready: false, busy: false, mode: 'pile', rot: 0, vel: 0, spread: 0 };
+    // drag the wheel to spin it; a tap on a card picks it
+    var down = null;
+    wheel.addEventListener('pointerdown', function (e) { if (!RIT || RIT.mode !== 'ring') return; down = { x: e.clientX, t: e.target, moved: 0, last: e.clientX }; });
+    addEventListener('pointermove', function (e) { if (!down || !RIT) return; var dx = e.clientX - down.last; down.last = e.clientX; down.moved += Math.abs(dx); RIT.vel = dx * 0.004; RIT.rot += dx * 0.004; });
+    addEventListener('pointerup', function () { if (!down || !RIT) return; var c = down.t.closest && down.t.closest('.dcard'); if (down.moved < 8 && c) pickCard(+c.dataset.i); down = null; });
+    chipMode = 'ritual'; setChips([['Shuffle again', '@shuffle']], 'ritual');
+    toBottom();
+    requestAnimationFrame(spin);
+    setTimeout(shuffle, 600);
+  }
+  // the wheel: every card on a tilted ring, nearer cards bigger and on top
+  function spin() {
+    var R = RIT; if (!R) return;
+    var fig = R.el.querySelector('.pic'), W = fig.clientWidth, H = fig.clientHeight, cw = W < 500 ? 46 : 70;
+    if (R.mode === 'ring') {
+      R.rot += R.vel; R.vel *= 0.96; if (Math.abs(R.vel) < 0.0025) R.vel = R.vel < 0 ? -0.0025 : 0.0025;
+      R.spread += (1 - R.spread) * 0.07;
+      var Rx = W * 0.42 * R.spread, cy = H * 0.7;
+      R.cards.forEach(function (c) {
+        if (c.gone) return;
+        var a = c.th + R.rot, x = Math.cos(a), z = Math.sin(a), sc = 0.62 + 0.38 * (z + 1) / 2;
+        c.el.style.transform = 'translate(' + (W / 2 + x * Rx - cw / 2).toFixed(1) + 'px,' + (cy + z * H * 0.13 * R.spread - cw * 0.75).toFixed(1) + 'px) scale(' + sc.toFixed(3) + ') rotate(' + (x * 12 * R.spread).toFixed(1) + 'deg)';
+        c.el.style.zIndex = Math.round(z * 100) + 100; c.el.style.opacity = (0.35 + 0.65 * (z + 1) / 2).toFixed(2);
+      });
+    }
+    requestAnimationFrame(spin);
+  }
+  function shuffle() {
+    var R = RIT; if (!R || R.busy || R.picked.length) return;
+    R.busy = true; R.ready = false; R.mode = 'pile'; R.spread = 0;
+    var fig = R.el.querySelector('.pic'), W = fig.clientWidth, H = fig.clientHeight, cw = W < 500 ? 46 : 70, n = R.cards.length;
+    var cx = W / 2 - cw / 2, cy = H * 0.7 - cw * 0.75;
+    R.el.querySelector('.hint').textContent = 'Shuffling the deck…';
+    function put(c, x, y, r, ms, ease) { c.el.style.transition = 'transform ' + ms + 'ms ' + (ease || 'cubic-bezier(.3,1,.4,1)') + ', opacity .3s'; c.el.style.opacity = 1; c.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + r.toFixed(1) + 'deg)'; }
+    // gather into one pile
+    R.cards.forEach(function (c, i) { put(c, cx + (i - n / 2) * 0.15, cy - i * 0.25, (i % 7 - 3) * 0.6, 450); c.el.style.zIndex = i; });
+    // cut into two halves, riffle them back together, three times
+    [600, 1350, 2100].forEach(function (t0, round) {
+      setTimeout(function () { R.cards.forEach(function (c, i) { var left = i % 2 === 0; put(c, cx + (left ? -1 : 1) * (W * 0.2 + Math.random() * 10), cy - i * 0.25 - 10, left ? -10 : 10, 280); }); }, t0);
+      setTimeout(function () { riffle(); R.cards.forEach(function (c, i) { setTimeout(function () { put(c, cx + (Math.random() - 0.5) * 6, cy - i * 0.25, (Math.random() - 0.5) * 8, 220, 'ease-in'); }, (i * 4) % 260); }); }, t0 + 330);
+    });
+    // and burst out into the wheel
+    setTimeout(function () {
+      whoosh();
+      R.cards.forEach(function (c) { c.el.style.transition = 'opacity .3s'; });
+      R.mode = 'ring'; R.vel = 0.09; R.rot = 0;
+      R.el.querySelector('.hint').textContent = R.k === 1 ? 'Spin the wheel if you like, then tap one card.' : 'Spin the wheel if you like, then tap three cards.';
+      R.busy = false; R.ready = true;
+    }, 3000);
+  }
+  function pickCard(i) {
+    var R = RIT; if (!R || !R.ready || R.picked.length >= R.k || R.flying) return;
+    var c = R.cards[i]; if (c.gone) return;
+    var draw = R.order[i], slot = R.el.querySelectorAll('.slot')[R.picked.length], fig = R.el.querySelector('.pic');
+    R.picked.push(draw); R.flying = true; if (R.picked.length === 1) setChips([], 'ritual3');
+    var fr = fig.getBoundingClientRect(), cr = c.el.getBoundingClientRect(), sr = slot.getBoundingClientRect();
+    var fly = document.createElement('div'); fly.className = 'fly';
+    fly.innerHTML = '<div class="in"><div class="bk"></div><div class="fc"><img src="' + T.img(draw.card) + '" alt="" class="' + (draw.reversed ? 'rev' : '') + '"></div></div>';
+    fly.style.cssText = 'left:' + (cr.left - fr.left) + 'px;top:' + (cr.top - fr.top) + 'px;width:' + cr.width + 'px;height:' + cr.height + 'px';
+    fig.appendChild(fly); c.gone = true; c.el.classList.add('gone'); R.vel += 0.05;
+    var bw = Math.min(fr.width * 0.46, (fr.height * 0.62) * 241 / 360), bh = bw * 360 / 241;
+    var rv = R.el.querySelector('.reveal'), rb = rv.querySelector('b');
+    function to(x, y, w, h) { fly.style.left = x + 'px'; fly.style.top = y + 'px'; fly.style.width = w + 'px'; fly.style.height = h + 'px'; }
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      // up to the middle, big
+      fly.classList.add('lift'); to((fr.width - bw) / 2, (fr.height - bh) / 2 - fr.height * 0.04, bw, bh); fig.classList.add('dim');
+      setTimeout(function () { fly.classList.add('open'); flipSnd(); chord(draw.reversed ? [220, 261.6, 329.6] : [261.6, 329.6, 392], 0.05, 1.6); rb.textContent = T.title(draw); rv.classList.add('on'); }, 650);
+      // then down into its place
+      setTimeout(function () { rv.classList.remove('on'); fig.classList.remove('dim'); fly.classList.remove('lift'); to(sr.left - fr.left, sr.top - fr.top, sr.width, sr.height); R.flying = false;
+        var pk = R.el.querySelectorAll('.pk')[R.picked.length - 1]; if (pk) pk.querySelector('span').textContent = T.title(draw) + '.';
+        if (R.picked.length === R.k) { R.ready = false; setTimeout(function () { chord([196, 293.7, 392, 493.9], 0.045, 2.4); finishRitual(); }, 1100); }
+      }, 2300);
+    }); });
+  }
+  function finishRitual() {
+    var R = RIT; RIT = null; if (!R) return;
+    keepDraw(R.topic, R.picked);
+    chipMode = 'chat';
+    R.el.remove();
+    var sp = tarotCard(R.topic, null, R.picked); sp.classList.add('arrive'); stagger(sp);
+    var spText = sp.querySelector('.body').innerText.replace(/\n+/g, '. ').replace(/\.\./g, '.');
+    var hb2 = hearButton(sp, spText); if (voiceTurn) { voiceTurn = false; setTimeout(function () { talk(spText, hb2); }, 800); }
+    logMsg({ t: 'tarot', topic: R.topic, d: tk() });
+    lastChipKey = ''; syncChips(); toBottom();
   }
 
   function peopleCard() {
@@ -172,22 +345,13 @@
     return scene('palm', '<div class="big">Your people</div>' + html, { kind: 'people' });
   }
 
+  // the months searched, each bar its real score for this question; the chosen one is black
   function timeline(F) {
-    var w = F.window; if (!w) return '';
-    var now = new Date(), idx = (w.year - now.getFullYear()) * 12 + (w.month - now.getMonth());
-    var bars = '', lab;
-    if (idx >= 0 && idx < 18) {
-      for (var i = 0; i < 18; i++) { var h = 22 + ((O._fnv(F.py + '|' + i) % 40)); bars += '<i class="' + (i === idx ? 'hit' : '') + '" style="height:' + h + '%"></i>'; }
-      var end = new Date(now.getFullYear(), now.getMonth() + 17, 1);
-      lab = '<div class="mlabels"><span>' + MONTHS[now.getMonth()].slice(0, 3) + ' ' + now.getFullYear() + '</span><span>' + MONTHS[end.getMonth()].slice(0, 3) + ' ' + end.getFullYear() + '</span></div>';
-    } else {
-      var yi = w.year - now.getFullYear();
-      for (var j = 0; j < 10; j++) bars += '<i class="' + (j === yi ? 'hit' : '') + '" style="height:' + (24 + O._fnv('y' + j) % 30) + '%"></i>';
-      bars = bars.replace('class="months"', '');
-      lab = '<div class="mlabels"><span>' + now.getFullYear() + '</span><span>' + (now.getFullYear() + 9) + '</span></div>';
-      return '<div class="months" style="grid-template-columns:repeat(10,1fr)">' + bars + '</div>' + lab;
-    }
-    return '<div class="months">' + bars + '</div>' + lab;
+    var w = F.window; if (!w || !w.months || !w.months.length) return '';
+    var ms = w.months, lo = Math.min.apply(null, ms.map(function (x) { return x.sc; })), hi = Math.max.apply(null, ms.map(function (x) { return x.sc; })), span = hi - lo || 1;
+    var bars = ms.map(function (x, i) { var hit = x.year === w.year && x.month === w.month; return '<i class="' + (hit ? 'hit' : '') + '" style="--i:' + i + ';height:' + Math.round(14 + (x.sc - lo) / span * 86) + '%" title="' + MONTHS[x.month] + ' ' + x.year + '"></i>'; }).join('');
+    var a0 = ms[0], a1 = ms[ms.length - 1];
+    return '<div class="months" style="grid-template-columns:repeat(' + ms.length + ',1fr)">' + bars + '</div><div class="mlabels"><span>' + MONTHS[a0.month].slice(0, 3) + ' ' + a0.year + '</span><span>' + MONTHS[a1.month].slice(0, 3) + ' ' + a1.year + '</span></div>';
   }
 
   function answerCard(res, text, src, fresh) {
@@ -195,13 +359,61 @@
     var whenish = rq.kind === 'when' && F.when;
     if (whenish) html += '<div class="big">' + esc(F.when.replace(/^this month, /, '').replace(/^./, function (c) { return c.toUpperCase(); })) + '</div>' + timeline(F);
     else if (res.tone) html += '<div class="big">' + esc(res.head) + '</div>';
-    var body = text || (whenish || res.tone ? res.body : res.head + ' ' + res.body);
-    html += '<p>' + esc(body) + '</p>';
+    if (!whenish && !res.tone) html += res.head.length < 90 ? '<div class="big">' + esc(res.head) + '</div>' : '<p>' + esc(res.head) + '</p>';
+    if (text) html += '<p>' + esc(text) + '</p>';
+    else html += (res.paras || [res.body]).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
     if (!text) html += '<div class="move"><b>Do this:</b> ' + esc(res.move) + '</div>';
     if (src === 'ai') html += '<p class="mute">Worded by your Claude, from your chart.</p>';
     html += '</div>';
-    var d = scene(whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails'), html, { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '' });
+    var pic = res.card ? res.card.img : whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails');
+    var d = scene(pic, html, { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] }, (res.card ? 'tarot' + (res.card.reversed ? ' rev' : '') : '') + (fresh ? ' arrive' : ''));
+    if (fresh) { stagger(d); verdictSound(res.tone); }
+    var say1 = spoken(res, text), hb = hearButton(d, say1);
+    if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(say1, hb); }, 900); }
         return d;
+  }
+
+  /* ================= working it out, in front of you: the real sky in 3D and each step as it is computed ================= */
+  function tick(i) { var ac = audio(); if (!ac) return; var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'sine'; o.frequency.value = [523.25, 587.33, 659.25, 783.99, 880, 987.77, 1046.5][i % 7];
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.4); }
+  function stepsFor(res, ai) {
+    var F = res.facts, V = F.V, out = [];
+    if (F.pSign && F.planet !== 'Moon') out.push(['Finding ' + F.planet, 'in ' + F.pSign + ' tonight', F.planet]);
+    if (V) out.push(['Your birth star', V.birthName]);
+    if (V) out.push(['Tonight’s Moon', V.todayName + ', ' + V.taraName, 'Moon']);
+    out.push(['Your ' + F.focusYear, 'a ' + F.fy + ' year']);
+    if (F.window) out.push(['Searching ' + (F.window.months ? F.window.months.length : 15) + ' months', F.when]);
+    if (F.V && F.V.dasha) out.push(['Your planetary period', F.V.dasha.lord + ', then ' + F.V.dasha.sub]);
+    if (F.card) out.push(['Drawing a card', window.PXTarot.title(F.card)]);
+    out.push([ai ? 'Your Claude is wording it' : 'Writing it down', '']);
+    return out;
+  }
+  function consult(res, ai, quick) {
+    var d = node('<figure class="pic sky3d"><img src="' + picSrc('milky') + '" alt=""></figure><div class="body"><div class="card"><div class="big">Reading your sky</div><div class="steps"></div></div></div>', 'scene consult', null);
+    toBottom();
+    var steps = stepsFor(res, ai), box = d.querySelector('.steps'), sky = null, gap = quick ? 260 : 520;
+    if (window.KSky && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      window.KSky.mount(d.querySelector('.pic'), { sun: res.facts.sun, date: new Date() }).then(function (k) { sky = k; var im = d.querySelector('.pic img'); if (im) im.remove(); if (dead) k.stop(); }).catch(function () { /* the photo stays */ });
+    }
+    var dead = false;
+    var doneP = new Promise(function (ok) {
+      steps.forEach(function (st, i) {
+        setTimeout(function () {
+          if (dead) return;
+          var prev = box.querySelector('p.now'); if (prev) prev.classList.remove('now');
+          var p = document.createElement('p'); p.className = 'now'; p.innerHTML = '<b>' + esc(st[0]) + '</b>' + (st[1] ? ' <span>' + esc(st[1]) + '</span>' : '');
+          box.appendChild(p); requestAnimationFrame(function () { p.classList.add('on'); }); tick(i);
+          if (st[2] && sky) sky.focus(st[2]);
+          if (i === steps.length - 1) setTimeout(ok, gap);
+        }, 500 + i * gap);
+      });
+    });
+    return { done: doneP, remove: function () { dead = true; if (sky) sky.stop(); d.remove(); } };
+  }
+  function verdictSound(tone) {
+    if (tone === 'yes') chord([261.63, 329.63, 392, 523.25], 0.045, 2.2);
+    else if (tone === 'no') chord([220, 261.63, 329.63, 440], 0.04, 2.2);
+    else chord([261.63, 349.23, 392, 523.25], 0.04, 2.2);
   }
 
   /* ================= your Claude (optional): words the computed answer, never changes it ================= */
@@ -248,17 +460,18 @@
     study: [['When are results good?', 'When will I get good results?'], ['Which path?', 'Which field should I study?']],
     life: [['What’s my year about?', 'What is this year about for me?'], ['When is my big year?', 'When is my next big year?']]
   };
-  var DEFAULTS = [['What’s today like?', '@today', 1], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['My numbers', '@numbers'], ['Will this year be good?', 'Will this year be good for me?']];
+  var DEFAULTS = [['What’s today like?', '@today', 1], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['My numbers', '@numbers'], ['Will this year be good?', 'Will this year be good for me?']];
   function chipsFor(ctx) {
     if (!ctx) return DEFAULTS;
     if (ctx.kind === 'today') return [['Tomorrow?', '@tomorrow', 1], ['What to avoid today?', 'What should I avoid today?'], ['Draw a card', '@tarot'], ['Will today go well?', 'Will today go well?'], ['My numbers', '@numbers']];
-    if (ctx.kind === 'tarot') return [['For love?', '@tarot:love', 1], ['For work?', '@tarot:work'], ['What’s today like?', '@today'], ['Ask a question', '@focus']];
+    if (ctx.kind === 'tarot' && ctx.topic) return [['When will it happen?', TOPICQ[ctx.topic] ? TOPICQ[ctx.topic][0][1] : 'When will things change for me?', 1], ['Which day to act?', 'Which day is best for ' + (TOPIC_NAME[ctx.topic] || 'it') + '?'], ['Three cards on love', '@spread:love'], ['Three cards on work', '@spread:career']];
+    if (ctx.kind === 'tarot') return [['Three cards on love', '@spread:love', 1], ['Three cards on work', '@spread:career'], ['Three cards on money', '@spread:money'], ['Ask a question', '@focus']];
     if (ctx.kind === 'numbers') return [['What’s my year about?', 'What is this year about for me?', 1], ['When is my big year?', 'When is my next big money year?'], ['Who am I, really?', 'Who am I at my core?'], ['Draw a card', '@tarot']];
     if (ctx.kind === 'people') return [['Add someone', '@addperson', 1]].concat((P.people || []).slice(0, 3).map(function (p) { return ['About ' + first(p.name), 'What should I know about ' + first(p.name) + ' right now?']; }));
     if (ctx.kind === 'answer') {
-      var base = (TOPICQ[ctx.topic] || TOPICQ.life).slice();
-      if (ctx.person) base.unshift(['What about ' + ctx.person + '?', 'What should I know about ' + ctx.person + ' right now?']);
-      base.push(['Draw a card for it', '@tarot:' + ctx.topic]);
+      var base = (ctx.next || []).filter(function (c) { return !(c[1] === '@tob' && P.tob); })
+        .concat((TOPICQ[ctx.topic] || TOPICQ.life).filter(function (c) { return !(ctx.qk === 'when' && /^When/.test(c[1])) && !(ctx.qk === 'day' && /^Which day/.test(c[1])); }).slice(0, 2));
+      if (!base.length && ctx.person) base.unshift(['What about ' + ctx.person + '?', 'What should I know about ' + ctx.person + ' right now?']);
       return base.map(function (c, i) { return i === 0 ? [c[0], c[1], 1] : c; });
     }
     return DEFAULTS;
@@ -293,6 +506,8 @@
   var busy = false;
   function onChip(c) {
     var v = c[1];
+    if (v === '@shuffle') return shuffle();
+    if (chipMode === 'ritual') return;
     if (chipMode !== 'chat') return answerStep(c[1], c[0]);
     if (v === '@focus') { say.focus(); return; }
     ask(v, c[0]);
@@ -306,7 +521,10 @@
     if (v === '@today') { setTimeout(function () { todayCard(true); logMsg({ t: 'today', d: tk() }); done(); }, 350); return; }
     if (v === '@tomorrow') { var tm = new Date(Date.now() + 864e5); setTimeout(function () { todayCard(true, tm); logMsg({ t: 'today', d: tk(tm), tomorrow: 1 }); done(); }, 350); return; }
     if (v === '@numbers') { setTimeout(function () { numbersCard(); logMsg({ t: 'numbers' }); done(); }, 350); return; }
-    if (v.indexOf('@tarot') === 0) { var tp = v.split(':')[1] || ''; setTimeout(function () { tarotCard(tp); logMsg({ t: 'tarot', topic: tp, d: tk() }); done(); }, 350); return; }
+    if (v.indexOf('@tarot') === 0 || v.indexOf('@spread') === 0) { var tp = v.split(':')[1] || ''; if (tp === 'work') tp = 'career';
+      if (savedDraw(tp)) { setTimeout(function () { tarotCard(tp); var again = tp ? 'You drew these this week. The cards hold until next week.' : 'You already drew today’s card. It holds until tomorrow.'; kText(again, true); logMsg({ t: 'tarot', topic: tp, d: tk() }); logMsg({ t: 'k', s: again }); done(); }, 350); return; }
+      setTimeout(function () { ritual(tp); done(); }, 300); return; }
+    if (v === '@tob') { busy = false; P.later = 'tob'; return goStep('tob'); }
     if (v === '@people') { setTimeout(function () { peopleCard(); logMsg({ t: 'people' }); done(); }, 300); return; }
     if (v === '@addperson') { busy = false; return startAddPerson(); }
     // typed shortcuts
@@ -320,10 +538,10 @@
     var res = O.compose(chart(), v);
     if (!res) { busy = false; return; }
     var hit = O.cached(chart().pid, res.key);
-    if (hit) { setTimeout(function () { answerCard(res, hit.text, hit.src, true); logMsg({ t: 'ans', q: v, key: res.key }); done(); }, 380); return; }
-    var dots = typing(); toBottom();
-    aiAvailable().then(function (ok) { return ok ? aiWord(res) : null; }).then(function (t) {
-      dots.remove();
+    if (hit) { var c0 = consult(res, false, true); c0.done.then(function () { c0.remove(); answerCard(res, hit.text, hit.src, true); logMsg({ t: 'ans', q: v, key: res.key }); done(); }); return; }
+    var cons = null;
+    aiAvailable().then(function (ok) { cons = consult(res, ok); return Promise.all([ok ? aiWord(res) : null, cons.done]); }).then(function (both) {
+      var t = both[0]; cons.remove();
       var entry = t ? { text: t, src: 'ai' } : { text: null, src: 'chart' };
       O.remember(chart().pid, res.key, entry);
       answerCard(res, entry.text, entry.src, true); logMsg({ t: 'ans', q: v, key: res.key }); done();
@@ -368,11 +586,19 @@
       P.dob = v; var dd = new Date(v + 'T12:00'); var shown = dd.getDate() + ' ' + MONTHS[dd.getMonth()] + ' ' + dd.getFullYear();
       meText(shown); logMsg({ t: 'me', s: shown });
       var q = v.split('-').map(Number), sg = sunSign(q[1], q[2]);
-      var line = 'A ' + sg + ', life path ' + red(String(v.replace(/-/g, '')).split('').reduce(function (a, c) { return a + +c; }, 0)) + '. I can already see a lot.';
-      kText(line, true); logMsg({ t: 'k', s: line });
-      return setTimeout(function () { goStep('tob'); }, 700);
+      var lp = red(String(v.replace(/-/g, '')).split('').reduce(function (a, c) { return a + +c; }, 0));
+      var line = 'A ' + sg + ', life path ' + lp + '. I can already see a lot.';
+      logMsg({ t: 'k', s: line });
+      birthReveal(sg, lp, true);
+      return setTimeout(function () { goStep('tob'); }, 3200);
     }
-    if (k === 'tob') { P.tob = /^\d{2}:\d{2}$/.test(v) ? v : ''; meText(P.tob || label || 'I don’t know'); logMsg({ t: 'me', s: P.tob || 'I don’t know' }); return goStep('place'); }
+    if (k === 'tob') {
+      P.tob = /^\d{2}:\d{2}$/.test(v) ? v : ''; meText(P.tob || label || 'I don’t know'); logMsg({ t: 'me', s: P.tob || 'I don’t know' });
+      if (P.later === 'tob') { P.later = null; P.step = null; step = null; persist(); chipMode = 'chat'; setInput('text');
+        var V = O.vedic && O.vedic(chart(), new Date(), 'life'), msg = P.tob && V ? 'Got it. That places your birth star exactly (' + V.birthName + ')' + (V.dasha ? ' and your planetary period: ' + V.dasha.lord + ', until ' + V.dasha.end.getFullYear() : '') + '. Ask again and the timing answers will use it.' : 'No problem. Answers still work from the day you were born.';
+        kText(msg, true, { kind: 'home' }); logMsg({ t: 'k', s: msg, ctx: { kind: 'home' } }); setChips(DEFAULTS, 'home'); toBottom(); return; }
+      return goStep('place');
+    }
     if (k === 'place') { P.place = v.slice(0, 80); meText(P.place || 'Skip'); logMsg({ t: 'me', s: P.place || 'Skip' }); return goStep('person'); }
     if (k === 'person') {
       if (!v) { meText(label || 'Skip for now'); logMsg({ t: 'me', s: 'Skip for now' }); return finish(); }
@@ -396,6 +622,15 @@
       toBottom();
     }, 400);
   }
+  var SIGN_N = { Aries: '01', Taurus: '02', Gemini: '03', Cancer: '04', Leo: '05', Virgo: '06', Libra: '07', Scorpio: '08', Sagittarius: '09', Capricorn: '10', Aquarius: '11', Pisces: '12' };
+  function birthReveal(sg, lp, fresh) {
+    var V = O.vedic && O.vedic(chart(), new Date(), 'life');
+    var html = '<div class="card"><div class="big">' + esc(sg) + ' Sun.</div>' + (V ? '<p>Your birth star is <b>' + esc(V.birthName) + '</b>: ' + esc(V.birthIs) + '.</p>' : '') + '<p>Life path ' + lp + '. I can already see a lot.</p></div>';
+    var d = scene('art/zodiac/' + SIGN_N[sg] + '.jpg', html, { kind: 'home' }, 'tarot sign' + (fresh ? ' arrive' : ''));
+    var im = d.querySelector('.pic img'); im.onerror = function () { im.onerror = null; im.src = picSrc('milky'); };
+    if (fresh) { stagger(d); chord([196, 246.94, 293.66, 392], 0.05, 2.6); }
+    toBottom(); return d;
+  }
   function startAddPerson() { goStep('person'); }
   function doneAdding() {
     chipMode = 'chat'; step = null; P.step = null; persist(); setInput('text');
@@ -405,11 +640,118 @@
   }
 
   /* ================= the box ================= */
+  // the phone keyboard: iOS Safari doesn't resize the page for it, so lift the composer by the covered height
+  (function () {
+    var vv = window.visualViewport, touch = matchMedia('(pointer: coarse)').matches;
+    function fit() {
+      var kb = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+      document.documentElement.style.setProperty('--kb', (kb > 60 ? kb : 0) + 'px');
+      document.body.classList.toggle('kb', touch && (kb > 60 || document.activeElement === say));
+    }
+    if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+    say.addEventListener('focus', function () { fit(); setTimeout(function () { fit(); toBottom(false); }, 320); });
+    say.addEventListener('blur', function () { setTimeout(fit, 80); });
+  })();
+  /* ================= voice: say your question, hear the answer ================= */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, heard = false, voiceTurn = false;
+  var NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+  // spoken dates: "21st July 1994", "July 21 1994", "21 7 1994", "21/07/1994"
+  function spokenDate(t) {
+    t = String(t).toLowerCase().replace(/(\d+)(st|nd|rd|th)\b/g, '$1').replace(/\bof\b|,/g, ' ');
+    var mi = -1, MS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    MS.forEach(function (m, i) { if (new RegExp('\\b' + m).test(t)) mi = i; });
+    var nums = (t.match(/\d+/g) || []).map(Number), y = nums.filter(function (n) { return n > 1900 && n < 2100; })[0], d, m;
+    if (mi >= 0) { m = mi + 1; d = nums.filter(function (n) { return n >= 1 && n <= 31; })[0]; }
+    else if (nums.length >= 3) { d = nums[0]; m = nums[1]; y = nums[2] < 100 ? (nums[2] > 30 ? 1900 : 2000) + nums[2] : nums[2]; }
+    if (!y || !m || !d) return '';
+    var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    return y + '-' + p2(m) + '-' + p2(d);
+  }
+  // spoken times: "6:30 a.m.", "six thirty pm", "18 30", "half past six"
+  function spokenTime(t) {
+    t = String(t).toLowerCase().replace(/\./g, '');
+    Object.keys(NUMW).forEach(function (w) { t = t.replace(new RegExp('\\b' + w + '\\b', 'g'), NUMW[w]); });
+    t = t.replace(/\bthirty\b/, '30').replace(/\bfifteen\b/, '15').replace(/\bforty five\b/, '45').replace(/\bo ?clock\b/, '');
+    var half = /half past (\d+)/.exec(t), q = /quarter past (\d+)/.exec(t), m = /(\d{1,2})(?:[:\s](\d{2}))?\s*(am|pm|in the morning|in the evening|at night)?/.exec(t);
+    var h, mn = 0, ap = '';
+    if (half) { h = +half[1]; mn = 30; } else if (q) { h = +q[1]; mn = 15; } else if (m) { h = +m[1]; mn = m[2] ? +m[2] : 0; }
+    ap = /pm|evening|night/.test(t) ? 'pm' : /am|morning/.test(t) ? 'am' : '';
+    if (h == null || h > 23 || mn > 59) return '';
+    if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+    return (h < 10 ? '0' : '') + h + ':' + (mn < 10 ? '0' : '') + mn;
+  }
+  function listen() {
+    if (!SR) return;
+    if (rec) { rec.stop(); return; }
+    stopTalking(); audio();
+    rec = new SR(); rec.lang = 'en-IN'; rec.interimResults = true; rec.maxAlternatives = 1; heard = false;
+    var kind = say.type, keepType = kind; if (kind !== 'text') say.type = 'text';
+    form.classList.add('listening'); say.value = ''; say.placeholder = step === 'dob' ? 'Say your birthday…' : step === 'tob' ? 'Say the time…' : 'Listening…';
+    var finalText = '';
+    rec.onresult = function (e) { var s0 = ''; for (var i = 0; i < e.results.length; i++) { s0 += e.results[i][0].transcript; if (e.results[i].isFinal) finalText = s0; } say.value = s0; heard = true; };
+    rec.onerror = function () { /* ended below */ };
+    rec.onend = function () {
+      rec = null; form.classList.remove('listening');
+      var t = (finalText || say.value || '').trim();
+      say.type = keepType; say.value = ''; say.placeholder = keepType === 'text' && chipMode !== 'step' ? 'Ask anything…' : say.placeholder;
+      if (!t) { if (chipMode === 'step') setInput(STEPS[step].input, STEPS[step].ph); return; }
+      if (chipMode === 'step') {
+        if (step === 'dob') { var dv = spokenDate(t); if (!dv) { kText('I heard “' + t + '”. Say it like “21 July 1994”, or type it.', true); setInput('date'); return; } return answerStep(dv, dv); }
+        if (step === 'tob') { var tv = spokenTime(t); return answerStep(tv, tv || 'I don’t know'); }
+        if (STEPS[step].input === 'none') { var ch = (STEPS[step].chips || []).filter(function (c) { return t.toLowerCase().indexOf(c[0].toLowerCase().split(' ')[0]) >= 0; })[0]; if (ch) return answerStep(ch[1], ch[0]); return; }
+        return answerStep(t, t);
+      }
+      if (RIT) { RIT.el.remove(); RIT = null; chipMode = 'chat'; }
+      voiceTurn = true; ask(t);
+    };
+    try { rec.start(); } catch (e) { rec = null; form.classList.remove('listening'); }
+  }
+  // the voice: the most natural one the device has, Indian English first
+  var VOICE = null;
+  function pickVoice() {
+    var vs = (window.speechSynthesis && speechSynthesis.getVoices()) || []; if (!vs.length) return null;
+    var score = function (v) { var n = v.name.toLowerCase(), l = v.lang.toLowerCase(), s0 = 0;
+      if (/en-in/.test(l)) s0 += 6; else if (/en-gb/.test(l)) s0 += 3; else if (/^en/.test(l)) s0 += 2; else return -99;
+      if (/premium|enhanced|natural|neural/.test(n)) s0 += 5; if (/google/.test(n)) s0 += 3; if (/rishi|veena|isha|samantha|daniel|serena/.test(n)) s0 += 2;
+      if (/compact|espeak|zarvox|whisper|bad news|bells|boing|bubbles|cellos|trinoids|jester|organ|superstar|wobble|albert|fred|junior|kathy|ralph/.test(n)) s0 -= 20; return s0; };
+    return vs.slice().sort(function (a, b) { return score(b) - score(a); })[0];
+  }
+  if (window.speechSynthesis) { speechSynthesis.onvoiceschanged = function () { VOICE = pickVoice(); }; VOICE = pickVoice(); }
+  var talkingBtn = null;
+  function stopTalking() { if (window.speechSynthesis) speechSynthesis.cancel(); if (talkingBtn) { talkingBtn.classList.remove('on'); talkingBtn.lastChild.textContent = 'Hear it'; talkingBtn = null; } }
+  function talk(text, btn) {
+    if (!window.speechSynthesis || !text) return;
+    stopTalking(); VOICE = VOICE || pickVoice();
+    // whole sentences in one go sound less robotic than line by line
+    var u = new SpeechSynthesisUtterance(text.replace(/:/g, ',').replace(/\s+/g, ' '));
+    if (VOICE) { u.voice = VOICE; u.lang = VOICE.lang; } else u.lang = 'en-IN';
+    u.rate = 0.96; u.pitch = 1;
+    if (btn) { talkingBtn = btn; btn.classList.add('on'); btn.lastChild.textContent = 'Stop'; }
+    u.onend = function () { if (btn && talkingBtn === btn) { btn.classList.remove('on'); btn.lastChild.textContent = 'Hear it'; talkingBtn = null; } };
+    speechSynthesis.speak(u);
+  }
+  // what to say out loud: the verdict, the main reason, the move. Not every paragraph.
+  function spoken(res, text) {
+    if (text) return text;
+    var F = res.facts, head = res.q.kind === 'when' && F.when ? cap1(F.when.replace(/^this month, /, '')) + '.' : res.head;
+    return [head, (res.paras || [])[0] || '', 'Do this: ' + res.move].join(' ');
+  }
+  function cap1(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
+  function hearButton(d, text) {
+    if (!window.speechSynthesis) return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'hear';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><span>Hear it</span>';
+    b.onclick = function () { if (talkingBtn === b) stopTalking(); else talk(text, b); };
+    var card = d.querySelector('.card') || d.querySelector('.body'); card.appendChild(b); return b;
+  }
+  if (SR) { $('mic').hidden = false; $('mic').addEventListener('click', listen); }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var v = say.value; if (!String(v).trim()) return;
     say.value = '';
     if (chipMode === 'step') return answerStep(v, v);
+    if (RIT) { RIT.el.remove(); RIT = null; chipMode = 'chat'; }
     ask(v.trim());
   });
 
@@ -438,12 +780,13 @@
   function replay() {
     LOG.forEach(function (m) {
       if (m.t === 'me') meText(m.s);
+      else if (m.t === 'k' && /^A (\w+), life path (\d+)\. I can already see a lot\.$/.test(m.s)) { var mm = /^A (\w+), life path (\d+)/.exec(m.s); birthReveal(mm[1], mm[2], false); }
       else if (m.t === 'k') kText(m.s, false, m.ctx, m.lead);
       else if (m.t === 'ask') scene(m.pic || 'trails', '<div class="big">' + esc(m.s) + '</div>');
       else if (m.t === 'today') todayCard(false, m.tomorrow ? new Date(m.d + 'T12:00') : (m.d === tk() ? undefined : new Date(m.d + 'T12:00')));
       else if (m.t === 'numbers') numbersCard();
       else if (m.t === 'people') peopleCard();
-      else if (m.t === 'tarot') { var C = chart(); var keep = C.day; tarotCard(m.topic); }
+      else if (m.t === 'tarot') tarotCard(m.topic, m.d);
       else if (m.t === 'ans') { var res = O.compose(chart(), m.q); var hit = res && O.cached(chart().pid, res.key); if (res) answerCard(res, hit && hit.text, hit && hit.src, false); }
     });
       }

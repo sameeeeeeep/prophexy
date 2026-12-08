@@ -43,9 +43,41 @@ b,strong{font-weight:700}
 .scene .pic{height:calc(100svh - var(--dockh) - 104px);min-height:420px;max-height:900px;border-radius:28px;overflow:hidden;background:var(--ink)}
 .scene .pic img{width:100%;height:100%;object-fit:cover;display:block}
 .scene .body{display:flex;flex-direction:column;gap:24px;max-width:620px}
-.scene.tarot .pic{background:none;display:grid;place-items:center}
-.scene.tarot .pic img{object-fit:contain;width:auto;max-width:100%;border-radius:20px}
+.scene.tarot .pic{background:none;display:flex;align-items:center;justify-content:center}
+.scene.tarot .pic img{object-fit:contain;width:auto;height:100%;max-width:100%;border-radius:20px}
 .scene.rev .pic img{transform:rotate(180deg)}
+.scene .pic.deck{position:relative;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.deck .slots{position:absolute;top:5%;left:0;right:0;display:flex;justify-content:center;gap:4%;z-index:1}
+.deck .slot{width:min(22%,150px);aspect-ratio:241/360;border-radius:12px;border:1px dashed rgba(255,255,255,.35);display:flex;align-items:flex-end;justify-content:center;padding:8px;text-align:center}
+.deck .slot span{color:rgba(255,255,255,.55);font-size:13px;line-height:1.2}
+.deck .slots.k1 .slot{width:min(30%,190px)}
+.deck .wheel{position:absolute;inset:0}
+.deck .dcard{position:absolute;left:0;top:0;width:70px;aspect-ratio:241/360;border-radius:6px;background:#161616 url(art/cards/back-s.jpg) center/cover;border:1px solid rgba(255,255,255,.55);cursor:pointer;padding:0;will-change:transform}
+.deck .dcard.gone{visibility:hidden}
+.deck .fly{position:absolute;perspective:1200px;transition:left .6s cubic-bezier(.2,1,.3,1),top .6s cubic-bezier(.2,1,.3,1),width .6s cubic-bezier(.2,1,.3,1),height .6s cubic-bezier(.2,1,.3,1);z-index:400}
+.deck .fly.lift{z-index:500}
+.deck .fly .in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,1.4,.5,1)}
+.deck .fly.open .in{transform:rotateY(180deg)}
+.deck .fly .bk,.deck .fly .fc{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:10px;overflow:hidden}
+.deck .fly .bk{background:#161616 url(art/cards/back.jpg) center/cover;border:1px solid rgba(255,255,255,.55)}
+.deck .fly .fc{transform:rotateY(180deg)}
+.deck .fly .fc img{width:100%;height:100%;object-fit:cover;display:block}
+.deck .fly .fc img.rev{transform:rotate(180deg)}
+.deck .wheel,.deck .slots{transition:opacity .4s}
+.deck.dim .wheel{opacity:.15}
+.deck .reveal{position:absolute;left:0;right:0;bottom:5%;text-align:center;z-index:600;opacity:0;transform:translateY(16px);transition:opacity .4s,transform .4s}
+.deck .reveal.on{opacity:1;transform:none}
+.deck .reveal b{color:#fff;font-size:clamp(26px,3.2vw,44px);letter-spacing:-.03em}
+.scene.arrive .pic.spread img{animation:deal .7s cubic-bezier(.2,1,.3,1) both}
+.scene.arrive .pic.spread img:nth-child(2){animation-delay:.12s}
+.scene.arrive .pic.spread img:nth-child(3){animation-delay:.24s}
+@keyframes deal{from{transform:translateY(40px) scale(.8);opacity:0}}
+.scene.arrive .pic.spread img.rev{animation-name:dealrev}
+@keyframes dealrev{from{transform:translateY(40px) scale(.8) rotate(180deg);opacity:0}to{transform:rotate(180deg)}}
+@media (prefers-reduced-motion:reduce){.deck .fly,.deck .fly .in{transition-duration:.01s}}
+.scene .pic.spread{background:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:100%;gap:16px;align-items:center;justify-items:center}
+.scene .pic.spread img{width:100%;height:100%;object-fit:contain;border-radius:16px}
+.scene .pic.spread img.rev{transform:rotate(180deg)}
 .me{align-self:flex-end;max-width:min(84%,560px);background:var(--fill);padding:12px 20px;border-radius:24px}
 .k{max-width:600px}
 .k.lead{font-size:var(--big);font-weight:700;line-height:1;letter-spacing:-.04em;max-width:none}
@@ -105,3 +137,83 @@ b,strong{font-weight:700}
   .scene.tarot .pic{height:52svh}
 }
 .who-slot{justify-self:end}
+
+/* typing on a phone: the composer rides on top of the keyboard and pictures shrink so the answer stays in view */
+.dock{transform:translateY(calc(-1 * var(--kb, 0px)))}
+body.kb .dock{padding-bottom:8px}
+body.kb .scene .pic{height:26svh;min-height:0}
+body.kb .scene.tarot .pic,body.kb .pic.spread{height:26svh}
+body.kb .scene .big{font-size:clamp(28px,7vw,44px)}
+body.kb .hero{height:auto;min-height:40svh}
+body.kb .scene{min-height:0}
+.composer input{font-size:max(16px,1em)}
+
+/* working it out: the 3D sky and the steps */
+.scene .pic.sky3d{background:#0a0a0a;position:relative}
+.scene .pic.sky3d canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.consult .steps{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.consult .steps p{opacity:0;transform:translateY(10px);transition:opacity .35s,transform .45s cubic-bezier(.2,1,.3,1),color .3s;color:var(--mute);margin:0}
+.consult .steps p.on{opacity:1;transform:none}
+.consult .steps p.now{color:var(--ink)}
+.consult .steps b{font-weight:700}
+
+/* a fresh card arrives: the picture comes into focus, then the words, one after another */
+.scene.arrive .pic img{animation:focusin 1.3s cubic-bezier(.2,1,.3,1) both}
+.scene.arrive.rev .pic img{animation-name:focusinrev}
+@keyframes focusin{from{transform:scale(1.18);filter:blur(14px);opacity:0}}
+@keyframes focusinrev{from{transform:rotate(180deg) scale(1.18);filter:blur(14px);opacity:0}to{transform:rotate(180deg)}}
+.scene.arrive .body .big{animation:rise .8s .2s cubic-bezier(.2,1,.3,1) both}
+.scene.arrive .body p,.scene.arrive .body .move,.scene.arrive .body .mlabels{animation:rise .7s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(.45s + var(--i,0) * .14s)}
+@keyframes rise{from{transform:translateY(28px);opacity:0}}
+.months i{transform-origin:50% 100%}
+.scene.arrive .months i{animation:grow .7s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(.5s + var(--i,0) * .05s)}
+.scene.arrive .months i.hit{animation:grow .7s cubic-bezier(.2,1,.3,1) both,beat 1.2s 1.6s 2;animation-delay:calc(.5s + var(--i,0) * .05s),1.6s}
+@keyframes grow{from{transform:scaleY(0)}}
+@keyframes beat{50%{transform:scaleY(1.08)}}
+.scene.arrive .moon{animation:spinin 1.4s cubic-bezier(.2,1,.3,1) both}
+@keyframes spinin{from{transform:rotate(-200deg) scale(.4);opacity:0}}
+.scene.sign .pic{background:#0a0a0a}
+@media (prefers-reduced-motion:reduce){.scene.arrive *,.scene.arrive .pic img{animation:none!important}}
+@media (max-width:760px){.scene.ritual .pic{height:64svh;min-height:420px}.scene.consult .pic{height:46svh}}
+
+/* voice: the mic, and the composer while it listens */
+.mic{flex:none;width:48px;height:48px;border-radius:50%;background:var(--fill2);color:var(--ink);display:grid;place-items:center;position:relative}
+.mic[hidden]{display:none}
+.composer.listening{background:var(--ink)}
+.composer.listening input{color:var(--bg)}
+.composer.listening input::placeholder{color:#a3a3a3}
+.composer.listening .mic{background:var(--bg);color:var(--ink)}
+.composer.listening .mic::before,.composer.listening .mic::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--bg);animation:ripple 1.6s ease-out infinite}
+.composer.listening .mic::after{animation-delay:.8s}
+@keyframes ripple{from{transform:scale(1);opacity:.8}to{transform:scale(1.9);opacity:0}}
+.composer.listening .send{background:var(--bg);color:var(--ink)}
+.hear{margin-top:16px;height:44px;padding:0 18px;border-radius:99px;background:var(--fill);display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.hear.on{background:var(--ink);color:var(--bg)}
+
+.hear{align-self:flex-start;width:auto}
+
+/* today: every system at once */
+.today .agree p{margin:0 0 12px}
+.sys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.sys div{display:flex;flex-direction:column;gap:4px;padding:12px 10px;border-radius:16px;background:var(--fill)}
+.sys span{font-size:13px;color:var(--mute);line-height:1.2}
+.sys .go{background:var(--ink);color:var(--bg)}
+.sys .go span{color:#a3a3a3}
+.sys .wait{background:none;box-shadow:inset 0 0 0 2px var(--fill2)}
+.why p{margin:0 0 8px}
+.areas{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px}
+.areas div{display:flex;justify-content:space-between;align-items:center}
+.pips{display:flex;gap:4px}
+.pips i{width:18px;height:8px;border-radius:4px;background:var(--fill2)}
+.pips i.on{background:var(--ink)}
+.lucky{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.lucky div{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:20px;background:var(--fill)}
+.lucky span{font-size:13px;color:var(--mute)}
+.lucky b{display:flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.todo{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.todo ul{margin:8px 0 0;padding-left:18px}
+.todo li{margin-bottom:6px}
+.today .pic figcaption{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:#fff;font-weight:700;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.today .pic{position:relative}
+@media (max-width:760px){.sys{grid-template-columns:repeat(3,1fr)}.lucky{grid-template-columns:1fr 1fr}.todo,.areas{grid-template-columns:1fr}}

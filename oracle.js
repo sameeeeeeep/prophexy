@@ -33,7 +33,7 @@
     { k: 'family', w: /\b(mom|mum|mother|dad|father|parents?|brother|sister|sibling|family|in laws?|grand\w+)\b/, cyc: 4 },
     { k: 'friends', w: /\b(friends?|friendship|bestie|social|lonely|loneliness)\b/, cyc: 3 },
     { k: 'conflict', w: /\b(fight|argu\w*|angry|upset with|enemy|conflict|forgive|apolog\w*|hurt me|betray\w*)\b/, cyc: 2 },
-    { k: 'job', w: /\b(job|interview|hired|offer letter|resign|quit|fired|layoff|laid off|boss|manager|promotion|raise|appraisal|colleague|office|switch jobs?)\b/, cyc: 8 },
+    { k: 'job', w: /\b(jobs?|interview|hired|offer letter|resign|quit|fired|layoff|laid off|boss|manager|promotion|raise|appraisal|colleague|office|switch jobs?)\b/, cyc: 8 },
     { k: 'career', w: /\b(career|calling|purpose|path|work|profession|startup|business|company|founder|launch|clients?|customers?|product)\b/, cyc: 8 },
     { k: 'money', w: /\b(money|rich|wealth|debt|loan|salary|income|invest\w*|savings?|afford|financ\w*|paid|funding|raise money|crypto|stocks?)\b/, cyc: 8 },
     { k: 'home', w: /\b(house|home|flat|apartment|buy a|property|rent|mortgage|land)\b/, cyc: 4 },
@@ -51,7 +51,8 @@
   function readQuestion(n, people) {
     var topic = null;
     for (var i = 0; i < TOPICS.length; i++) if (TOPICS[i].w.test(n)) { topic = TOPICS[i]; break; }
-    var kind = /^(when|how long|how soon|what (year|month|time)|by when)\b/.test(n) || /\b(when will|how long until|how soon)\b/.test(n) ? 'when'
+    var kind = /\b(which|what|best|good|right|lucky|auspicious) (day|date)\b|\bmuhurat\w*/.test(n) ? 'day'
+      : /^(when|how long|how soon|what (year|month|time)|by when)\b/.test(n) || /\b(when will|how long until|how soon)\b/.test(n) ? 'when'
       : /^(should i|shall i|is it (a )?(good|right|wise)|do i|would it be wise)\b/.test(n) ? 'should'
       : /^(will|is|are|am|does|do|did|can|could|would|has|have|was)\b/.test(n) ? 'yesno'
       : /^why\b/.test(n) ? 'why'
@@ -59,7 +60,8 @@
       : /^(who|which)\b/.test(n) ? 'who'
       : 'what';
     var named = (people || []).filter(function (p) { var nm = String(p.name || '').toLowerCase().split(/\s+/)[0]; return nm.length > 1 && new RegExp('\\b' + nm.replace(/[^a-z0-9]/g, '') + '\\b').test(n); });
-    var scope = /\b(today|tonight|right now|this morning|this evening)\b/.test(n) ? 'day' : /\b(this week|tomorrow|weekend)\b/.test(n) ? 'week' : /\b(this month)\b/.test(n) ? 'month' : 'life';
+    var scope = /\b(today|tonight|right now|this morning|this evening)\b/.test(n) ? 'day' : /\b(this week|tomorrow|weekend)\b/.test(n) ? 'week' : /\b(this month)\b/.test(n) ? 'month'
+      : /\b(next year|in 20\d\d)\b/.test(n) ? 'nextyear' : /\b(this year)\b/.test(n) ? 'year' : 'life';
     var ROLE_TOPIC = function (role) { role = String(role || '').toLowerCase();
       return /partner|crush|date|husband|wife|boyfriend|girlfriend/.test(role) ? 'love' : /^ex/.test(role) ? 'breakup' : /boss|manager|colleague|founder|client|mentor/.test(role) ? 'career'
         : /mother|mom|mum|father|dad|sister|brother|parent|family|son|daughter/.test(role) ? 'family' : /friend/.test(role) ? 'friends' : 'love'; };
@@ -70,69 +72,257 @@
   }
 
   /* ---------- computing the facts ---------- */
+  // Everything here is computed from the date asked, the real sky (sky.js) and the person's birth date, so an answer
+  // talks about this December, this Venus, this new moon, not a number in a vacuum.
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var CYCLE_NAME = { 1: 'a 1 year, the year things start', 2: 'a 2 year, the year of partners and waiting', 3: 'a 3 year, the year you get seen', 4: 'a 4 year, the year you build', 5: 'a 5 year, the year things move', 6: 'a 6 year, the year of love and home', 7: 'a 7 year, the quiet year', 8: 'an 8 year, the money and power year', 9: 'a 9 year, the year things end to make room', 11: 'an 11 year, a year of insight', 22: 'a 22 year, a year to build something big' };
-  // how well this year's number carries each topic: +2 strongly, +1 helps, 0 neutral, -1 slows
+  var SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
+  var YEAR_IS = { 1: 'the year things start', 2: 'the year of partners and patience', 3: 'the year you get seen', 4: 'the year you build', 5: 'the year things move', 6: 'the year of love and home', 7: 'the quiet, inward year', 8: 'the money and power year', 9: 'the year things end to make room', 11: 'a year of insight', 22: 'a year to build something big' };
+  var MONTH_IS = { 1: 'a month for starting', 2: 'a month for patience and the other person', 3: 'a month for talking and being seen', 4: 'a month for work and order', 5: 'a month for change', 6: 'a month for home and the people you love', 7: 'a month for rest and thinking', 8: 'a month for money and decisions', 9: 'a month for finishing and clearing out', 11: 'a month for trusting your gut', 22: 'a month for big plans' };
+  // how well a year or month number carries each topic: +2 strongly, +1 helps, 0 neutral, -1 slows
   var AFFINITY = {
-    1: { career: 2, job: 1, money: 1, move: 1, create: 1, love: 0, marriage: -1, breakup: 1, luck: 2, study: 0, health: 1, home: 0 },
+    1: { career: 2, job: 1, money: 1, move: 1, create: 1, love: 0, marriage: -1, breakup: 1, luck: 2, study: 0, health: 1, home: 0, self: 1 },
     2: { love: 2, marriage: 1, conflict: 2, friends: 1, career: -1, job: 0, money: -1, move: -1, breakup: -1, family: 1 },
-    3: { create: 2, friends: 2, love: 1, career: 1, job: 1, study: 1, money: 0, home: -1 },
-    4: { home: 2, job: 1, career: 1, money: 1, family: 1, health: 1, move: -1, love: 0, luck: -1 },
+    3: { create: 2, friends: 2, love: 1, career: 1, job: 1, study: 1, money: 0, home: -1, conflict: 1 },
+    4: { home: 2, job: 1, career: 1, money: 1, family: 1, health: 1, study: 1, move: -1, love: 0, luck: -1 },
     5: { move: 2, breakup: 1, career: 1, job: 2, luck: 1, love: 1, marriage: -1, home: -1 },
-    6: { marriage: 2, love: 2, family: 2, children: 2, home: 1, health: 1, career: 0, move: -1 },
+    6: { marriage: 2, love: 2, family: 2, children: 2, home: 1, health: 1, conflict: 1, career: 0, move: -1 },
     7: { study: 2, health: 1, self: 2, money: -1, career: -1, love: -1, marriage: -1, move: 0 },
     8: { money: 2, career: 2, job: 2, home: 1, luck: 1, love: -1, health: -1 },
-    9: { breakup: 2, move: 1, health: 0, love: -1, marriage: -1, career: 0, job: 1, conflict: 1 },
+    9: { breakup: 2, move: 1, health: 0, love: -1, marriage: -1, career: 0, job: 1, conflict: 1, self: 1 },
     11: { self: 2, create: 1, study: 1, love: 1, money: -1 },
     22: { career: 2, home: 2, money: 1, love: -1 }
   };
-  var MOON_TOPIC = { Aries: 'drive', Taurus: 'money and comfort', Gemini: 'messages and talk', Cancer: 'home and family', Leo: 'being seen', Virgo: 'work and health', Libra: 'partners', Scorpio: 'what is hidden', Sagittarius: 'travel and big ideas', Capricorn: 'career', Aquarius: 'friends and the future', Pisces: 'feelings and rest' };
-  var RULER_SAYS = { Sun: 'Sunday favours being seen', Moon: 'Monday favours feelings over plans', Mars: 'Tuesday favours a bold move', Mercury: 'Wednesday favours the message, the call, the contract', Jupiter: 'Thursday favours asking for more', Venus: 'Friday favours love and money', Saturn: 'Saturday favours finishing, not starting' };
-  var ROLE_FOR = { love: ['partner', 'crush', 'date', 'ex'], marriage: ['partner'], breakup: ['ex', 'partner'], family: ['mother', 'mom', 'mum', 'father', 'dad', 'sister', 'brother', 'parent', 'family'], job: ['boss', 'manager', 'colleague', 'cofounder', 'co-founder'], career: ['cofounder', 'co-founder', 'boss', 'colleague', 'mentor'], friends: ['friend', 'best friend'], conflict: [] };
+  // which planet answers which question, and what it stands for in plain words
+  var PLANET_FOR = { love: 'Venus', marriage: 'Venus', breakup: 'Venus', friends: 'Venus', children: 'Jupiter', family: 'Moon', home: 'Saturn', conflict: 'Mars',
+    job: 'Saturn', career: 'Saturn', money: 'Jupiter', move: 'Jupiter', luck: 'Jupiter', health: 'Mars', study: 'Mercury', create: 'Venus', self: 'Sun', life: 'Jupiter', today: 'Moon' };
+  var PLANET_IS = { Venus: 'Venus, the planet of love and what you value,', Jupiter: 'Jupiter, the planet of growth and luck,', Saturn: 'Saturn, the planet of work and what lasts,',
+    Mars: 'Mars, the planet of drive and fights,', Mercury: 'Mercury, the planet of words and plans,', Sun: 'the Sun', Moon: 'the Moon' };
+  var BENEFIC = { Venus: 1, Jupiter: 1, Sun: 1, Moon: 1, Mercury: 1 };
 
   function red(n) { while (n > 9 && n !== 11 && n !== 22) n = String(n).split('').reduce(function (a, c) { return a + +c; }, 0); return n; }
   function yearNum(dob, y) { var q = dob.split('-'); return red(red(+q[1]) + red(+q[2]) + red(y)); }
   function monthNum(dob, y, m) { return red(yearNum(dob, y) + red(m + 1)); }
-  function matches(v, t) { return v === t || (t === 2 && v === 11) || (t === 4 && v === 22); }
+  function aff(n, topic) { return (AFFINITY[n] || {})[topic] || 0; }
+  function aYear(n) { return (n === 8 || n === 11 ? 'an ' : 'a ') + n + ' year'; }
+  function aMonth(n) { return (n === 8 || n === 11 ? 'an ' : 'a ') + n + ' month'; }
+  function dayStr(d, now) { return d.getDate() + ' ' + MONTHS[d.getMonth()] + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : ''); }
+  function addDays(d, n) { return new Date(d.getTime() + n * 864e5); }
 
-  // the window for a topic: the next year whose number carries it, then the month inside it whose number does too
-  function windowFor(dob, cycle, now, r) {
-    if (!cycle) return null;
-    var y0 = now.getFullYear(), m0 = now.getMonth();
-    for (var i = 0; i < 10; i++) {
-      var y = y0 + i, inYear = matches(yearNum(dob, y), cycle);
-      var months = [];
-      for (var m = (i === 0 ? m0 : 0); m < 12; m++) if (matches(monthNum(dob, y, m), cycle)) months.push(m);
-      if (inYear && months.length) return { year: y, month: months[0], strong: true, yearsOut: i };
-      if (i === 0 && months.length && !inYear) { var soft = { year: y, month: months[0], strong: false, yearsOut: 0 }; var later = windowFor(dob, cycle, new Date(y0 + 1, 0, 1), r); soft.full = later; return soft; }
-      if (inYear) return { year: y, month: (m0 + 2 + Math.floor(r() * 4)) % 12, strong: true, yearsOut: i };
-    }
+  var SKY = function () { return (typeof window !== 'undefined' && window.PXSky) || null; };
+  function signIdx(body, date) { var S = SKY(); return Math.floor(S.lonOf(body, date) / 30) % 12; }
+  // the next day the body changes sign (searches up to ~14 months)
+  function nextIngress(body, from) {
+    var s0 = signIdx(body, from);
+    for (var i = 1; i < 420; i++) { var d = addDays(from, i); var s = signIdx(body, d); if (s !== s0) return { date: d, sign: SIGNS[s] }; }
     return null;
   }
-  function whenText(w, now) {
-    if (!w) return '';
-    var t = MONTHS[w.month] + (w.year !== now.getFullYear() ? ' ' + w.year : '');
-    if (w.year === now.getFullYear() && w.month === now.getMonth()) t = 'this month, ' + MONTHS[w.month];
-    return t;
+  // retrograde now, or starting within `days`: { now, start, end }
+  function retroSpan(body, from, days) {
+    var S = SKY(); if (body === 'Sun' || body === 'Moon') return null;
+    var now = S.retro(body, from), start = null, end = null;
+    for (var i = 0; i < (days || 60) + 160; i++) {
+      var d = addDays(from, i), r = S.retro(body, d);
+      if (!now && !start && r && i <= (days || 60)) start = d;
+      if ((now || start) && !r && i > 0) { end = d; break; }
+      if (!now && !start && i > (days || 60)) break;
+    }
+    return now || start ? { now: now, start: start, end: end } : null;
+  }
+  // new and full moons in the next `days`
+  function lunations(from, days) {
+    var S = SKY(), out = [], prev = null;
+    for (var h = 0; h <= days * 24; h += 3) {
+      var d = new Date(from.getTime() + h * 36e5), p = S.positions(d), el = ((p.Moon - p.Sun) % 360 + 360) % 360;
+      if (prev !== null) {
+        if (prev > 300 && el < 60) out.push({ type: 'new', date: d, sign: SIGNS[Math.floor(p.Moon / 30) % 12] });
+        if (prev < 180 && el >= 180) out.push({ type: 'full', date: d, sign: SIGNS[Math.floor(p.Moon / 30) % 12] });
+      }
+      prev = el;
+    }
+    return out;
+  }
+  /* ---------- the Vedic layer: sidereal Moon, birth star (nakshatra), the nine-day star cycle (tara), planetary periods (dasha) ---------- */
+  var NAK = [['Ashwini', 'quick to start and quick to heal; you move before others have decided', 'swift'], ['Bharani', 'you carry a lot and hold it steady, including other people’s weight', 'fierce'],
+    ['Krittika', 'sharp and honest; you cut through what is false', 'mixed'], ['Rohini', 'you want beauty and comfort, and you grow things that last', 'fixed'],
+    ['Mrigashira', 'always searching, curious and restless for the next thing', 'soft'], ['Ardra', 'you feel storms fully and come out clearer after them', 'sharp'],
+    ['Punarvasu', 'you bounce back; whatever falls apart, you rebuild and come home', 'movable'], ['Pushya', 'you look after people, and being needed matters to you', 'swift'],
+    ['Ashlesha', 'you read people deeply and hold on tight to those you choose', 'sharp'], ['Magha', 'you carry your family’s pride and want to be respected', 'fierce'],
+    ['Purva Phalguni', 'you love pleasure, rest and romance, and you are generous with it', 'fierce'], ['Uttara Phalguni', 'loyal and dependable; you keep your promises', 'fixed'],
+    ['Hasta', 'clever with your hands and your words; you make things work', 'swift'], ['Chitra', 'you want to build something beautiful that people notice', 'soft'],
+    ['Swati', 'independent; you need room to move and hate being boxed in', 'movable'], ['Vishakha', 'set on a goal and patient until you get there', 'mixed'],
+    ['Anuradha', 'devoted to your people; friendship runs deep for you', 'soft'], ['Jyeshtha', 'the one others lean on, and you feel that weight', 'sharp'],
+    ['Mula', 'you go to the root of things and aren’t afraid to tear down to rebuild', 'sharp'], ['Purva Ashadha', 'you believe you will win, and that belief carries you', 'fierce'],
+    ['Uttara Ashadha', 'steady and principled; your wins come late and they last', 'fixed'], ['Shravana', 'you listen closely and learn from everyone around you', 'movable'],
+    ['Dhanishta', 'you have rhythm and drive, and success comes with it', 'movable'], ['Shatabhisha', 'private, a healer who keeps secrets well', 'movable'],
+    ['Purva Bhadrapada', 'intense, with two sides: idealistic and fierce', 'fierce'], ['Uttara Bhadrapada', 'deep and calm; you hold still in a crisis', 'fixed'],
+    ['Revati', 'gentle and kind, looking out for anyone who is lost', 'soft']];
+  var CLASS_IS = { fixed: 'a steady star, good for things meant to last', movable: 'a moving star, good for travel and change', swift: 'a quick star, good for starting, buying, learning and healing',
+    soft: 'a gentle star, good for love, friends and anything beautiful', fierce: 'a fierce star, better for hard decisions than for beginnings', sharp: 'a sharp star, good for endings and cutting ties, not for starting',
+    mixed: 'a mixed star, good for everyday work rather than big beginnings' };
+  var CLASS_FOR = { marriage: ['fixed', 'soft'], home: ['fixed'], love: ['soft', 'fixed'], friends: ['soft'], create: ['soft', 'swift'], move: ['movable'], job: ['swift', 'fixed'], career: ['fixed', 'swift'],
+    money: ['swift', 'fixed'], study: ['swift', 'soft'], health: ['swift'], luck: ['swift'], breakup: ['sharp'], conflict: ['soft'], family: ['fixed', 'soft'], children: ['fixed', 'soft'], life: ['swift', 'fixed'] };
+  // counted from your birth star, each day's Moon falls on one of nine stations, and they repeat three times round the sky
+  var TARA = [['your own star', 'a sensitive day; keep it simple', -0.5], ['a wealth day', 'good for money and gains', 1], ['a danger day', 'things go wrong easily; don’t start anything', -1],
+    ['a safe day', 'calm and comfortable, good for anything you want to keep', 1], ['a blocked day', 'expect pushback and delays', -1], ['an achieving day', 'what you push for, you get', 1.5],
+    ['the hardest day of your cycle', 'rest; don’t begin anything', -1.5], ['a friendly day', 'people help you', 1], ['the best day of your cycle', 'the luckiest of your nine', 1.5]];
+  var DASHA = [['Ketu', 7, 'letting go and turning inward'], ['Venus', 20, 'love, comfort and pleasure'], ['Sun', 6, 'standing out and taking charge'], ['Moon', 10, 'feelings, home and family'],
+    ['Mars', 7, 'drive, property and fights worth having'], ['Rahu', 18, 'hunger, ambition and the unfamiliar'], ['Jupiter', 16, 'growth, teachers and children'], ['Saturn', 19, 'slow, earned work that lasts'],
+    ['Mercury', 17, 'learning, trade and talk']];
+  var NSPAN = 360 / 27;
+  function ayan(d) { return 23.853 + 0.013969 * (d.getFullYear() + d.getMonth() / 12 - 2000); }
+  function sidMoon(d) { var S = SKY(); return ((S.lonOf('Moon', d) - ayan(d)) % 360 + 360) % 360; }
+  function nakAt(d) { return Math.floor(sidMoon(d) / NSPAN) % 27; }
+  function birthMoment(ctx) {
+    var q = String(ctx.dob).split('-').map(Number), t = /^(\d{1,2}):(\d{2})/.exec(ctx.tob || '');
+    return new Date(q[0], q[1] - 1, q[2], t ? +t[1] : 12, t ? +t[2] : 0);
+  }
+  function taraOf(birthNak, d) { return ((nakAt(d) - birthNak + 27) % 27) % 9; }
+  function vedic(ctx, now, topic) {
+    if (!SKY()) return null;
+    var b = birthMoment(ctx), lon = sidMoon(b), bn = Math.floor(lon / NSPAN) % 27, known = /^\d{1,2}:\d{2}/.test(ctx.tob || '');
+    var sure = known || (nakAt(new Date(b.getFullYear(), b.getMonth(), b.getDate(), 0, 1)) === bn && nakAt(new Date(b.getFullYear(), b.getMonth(), b.getDate(), 23, 59)) === bn);
+    var tn = nakAt(now), t = taraOf(bn, now);
+    var V = { birthNak: bn, birthName: NAK[bn][0], birthIs: NAK[bn][1], sure: sure, timeKnown: known, moonSign: SIGNS[Math.floor(lon / 30)],
+      todayNak: tn, todayName: NAK[tn][0], todayClass: NAK[tn][2], tara: t, taraName: TARA[t][0], taraIs: TARA[t][1], taraScore: TARA[t][2] };
+    // the next good day for this topic in three weeks: a good station for you and a star of the right kind
+    var want = CLASS_FOR[topic] || CLASS_FOR.life, best = null;
+    for (var i = 0; i < 21; i++) {
+      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 10), n = nakAt(d), tt = taraOf(bn, d);
+      var sc = TARA[tt][2] + (want.indexOf(NAK[n][2]) === 0 ? 1.5 : want.indexOf(NAK[n][2]) > 0 ? 1 : NAK[n][2] === 'sharp' || NAK[n][2] === 'fierce' ? -1 : 0) - i * 0.03;
+      if (!best || sc > best.sc) best = { sc: sc, date: d, nak: NAK[n][0], cls: NAK[n][2], tara: tt };
+    }
+    V.goodDay = best;
+    // planetary periods, only with a birth time: an hour moves the Moon half a degree, a day moves the period by years
+    if (known) {
+      var lord = bn % 9, frac = (lon % NSPAN) / NSPAN, start = new Date(b.getTime() - frac * DASHA[lord][1] * 365.25 * 864e5), k = lord;
+      while (true) { var end = new Date(start.getTime() + DASHA[k][1] * 365.25 * 864e5); if (end > now) break; start = end; k = (k + 1) % 9; }
+      var mEnd = new Date(start.getTime() + DASHA[k][1] * 365.25 * 864e5), a = k, aStart = start;
+      for (var j = 0; j < 9; j++) { var len = DASHA[k][1] * DASHA[a][1] / 120 * 365.25 * 864e5, aEnd = new Date(aStart.getTime() + len); if (aEnd > now) break; aStart = aEnd; a = (a + 1) % 9; }
+      V.dasha = { lord: DASHA[k][0], is: DASHA[k][2], start: start, end: mEnd, sub: DASHA[a][0], subIs: DASHA[a][2], subEnd: new Date(aStart.getTime() + DASHA[k][1] * DASHA[a][1] / 120 * 365.25 * 864e5) };
+    }
+    return V;
+  }
+  function weekday(d) { return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()]; }
+  function birthStarLine(V) {
+    return 'You were born with the Moon in ' + V.birthName + (V.sure ? '' : ' (or the star next to it; a birth time would settle it)') + ', your birth star: ' + V.birthIs + '.';
+  }
+  function dayStarLine(V, now, d) {
+    var same = !d || d.toDateString() === now.toDateString();
+    return (same ? 'Today the Moon is in ' + V.todayName + ', ' + CLASS_IS[V.todayClass] + '. Counted from your birth star, it is ' + V.taraName + ': ' + V.taraIs + '.' : '');
+  }
+  function goodDayLine(V, now, tw, act) {
+    var g = V.goodDay; if (!g) return '';
+    var when = g.date.toDateString() === now.toDateString() ? 'today' : g.date.toDateString() === addDays(now, 1).toDateString() ? 'tomorrow' : weekday(g.date) + ' ' + dayStr(g.date, now);
+    return 'The best day in the next three weeks ' + (act ? act.replace(/\bmy\b/g, 'your').replace(/\bi\b/g, 'you') : 'for ' + tw) + ' is ' + when + ': the Moon is in ' + g.nak + ', ' + CLASS_IS[g.cls] + ', and for you it is ' + TARA[g.tara][0] + '.';
+  }
+  function goodDayShort(V, now) {
+    var g = V && V.goodDay; if (!g) return '';
+    return g.date.toDateString() === now.toDateString() ? 'today' : g.date.toDateString() === addDays(now, 1).toDateString() ? 'tomorrow' : weekday(g.date) + ' ' + dayStr(g.date, now);
+  }
+  function dashaLine(V, now) {
+    var D = V && V.dasha; if (!D) return '';
+    return 'Since ' + D.start.getFullYear() + ' you have been in your ' + D.lord + ' period, years of ' + D.is + ', until ' + D.end.getFullYear() + '. Inside it, a ' + D.sub + ' stretch, for ' + D.subIs + ', runs until ' + MONTHS[D.subEnd.getMonth()] + ' ' + D.subEnd.getFullYear() + '.';
+  }
+
+  /* ---------- tarot, for the questions it answers best: feelings, other people, and decisions ---------- */
+  var TAROT = function () { return (typeof window !== 'undefined' && window.PXTarot) || null; };
+  function wantsCard(rq, n) {
+    if (rq.kind === 'when' || rq.scope === 'day' || rq.topic === 'today') return false;
+    if (/\b(think|feel|feels|love me|like me|want me|miss me|intentions?|honest|cheat\w*|lying|trust)\b/.test(n)) return true;
+    if (rq.named.length) return true;
+    if (rq.kind === 'why') return false;
+    if (/love|marriage|breakup|friends|family|conflict|self/.test(rq.topic)) return true;
+    return rq.kind === 'should' || rq.kind === 'how';
+  }
+  function cardLine(d, rq) {
+    var T = TAROT(), c = d.card, suitHit = T.SUIT_FOR[rq.topic] === c.suit;
+    var lead = rq.kind === 'should' ? 'The card for this decision is ' : rq.kind === 'how' ? 'The card for how is ' : 'The card that came up is ';
+    return lead + T.title(d) + (c.suit === 'Major' ? ', one of the big cards, so this matters more than it looks' : suitHit ? ', from the suit that speaks to exactly this' : '') + '. ' + (rq.kind === 'yesno' || rq.kind === 'should' ? T.meaning(d) : T.meaning(d).replace(/^Yes\. /, ''));
+  }
+
+  // how a sign sits to the person's Sun sign
+  function relation(a, b) {
+    var d = ((a - b) % 12 + 12) % 12;
+    return d === 0 ? 'conj' : d === 4 || d === 8 ? 'trine' : d === 2 || d === 10 ? 'sextile' : d === 3 || d === 9 ? 'square' : d === 6 ? 'opp' : 'quiet';
+  }
+  function relScore(rel, planet, topic) {
+    var good = !!BENEFIC[planet];
+    return rel === 'trine' ? 2 : rel === 'sextile' ? 1 : rel === 'conj' ? (good ? 2 : 0) : rel === 'square' ? -1 : rel === 'opp' ? (/love|marriage|conflict|friends/.test(topic) ? 1 : 0) : 0;
   }
 
   function facts(ctx, rq, r) {
-    var now = ctx.now || new Date(), dob = ctx.dob;
-    var py = yearNum(dob, now.getFullYear()), pm = monthNum(dob, now.getFullYear(), now.getMonth());
-    var aff = (AFFINITY[py] || {})[rq.topic] || 0, affM = (AFFINITY[pm] || {})[rq.topic] || 0;
-    var waxing = /waxing|new|first/i.test(ctx.phase || '');
-    var score = aff * 2 + affM + (waxing ? 1 : 0) + (ctx.pd && matches(ctx.pd, rq.cycle) ? 1 : 0);
-    var w = windowFor(dob, rq.cycle, now, r);
+    var now = ctx.now || new Date(), dob = ctx.dob, y = now.getFullYear(), m = now.getMonth();
+    var S = SKY();
+    var yEnd = new Date(y, 11, 31, 23, 59), daysLeft = Math.max(0, Math.ceil((yEnd - now) / 864e5));
+    var lateYear = m >= 10; // November, December: the year that matters is the one starting
+    var py = yearNum(dob, y), pyNext = yearNum(dob, y + 1), pm = monthNum(dob, y, m);
+    var focusYear = rq.scope === 'nextyear' || (lateYear && rq.scope !== 'day' && rq.scope !== 'week' && rq.scope !== 'month') ? y + 1 : y;
+    var fy = yearNum(dob, focusYear);
+    var sunIdx = SIGNS.indexOf(ctx.sun); if (sunIdx < 0) sunIdx = 0;
+    var planet = PLANET_FOR[rq.topic] || 'Jupiter';
+    var F = { now: now, py: py, pyNext: pyNext, pm: pm, pd: ctx.pd, fy: fy, focusYear: focusYear, lateYear: lateYear, daysLeft: daysLeft,
+      moon: ctx.msign, phase: ctx.phase, ruler: ctx.ruler, sun: ctx.sun, animal: ctx.animal, lifePath: ctx.lifePath, planet: planet };
+    F.affYear = aff(fy, rq.topic); F.affMonth = aff(pm, rq.topic);
+    if (S) {
+      var ps = planet === 'Moon' ? null : signIdx(planet, now);
+      if (ps !== null) {
+        F.pSign = SIGNS[ps]; F.rel = relation(ps, sunIdx); F.relScore = relScore(F.rel, planet, rq.topic);
+        F.ingress = nextIngress(planet, now);
+        if (F.ingress) F.nextRel = relation(SIGNS.indexOf(F.ingress.sign), sunIdx);
+        F.retro = retroSpan(planet, now, 45);
+      }
+      F.mercury = /job|career|money|move|study|love|breakup|conflict|home/.test(rq.topic) ? retroSpan('Mercury', now, 40) : null;
+      var lun = lunations(now, 32);
+      F.newMoon = lun.filter(function (x) { return x.type === 'new'; })[0] || null;
+      F.fullMoon = lun.filter(function (x) { return x.type === 'full'; })[0] || null;
+    }
+    F.waxing = /waxing|new|first/i.test(ctx.phase || '');
+    F.score = F.affYear * 2 + F.affMonth + (F.relScore || 0) - (F.retro && F.retro.now ? 1 : 0) + (F.waxing ? 0.5 : 0);
+    F.window = rq.cycle || rq.kind === 'when' ? bestWindow(dob, rq.topic, planet, sunIdx, now, rq.scope === 'nextyear' ? y + 1 : rq.scope === 'year' ? y : null) : null;
+    F.when = F.window ? F.window.text : '';
+    // asked about a year and the best month falls inside it: the answer is yes, at that time
+    if (F.window && (rq.scope === 'nextyear' || rq.scope === 'year') && F.window.year === (rq.scope === 'year' ? y : y + 1) && F.window.score > 0) F.score = Math.max(F.score, 1.5);
+    var ROLE_FOR = { love: ['partner', 'crush', 'date', 'ex'], marriage: ['partner'], breakup: ['ex'], family: ['mother', 'mom', 'mum', 'father', 'dad', 'sister', 'brother', 'parent', 'family'], job: ['boss', 'manager', 'colleague', 'cofounder', 'co-founder'], career: ['cofounder', 'co-founder', 'boss', 'colleague', 'mentor'], friends: ['friend', 'best friend'] };
     var role = ROLE_FOR[rq.topic] || [];
-    var person = rq.named[0] || (ctx.people || []).find(function (p) { return role.indexOf(String(p.role || '').toLowerCase()) >= 0; }) || null;
-    return { py: py, pm: pm, pd: ctx.pd, score: score, aff: aff, waxing: waxing, window: w, when: whenText(w, now), person: person,
-      moon: ctx.msign, moonTopic: MOON_TOPIC[ctx.msign] || '', phase: ctx.phase, ruler: ctx.ruler, sun: ctx.sun, animal: ctx.animal, lifePath: ctx.lifePath,
-      yearName: CYCLE_NAME[py] || ('a ' + py + ' year'), monthNum: pm };
+    F.person = rq.named[0] || (ctx.people || []).find(function (p) { return role.indexOf(String(p.role || '').toLowerCase()) >= 0; }) || null;
+    F.V = vedic(ctx, now, rq.topic);
+    var T = TAROT();
+    if (T && wantsCard(rq, rq.norm || '')) {
+      F.card = T.draw(fnv('card|' + ctx.pid + '|' + (rq.norm || '') + '|' + (rq.bucket || '')), 1)[0];
+      F.cardLean = T.lean(F.card);
+      F.score += F.cardLean * (/love|marriage|breakup|friends|family|conflict|self/.test(rq.topic) || rq.named.length ? 1.5 : 0.75);
+    }
+    if (F.V && (rq.scope === 'day' || rq.topic === 'today')) F.score = F.V.taraScore * 2 + F.affMonth * 0.5 + (F.waxing ? 0.5 : 0) + (F.cardLean || 0);
+    F.yearName = aYear(fy) + ', ' + (YEAR_IS[fy] || ''); // kept for the AI brief
+    return F;
+  }
+
+  // search the next 18 months for the month that carries this topic best; land it on that month's new moon
+  function bestWindow(dob, topic, planet, sunIdx, now, onlyYear) {
+    var S = SKY(), best = null, all = [];
+    for (var i = 0; i < 15; i++) {
+      var y = now.getFullYear() + Math.floor((now.getMonth() + i) / 12), m = (now.getMonth() + i) % 12;
+      if (onlyYear && y !== onlyYear) continue;
+      var mid = new Date(y, m, 15);
+      var sc = aff(yearNum(dob, y), topic) * 2 + aff(monthNum(dob, y, m), topic) * 1.5;
+      if (S && planet !== 'Moon') { sc += relScore(relation(signIdx(planet, mid), sunIdx), planet, topic); if (S.retro(planet, mid)) sc -= 1; }
+      sc -= i * 0.15; // sooner wins unless later is clearly better
+      all.push({ year: y, month: m, sc: sc });
+      if (!best || sc > best.sc) best = { sc: sc, year: y, month: m };
+    }
+    if (!best) return null;
+    var start = new Date(best.year, best.month, 1), day = null;
+    if (S) { var ln = lunations(start, 31).filter(function (x) { return x.type === 'new' && x.date.getMonth() === best.month; })[0]; if (ln) day = ln.date; }
+    var t = day ? 'around ' + dayStr(day, now) : MONTHS[best.month] + (best.year !== now.getFullYear() ? ' ' + best.year : '');
+    if (best.year === now.getFullYear() && best.month === now.getMonth()) t = day && day.toDateString() === now.toDateString() ? 'today, at the new moon' : day && day > now ? 'this month, around ' + dayStr(day, now) : 'this month';
+    return { year: best.year, month: best.month, day: day, text: t, score: best.sc, months: all, monthsOut: (best.year - now.getFullYear()) * 12 + best.month - now.getMonth() };
   }
 
   /* ---------- writing the answer (seeded, so the same question reads the same) ---------- */
   function nm(p) { return p ? String(p.name || '').split(/\s+/)[0] : ''; }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  var TOPIC_WORD = { marriage: 'marriage', breakup: 'letting go', love: 'love', children: 'a child', family: 'family', friends: 'friendship', conflict: 'making peace', job: 'a job change', career: 'your work',
+    money: 'money', home: 'a home', move: 'a move', health: 'your health', study: 'your results', create: 'your work being seen', luck: 'luck', self: 'knowing yourself', today: 'today', life: 'what you want' };
 
   function verdict(F, rq, r) {
     var s = F.score;
@@ -144,68 +334,96 @@
       yes = ['Yes. Do it.', 'Do it, and don’t ask twice.', 'Yes, move.']; lean = ['Yes, but small first.', 'Yes, after one honest conversation.', 'Do it, but not this week.'];
       wait = ['Wait.', 'Hold, for now.', 'Not yet; prepare instead.']; no = ['No.', 'Don’t.', 'Leave it.'];
     }
-    return s >= 4 ? pick(r, yes) : s >= 2 ? pick(r, lean) : s >= 0 ? pick(r, wait) : pick(r, no);
+    return s >= 4 ? pick(r, yes) : s >= 1.5 ? pick(r, lean) : s >= -0.5 ? pick(r, wait) : pick(r, no);
   }
 
-  function why(F, rq, r) {
-    var tw = TOPIC_WORD[rq.topic] || 'this';
-    var lines = F.aff > 0 ? [
-      'You are in ' + F.yearName + ', and ' + tw + ' is exactly what this year is built to carry.',
-      'This is ' + F.yearName + '; ' + tw + ' is the current you’re already in, not one you have to fight.',
-      'Your year number is ' + F.py + ', and it pushes ' + tw + ' forward whether you push or not.'
-    ] : F.aff < 0 ? [
-      'You are in ' + F.yearName + ', which pulls the other way from ' + tw + '.',
-      'This is ' + F.yearName + '. It is not built for ' + tw + ', so forcing it now costs double.',
-      'Your year number is ' + F.py + ', and it asks you to finish something else before ' + tw + '.'
-    ] : [
-      'You are in ' + F.yearName + ': it neither blocks nor gifts ' + tw + '; your effort decides it.',
-      'This is ' + F.yearName + ', neutral ground for ' + tw + ': what you do this month counts more than luck.'
-    ];
-    var moon = F.waxing ? ['The Moon is building', 'The Moon is filling', 'A growing Moon'] : ['The Moon is emptying', 'The Moon is letting go', 'A shrinking Moon'];
-    var tail = F.waxing ? ', which favours starting.' : ', which favours closing a loop first.';
-    return pick(r, lines) + ' ' + pick(r, moon) + ' in ' + F.moon + tail;
+  // the year, said with the calendar in mind
+  function yearLine(F, rq, r) {
+    var tw = TOPIC_WORD[rq.topic] || 'this', y = F.now.getFullYear();
+    var effect = F.affYear > 0 ? pick(r, [tw + ' is what that year is built to carry', 'it pushes ' + tw + ' forward', 'it is on your side for ' + tw])
+      : F.affYear < 0 ? pick(r, ['it is not built for ' + tw + ', so forcing it costs double', 'it pulls away from ' + tw + ' and toward something else first'])
+      : pick(r, ['it neither blocks nor gifts ' + tw + '; your effort decides it', 'for ' + tw + ' it is neutral ground']);
+    if (F.focusYear !== y && F.lateYear) {
+      return y + ' was ' + aYear(F.py) + ' for you, ' + YEAR_IS[F.py] + ', and it has ' + F.daysLeft + ' days left. ' +
+        (y + 1) + ' is ' + aYear(F.pyNext) + ', ' + YEAR_IS[F.pyNext] + ', and ' + effect + '.';
+    }
+    if (F.focusYear !== y) return (y + 1) + ' is ' + aYear(F.pyNext) + ' for you, ' + YEAR_IS[F.pyNext] + ', and ' + effect + '.';
+    var left = 11 - F.now.getMonth();
+    return y + ' is ' + aYear(F.py) + ' for you, ' + YEAR_IS[F.py] + (left > 0 ? ', with ' + left + ' month' + (left > 1 ? 's' : '') + ' to go' : '') + ', and ' + effect + '.';
   }
 
-  function personLine(F, rq, r) {
-    if (!F.person) return '';
-    var n = nm(F.person), vibe = String(F.person.vibe || '').toLowerCase();
-    var tense = /tense|complicated|hard|distant/.test(vibe);
-    var a = tense ? [
-      n + ' is part of the knot. The first move is yours, and it is smaller than you think: one plain sentence.',
-      'With ' + n + ' it goes better if you say the quiet part out loud, once, without a speech.',
-      n + ' is waiting for you to name it first. Short and calm beats right.'
-    ] : [
-      n + ' matters here more than you are letting on. Tell them before you decide.',
-      'Bring ' + n + ' in early; they see something about this you don’t.',
-      n + ' is on your side in this. Use that.'
-    ];
-    return pick(r, a);
+  // the planet for this question, where it is relative to their Sun, and when that changes
+  function skyLine(F, rq, r) {
+    if (!F.pSign) return '';
+    var REL = {
+      conj: 'right on your ' + F.sun + ' Sun, so this is personal',
+      trine: 'in ' + F.pSign + ', which gets on easily with your ' + F.sun + ' Sun',
+      sextile: 'in ' + F.pSign + ', friendly to your ' + F.sun + ' Sun: a door that opens if you knock',
+      square: 'in ' + F.pSign + ', rubbing against your ' + F.sun + ' Sun, so expect friction before it works',
+      opp: 'in ' + F.pSign + ', opposite your ' + F.sun + ' Sun, so it comes to you through another person',
+      quiet: 'in ' + F.pSign + ', out of your ' + F.sun + ' Sun’s line of sight, working in the background'
+    };
+    var s = cap(PLANET_IS[F.planet]) + ' is ' + REL[F.rel];
+    if (F.rel === 'conj') s = cap(PLANET_IS[F.planet]) + ' is in ' + F.pSign + ', ' + REL.conj;
+    if (F.retro && F.retro.now) s += ', and it is moving backwards until ' + (F.retro.end ? dayStr(F.retro.end, F.now) : 'later this season') + ': review, don’t launch';
+    else if (F.retro && F.retro.start) s += '; it turns backwards on ' + dayStr(F.retro.start, F.now) + ', so act before then';
+    if (F.ingress && !(F.retro && F.retro.now)) {
+      var better = relScore(F.nextRel, F.planet, rq.topic) > (F.relScore || 0), worse = relScore(F.nextRel, F.planet, rq.topic) < (F.relScore || 0);
+      s += '. On ' + dayStr(F.ingress.date, F.now) + ' it moves into ' + F.ingress.sign + (better ? ', and things get easier from there' : worse ? ', and this easy stretch closes' : '');
+    }
+    return s + '.';
+  }
+
+  // this month, and the next new moon
+  function monthLine(F, rq, r) {
+    var tw = TOPIC_WORD[rq.topic] || 'this', mName = MONTHS[F.now.getMonth()];
+    var s = mName + ' is ' + aMonth(F.pm) + ' for you, ' + MONTH_IS[F.pm] + (F.affMonth > 0 ? ', good timing for ' + tw : F.affMonth < 0 ? ', so don’t force ' + tw + ' this month' : '');
+    var nmToday = F.newMoon && F.newMoon.date.toDateString() === F.now.toDateString(), nmTomorrow = F.newMoon && addDays(F.now, 1).toDateString() === F.newMoon.date.toDateString();
+    if (F.newMoon) s += (nmToday ? '. Today is the new moon, in ' + F.newMoon.sign : nmTomorrow ? '. Tomorrow is the new moon, in ' + F.newMoon.sign : '. The next new moon is on ' + dayStr(F.newMoon.date, F.now) + ' in ' + F.newMoon.sign) + (F.affMonth >= 0 ? ', the day to begin' : ', a quiet day to plan rather than act');
+    if (F.mercury && F.mercury.start) s += '. Mercury turns backwards on ' + dayStr(F.mercury.start, F.now) + (F.mercury.end ? ' until ' + dayStr(F.mercury.end, F.now) : '') + '; sign nothing important in that stretch';
+    else if (F.mercury && F.mercury.now) s += '. Mercury is moving backwards until ' + (F.mercury.end ? dayStr(F.mercury.end, F.now) : 'later this month') + '; check every message twice';
+    return s + '.';
   }
 
   function windowLine(F, rq, r) {
     if (!F.window) return '';
-    var w = F.window, when = F.when;
-    if (rq.kind === 'when') {
-      var outer = w.full ? (MONTHS[w.full.month] + ' ' + w.full.year) : (MONTHS[(w.month + 3) % 12] + (w.month + 3 > 11 ? ' ' + (w.year + 1) : (w.year !== new Date().getFullYear() ? ' ' + w.year : '')));
-      return pick(r, ['Most likely ' + when + '. ', 'Watch ' + when + '. ', 'It turns in ' + when + '. ']) +
-        pick(r, ['If it slips, ' + outer + ' at the latest.', 'At the outside, ' + outer + '.', 'Give it until ' + outer + ' before you call it.']);
-    }
-    return pick(r, ['The window opens in ' + when + '.', 'Your best window is ' + when + '.', 'Mark ' + when + '; that is when it moves.']);
+    if (rq.kind === 'when') return pick(r, ['Most likely ' + F.when + '.', 'Watch ' + F.when + '.', (/^today/.test(F.when) ? 'Today, at the new moon.' : 'Give it until ' + F.when.replace(/^around /, '').replace(/^this month, around /, '') + '.')]);
+    return pick(r, ['Your best window is ' + F.when + '.', 'The window opens ' + F.when + '.', /^(this month|today)/.test(F.when) ? 'The time to act is ' + F.when + '.' : 'Circle ' + F.when.replace(/^around /, '') + ' on your calendar.']);
   }
 
   function todayLine(F, ctx, r) {
-    var a = [RULER_SAYS[F.ruler] + ', and the Moon in ' + F.moon + ' points at ' + F.moonTopic + '.',
-      'Today the Moon sits in ' + F.moon + ', so ' + F.moonTopic + ' is where the day leans; ' + RULER_SAYS[F.ruler].replace(/^\w+ /, 'the day ') + '.'];
+    var RULER_SAYS = { Sun: 'Sunday favours being seen', Moon: 'Monday favours feelings over plans', Mars: 'Tuesday favours a bold move', Mercury: 'Wednesday favours the message, the call, the contract', Jupiter: 'Thursday favours asking for more', Venus: 'Friday favours love and money', Saturn: 'Saturday favours finishing, not starting' };
+    var MOON_TOPIC = { Aries: 'drive', Taurus: 'money and comfort', Gemini: 'messages and talk', Cancer: 'home and family', Leo: 'being seen', Virgo: 'work and health', Libra: 'partners', Scorpio: 'what is hidden', Sagittarius: 'travel and big ideas', Capricorn: 'career', Aquarius: 'friends and the future', Pisces: 'feelings and rest' };
     var pdW = { 1: 'start something', 2: 'wait for the other side', 3: 'say it out loud', 4: 'do the boring part', 5: 'take the detour', 6: 'look after someone', 7: 'be alone for an hour', 8: 'ask for the money', 9: 'finish something', 11: 'trust the first instinct', 22: 'think one size bigger' };
-    return pick(r, a) + ' Your day number is ' + F.pd + ': ' + (pdW[F.pd] || 'keep it simple') + '.';
+    return (RULER_SAYS[F.ruler] || '') + ', and the Moon in ' + F.moon + ' points at ' + (MOON_TOPIC[F.moon] || 'the inner life') + '. Your day number is ' + F.pd + ': ' + (pdW[F.pd] || 'keep it simple') + '.';
   }
+
+  function personLine(F, rq, r) {
+    if (!F.person) return '';
+    var n = nm(F.person);
+    if (rq.kind === 'who' || (rq.named.indexOf(F.person) >= 0 && rq.kind === 'yesno')) return '';
+    var vibe = String(F.person.vibe || '').toLowerCase(), tense = /tense|complicated|hard|distant/.test(vibe);
+    var opp = F.rel === 'opp' ? ' This season it comes through them more than through you.' : '';
+    return pick(r, tense ? [n + ' is part of the knot. The first move is yours: one plain sentence.', 'With ' + n + ', say the quiet part out loud, once, without a speech.']
+      : [n + ' matters here more than you are letting on. Tell them before you decide.', 'Bring ' + n + ' in early; they see something about this you don’t.', n + ' is on your side in this. Use that.']) + opp;
+  }
+
+  var WHY = {
+    stuck: ['You are at the end of one cycle and not yet in the next, and that gap feels like being stuck.', 'Part of you has already left the old plan; the rest hasn’t been told yet.'],
+    generic: ['Because you are ready before the timing is.', 'Because the old version of this ended and the new one hasn’t started.', 'Because you are carrying someone else’s pace.']
+  };
+  var HOW = {
+    family: ['Go first, and go small.', 'Start with a visit, not a conversation.'], conflict: ['Apologise for your part only, then stop talking.', 'Ask what they heard before saying what you meant.'],
+    love: ['Say what you want in one sentence, then listen.', 'Make one plan, with a date on it.'], money: ['Fix the leak before chasing the raise.', 'Price what you do, then raise it once.'],
+    career: ['Pick the one project that would change everything and give it your mornings.', 'Tell one person the real plan.'], generic: ['Smaller than you think, and sooner.', 'One step, with a date on it.']
+  };
 
   var MOVES = {
     love: ['Send the message you drafted and deleted.', 'Ask for the plan, not the feeling.', 'Say what you want in one sentence.'],
     marriage: ['Talk about the when, not the if.', 'Ask the practical question you have been avoiding.', 'Name a month out loud.'],
     breakup: ['Stop checking. One week, no looking.', 'Write the goodbye; you don’t have to send it.', 'Give back what is still theirs.'],
     job: ['Apply to the one you think is out of reach.', 'Ask for the number, in writing.', 'Update the one line on your profile that undersells you.'],
-    career: ['Tell one person the real plan.', 'Ship the small version this week.', 'Cut the task you keep for show.'],
+    career: ['Tell one person the real plan.', 'Ship the small version.', 'Cut the task you keep for show.'],
     money: ['Move one fixed amount on the 1st, every month.', 'Raise your price for the next new client.', 'Chase the payment you are owed.'],
     home: ['Set the number you will not go above.', 'Visit the place twice, once at night.', 'Ask what it cost the last owner.'],
     move: ['Book the scouting trip.', 'Start the paperwork, even half of it.', 'Ask someone who already moved.'],
@@ -218,7 +436,7 @@
     children: ['Talk about it plainly, together.', 'Take care of your own body first.', 'Ask the doctor the direct question.'],
     luck: ['Say yes to the odd invite.', 'Enter. You can’t win what you don’t enter.', 'Take the long way home.'],
     self: ['Write down the three things people always come to you for.', 'Notice what you do when nobody is grading.', 'Do the thing you lose time in.'],
-    life: ['Do the one thing you would do if you were sure.', 'Make it smaller and start today.', 'Ask the person who would know.'],
+    life: ['Write down the one thing you would do if you were sure.', 'Make it smaller and start.', 'Ask the person who would know.'],
     today: ['Do the hardest thing before noon.', 'Leave one evening hour empty.', 'Answer the message you are avoiding.']
   };
 
@@ -227,37 +445,77 @@
     if (!n) return null;
     var rq = readQuestion(n, ctx.people);
     var now = ctx.now || new Date();
-    var bucket = rq.scope === 'day' ? ctx.day : rq.scope === 'week' ? ctx.day.slice(0, 8) + Math.ceil(now.getDate() / 7) : rq.scope === 'month' ? ctx.day.slice(0, 7) : 'life';
-    var key = fnv(ctx.pid + '|' + n + '|' + bucket).toString(36);
+    var bucket = rq.scope === 'day' || rq.kind === 'day' || rq.topic === 'today' ? ctx.day : rq.scope === 'week' ? ctx.day.slice(0, 8) + Math.ceil(now.getDate() / 7) : ctx.day.slice(0, 7);
+    rq.norm = n; rq.bucket = bucket;
+    // life questions are re-read each month, because the sky they quote moves; within a month they stay identical
+    var key = fnv('v3|' + ctx.pid + '|' + n + '|' + bucket + '|' + (ctx.tob || '')).toString(36);
     var r = rng(fnv(key + '|' + ctx.dob));
-    var F = facts(ctx, rq, r);
-    var parts = [];
-    if (rq.topic === 'today' || rq.scope === 'day') {
-      parts.push(todayLine(F, ctx, r));
-      if (rq.kind === 'yesno' || rq.kind === 'should') parts.unshift(verdict(F, rq, r));
+    var F = facts(ctx, rq, r), V = F.V, tw = TOPIC_WORD[rq.topic] || 'this';
+    var head, paras = [];
+    var card = F.card ? cardLine(F.card, rq) : '';
+    var feelings = /love|marriage|breakup|friends|family|conflict/.test(rq.topic) || rq.named.length;
+    if (rq.kind === 'day') {
+      var gd = goodDayShort(V, now);
+      head = gd ? cap(gd) + '.' : 'Any day this week; the timing matters less than the doing.';
+      var act = (/\b(?:day|date)\b (?:is )?(?:best |good |right )?((?:to|for) .+)$/.exec(n) || [])[1];
+      paras.push(V ? goodDayLine(V, now, tw, act) : '', V ? dayStarLine(V, now) : '', monthLine(F, rq, r));
+    } else if (rq.topic === 'today' || rq.scope === 'day') {
+      head = rq.kind === 'yesno' || rq.kind === 'should' ? verdict(F, rq, r) : todayLine(F, ctx, r);
+      paras.push(V ? dayStarLine(V, now) : '', head !== todayLine(F, ctx, r) ? todayLine(F, ctx, r) : '', monthLine(F, rq, r));
     } else if (rq.kind === 'when') {
-      parts.push(windowLine(F, rq, r) || 'Not on a date; on a decision. It moves the week you decide.');
-      parts.push(why(F, rq, r));
+      head = windowLine(F, rq, r) || 'Not on a date; on a decision.';
+      paras.push(yearLine(F, rq, r), skyLine(F, rq, r), dashaLine(V, now), monthLine(F, rq, r));
     } else if (rq.kind === 'yesno' || rq.kind === 'should') {
-      parts.push(verdict(F, rq, r));
-      parts.push(why(F, rq, r));
-      var wl = windowLine(F, rq, r); if (wl) parts.push(wl);
+      head = verdict(F, rq, r);
+      if (feelings) paras.push(card, skyLine(F, rq, r), yearLine(F, rq, r));
+      else paras.push(yearLine(F, rq, r) + ' ' + skyLine(F, rq, r), card);
+      paras.push(windowLine(F, rq, r), dashaLine(V, now), rq.kind === 'should' && V ? goodDayLine(V, now, tw) : monthLine(F, rq, r));
     } else if (rq.kind === 'why') {
-      parts.push(pick(r, ['Because it is meant to teach you to ask sooner.', 'Because you are carrying someone else’s pace.', 'Because the old version of this ended and the new one hasn’t started yet.', 'Because you are ready before the timing is.']));
-      parts.push(why(F, rq, r));
+      head = pick(r, /stuck|lost|nothing|same/.test(n) ? WHY.stuck : WHY.generic);
+      paras.push(yearLine(F, rq, r), dashaLine(V, now), skyLine(F, rq, r));
+    } else if (rq.kind === 'how') {
+      head = pick(r, HOW[rq.topic] || HOW.generic);
+      paras.push(card, skyLine(F, rq, r), V ? goodDayLine(V, now, tw) : monthLine(F, rq, r));
+    } else if (F.card && rq.kind === 'what' && /\b(think|feel|feels|want|wants)\b/.test(n)) {
+      head = TAROT().meaning(F.card).split('. ')[0].replace(/\.$/, '') + '.';
+      paras.push(card.slice(0, card.indexOf('. ' + TAROT().meaning(F.card)) + 1), skyLine(F, rq, r));
+    } else if (rq.topic === 'self' && (rq.kind === 'who' || rq.kind === 'what')) {
+      head = V ? 'Your birth star is ' + V.birthName + '.' : yearLine(F, rq, r);
+      paras.push(V ? birthStarLine(V) + ' Your Moon sits in ' + V.moonSign + ' in the Vedic chart, and your Sun is in ' + F.sun + ' in the Western one.' : '', 'Your life path is ' + F.lifePath + '. ' + yearLine(F, rq, r), dashaLine(V, now), card);
     } else if (rq.kind === 'who') {
-      parts.push(F.person ? cap(nm(F.person)) + '. You already know it.' : pick(r, ['Someone you already know, met through work or a friend, not a stranger.', 'Someone older than you expect, and calmer.', 'The person who answers fastest when you need help.']));
-      parts.push(why(F, rq, r));
+      head = F.person ? cap(nm(F.person)) + (F.cardLean < 0 ? ', but not as things stand. Something has to change first.' : '. You already know it.') : pick(r, ['Someone you already know, through work or a friend, not a stranger.', 'Someone older than you expect, and calmer.', 'The person who answers fastest when you need help.']);
+      paras.push(card, skyLine(F, rq, r), windowLine(F, rq, r));
+    } else if (rq.topic === 'self') {
+      head = V ? 'Your birth star is ' + V.birthName + '.' : yearLine(F, rq, r);
+      paras.push(V ? birthStarLine(V) + ' Your Moon sits in ' + V.moonSign + ' in the Vedic chart, and your Sun is in ' + F.sun + ' in the Western one.' : '', 'Your life path is ' + F.lifePath + '. ' + yearLine(F, rq, r), dashaLine(V, now), card);
     } else {
-      parts.push(why(F, rq, r));
-      var wl2 = windowLine(F, rq, r); if (wl2) parts.push(wl2);
+      head = yearLine(F, rq, r);
+      paras.push(skyLine(F, rq, r), dashaLine(V, now), monthLine(F, rq, r), card);
     }
-    var pl = personLine(F, rq, r); if (pl) parts.push(pl);
+    paras.push(personLine(F, rq, r));
+    paras = paras.filter(function (x) { return x && x.trim(); });
     var move = pick(r, MOVES[rq.topic] || MOVES.life);
-    var head = parts[0], body = parts.slice(1).join(' ');
-    parts.push('Do this: ' + move);
-    var tone = rq.kind === 'yesno' || rq.kind === 'should' ? (F.score >= 2 ? 'yes' : F.score >= 0 ? 'hold' : 'no') : null;
-    return { key: key, text: parts.join(' '), head: head, body: body, move: move, tone: tone, facts: F, q: rq, norm: n, bucket: bucket };
+    var gday = goodDayShort(V, now);
+    if ((rq.kind === 'should' || rq.kind === 'day' || rq.kind === 'how') && gday) move = move + (gday === 'today' || gday === 'tomorrow' ? ' Do it ' + gday + '.' : ' The day for it: ' + gday + '.');
+    else if (F.newMoon && (F.newMoon.date - now) / 864e5 < 21 && F.affMonth >= 0 && rq.scope !== 'day') move = move.replace(/\.$/, '') + (F.newMoon.date.toDateString() === now.toDateString() ? ', starting today: it is the new moon.' : ', on or after the new moon on ' + dayStr(F.newMoon.date, now) + '.');
+    var body = paras.join(' ');
+    var tone = rq.kind === 'yesno' || rq.kind === 'should' ? (F.score >= 1.5 ? 'yes' : F.score >= -0.5 ? 'hold' : 'no') : null;
+    return { key: key, text: head + ' ' + body + ' Do this: ' + move, head: head, body: body, paras: paras, move: move, tone: tone, facts: F, q: rq, norm: n, bucket: bucket,
+      card: F.card ? { img: TAROT().img(F.card.card), name: TAROT().title(F.card), reversed: F.card.reversed } : null, next: nextFor(rq, F, ctx) };
+  }
+
+  // what to offer next: the tool that answers the follow-up best
+  var TOPIC_ASK = { love: 'love', marriage: 'marriage', breakup: 'moving on', job: 'a job change', career: 'my work', money: 'money', move: 'a move', home: 'a home', health: 'my health', study: 'studying', family: 'family', friends: 'friends', conflict: 'making peace', create: 'my work', luck: 'luck', life: 'a fresh start', self: 'a fresh start', children: 'family' };
+  function nextFor(rq, F, ctx) {
+    var t = rq.topic, ask = TOPIC_ASK[t] || 'it', out = [], who = F.person ? nm(F.person) : '';
+    if (rq.kind === 'when' || rq.kind === 'yesno') out.push(['Which day exactly?', 'Which day is best for ' + ask + '?']);
+    if (rq.kind === 'day') out.push(['What if I wait?', 'Should I wait on ' + ask + '?']);
+    if (who && !/feel|think/.test(rq.norm)) out.push(['What does ' + who + ' feel?', 'What does ' + who + ' feel about me?']);
+    if (F.card) out.push(['Three cards on it', '@spread:' + t]);
+    else if (rq.kind !== 'day') out.push(['Pull a card on it', '@spread:' + t]);
+    if (!F.V || !F.V.timeKnown) { if (rq.kind === 'when' || t === 'self' || t === 'life' || t === 'career') out.push(['Add my birth time', '@tob']); }
+    if (t !== 'self') out.push(['My birth star', 'Who am I at my core?']);
+    return out.slice(0, 4);
   }
 
   /* the brief an AI gets, so it re-phrases the computed answer and never contradicts it */
@@ -265,8 +523,10 @@
     var F = res.facts, rq = res.q;
     var L = ['COMPUTED ANSWER (from the chart; keep its verdict, its window and its move, word them your way, add one specific detail from my life if you know one):', res.text,
       'FACTS: topic ' + rq.topic + '; question type ' + rq.kind + '; personal year ' + F.py + ' (' + F.yearName + '); personal month ' + F.pm + '; day number ' + F.pd + '; Moon ' + F.phase + ' in ' + F.moon + '; day ruler ' + F.ruler + (F.when ? '; window ' + F.when : '') + (F.person ? '; person ' + nm(F.person) + ' (' + (F.person.role || '') + ')' : '') + '.',
-      'Answer in at most 4 short sentences, plain words, second person, no astrology jargon, no hedging, no emojis.'];
-    return L.join('\n');
+      (F.V ? 'VEDIC: birth star ' + F.V.birthName + '; Moon today in ' + F.V.todayName + ' (' + F.V.todayClass + ' star); today is ' + F.V.taraName + ' for them' + (F.V.goodDay ? '; best day for this ' + goodDayShort(F.V, F.now) : '') + (F.V.dasha ? '; in their ' + F.V.dasha.lord + ' period with a ' + F.V.dasha.sub + ' stretch' : '') + '.' : ''),
+      (F.card ? 'CARD DRAWN: ' + TAROT().title(F.card) + ': ' + TAROT().meaning(F.card) : ''),
+      'Answer in at most 5 short sentences, plain words, second person, no hedging, no emojis. Name a star or card only with what it means in plain words.'];
+    return L.filter(Boolean).join('\n');
   }
 
   /* ---------- the cache: same person + same question = same answer ---------- */
@@ -276,5 +536,96 @@
     try { var c = JSON.parse(localStorage.getItem(cacheKey(pid))) || {}; c[key] = entry; var ks = Object.keys(c); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(function (k) { delete c[k]; }); localStorage.setItem(cacheKey(pid), JSON.stringify(c)); } catch (e) { /* full */ }
   }
 
-  window.PXOracle = { compose: compose, brief: brief, cached: cached, remember: remember, normalise: normalise, _fnv: fnv };
+  /* ================= the day: every system read for one date, then put together ================= */
+  // Vedic weekday colours, a direction to face, and the day you should not travel toward (disha shool)
+  var LORD = {
+    Sun: { colour: ['Orange', '#e8772e'], face: 'east', stone: 'ruby' }, Moon: { colour: ['White', '#f4f1ea'], face: 'north-west', stone: 'pearl' },
+    Mars: { colour: ['Red', '#c8322b'], face: 'south', stone: 'red coral' }, Mercury: { colour: ['Green', '#2f8f4e'], face: 'north', stone: 'emerald' },
+    Jupiter: { colour: ['Yellow', '#e9c13b'], face: 'north-east', stone: 'yellow sapphire' }, Venus: { colour: ['Pink', '#e7a1b0'], face: 'south-east', stone: 'diamond or white sapphire' },
+    Saturn: { colour: ['Navy blue', '#1f2f5c'], face: 'west', stone: 'blue sapphire' }, Rahu: { stone: 'hessonite' }, Ketu: { stone: 'cat’s eye' } };
+  var NO_TRAVEL = ['west', 'east', 'north', 'north', 'south', 'west', 'east'];          // Sun..Sat
+  var RAHU_KAAL = [[16.5, 18], [7.5, 9], [15, 16.5], [12, 13.5], [13.5, 15], [10.5, 12], [9, 10.5]]; // Sun..Sat, with sunrise about 6
+  var CHALDEAN = ['Saturn', 'Jupiter', 'Mars', 'Sun', 'Venus', 'Mercury', 'Moon'];
+  var DAY_LORD = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'];
+  var SIGN_LORD = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
+  var HORA_FOR = { Jupiter: 'asking, money and anything you want to grow', Venus: 'love, beauty and buying', Mercury: 'messages, calls and signing', Sun: 'being seen and meeting people in charge',
+    Moon: 'family and anything gentle', Mars: 'hard work, sport and a fight worth having', Saturn: 'finishing chores and paperwork' };
+  var CLASS_DO = { fixed: ['sign or commit to something long-term', 'plant, build, or move in'], movable: ['travel or make the change', 'buy a vehicle or try somewhere new'],
+    swift: ['start the new thing', 'buy, learn, or see a doctor'], soft: ['meet someone, dress up, make something beautiful', 'repair a friendship'],
+    fierce: ['have the hard conversation', 'compete; go for the win'], sharp: ['end what has run its course', 'cut, clear out, declutter'], mixed: ['do the everyday work well', 'tidy loose ends'] };
+  var CLASS_AVOID = { fixed: 'travel for something new', movable: 'signing anything for life', swift: 'promises meant to last years', soft: 'picking fights',
+    fierce: 'launches, weddings and first dates', sharp: 'starting anything you want to keep', mixed: 'big beginnings' };
+  var PD_SCORE = { 1: 1, 2: 0, 3: 0.5, 4: 0, 5: 0, 6: 0.5, 7: -0.5, 8: 1, 9: -0.5, 11: 0.5, 22: 0.5 };
+  var PD_IS = { 1: 'a day for starting', 2: 'a day for partners and patience', 3: 'a day for being heard', 4: 'a day for steady work', 5: 'a day of change', 6: 'a day for home and love',
+    7: 'a quiet, inward day', 8: 'a day of money and power', 9: 'a day for endings', 11: 'a day of strong hunches', 22: 'a day for big plans' };
+  var AREAS = [['love', 'Love', 'Venus', ['soft', 'fixed']], ['money', 'Money', 'Jupiter', ['swift', 'fixed']], ['work', 'Work', 'Saturn', ['fixed', 'swift']], ['health', 'Health', 'Mars', ['swift', 'soft']]];
+  function hhmm(h) { var H = Math.floor(h), M = Math.round((h - H) * 60); return (H < 10 ? '0' : '') + H + ':' + (M < 10 ? '0' : '') + M; }
+  function word(sc) { return sc >= 0.5 ? 'Go' : sc <= -0.5 ? 'Wait' : 'Mixed'; }
+
+  function day(ctx, date, card) {
+    var S = SKY(); if (!S) return null;
+    var now = date || new Date(), wd = now.getDay(), noon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+    var q = String(ctx.dob).split('-').map(Number), sunIdx = Math.max(0, SIGNS.indexOf(ctx.sun));
+    var pos = S.positions(noon), V = vedic(ctx, noon, 'life'), sys = [];
+    // 1. western: where today's Moon and the fast planets sit against your Sun sign
+    var moonIdx = Math.floor(pos.Moon / 30) % 12, rel = relation(moonIdx, sunIdx), wsc = rel === 'trine' || rel === 'sextile' ? 1 : rel === 'square' || rel === 'opp' ? -1 : rel === 'conj' ? 0.5 : 0;
+    var hits = [];
+    ['Venus', 'Jupiter', 'Mars', 'Saturn', 'Mercury'].forEach(function (pl) {
+      var r = relation(Math.floor(pos[pl] / 30) % 12, sunIdx), x = relScore(r, pl, 'life') * (pl === 'Jupiter' || pl === 'Saturn' ? 0.35 : 0.5);
+      wsc += x; if (Math.abs(x) >= 0.5) hits.push([pl, r, x]);
+    });
+    var RELW = { trine: 'in harmony with', sextile: 'friendly to', conj: 'right on', square: 'rubbing against', opp: 'opposite' };
+    var top = hits.sort(function (a, b) { return Math.abs(b[2]) - Math.abs(a[2]); })[0];
+    sys.push({ k: 'western', name: 'Your signs', score: wsc, word: word(wsc),
+      line: 'The Moon is in ' + SIGNS[moonIdx] + (RELW[rel] ? ', ' + RELW[rel] + ' your ' + ctx.sun + ' Sun' : '') + (top ? '; ' + top[0] + ' is ' + RELW[top[1]] + ' it' : '') + '.' });
+    // 2. vedic: the day's star counted from your birth star
+    var vsc = V ? V.taraScore + (V.todayClass === 'sharp' || V.todayClass === 'fierce' ? -0.3 : 0) : 0;
+    if (V) sys.push({ k: 'vedic', name: 'Vedic stars', score: vsc, word: word(vsc), line: 'The Moon is in ' + V.todayName + '; from your birth star ' + V.birthName + ', that is ' + V.taraName + '.' });
+    // 3. numbers: your personal day
+    var pd = red(red(q[1]) + red(q[2]) + red(now.getFullYear()) + red(now.getMonth() + 1) + red(now.getDate())), nsc = PD_SCORE[pd] || 0;
+    sys.push({ k: 'numbers', name: 'Your numbers', score: nsc, word: word(nsc), line: 'Personal day ' + pd + ', ' + PD_IS[pd] + '.' });
+    // 4. the Moon's phase
+    var el = ((pos.Moon - pos.Sun) % 360 + 360) % 360, age = el / 360 * 29.53;
+    var ph = age < 1.85 || age > 27.68 ? ['new', 0.3, 'New moon: set the intention, start small.'] : age < 13 ? ['waxing', 0.5, 'Waxing Moon: things you start now grow.'] : age < 16.6 ? ['full', 0, 'Full Moon: finish, show, celebrate; don’t start.'] : ['waning', -0.5, 'Waning Moon: clear out and finish, don’t launch.'];
+    sys.push({ k: 'moon', name: 'The Moon', score: ph[1], word: word(ph[1]), line: ph[2] });
+    // 5. the card
+    if (card && window.PXTarot) { var tl = window.PXTarot.lean(card); sys.push({ k: 'tarot', name: 'Your card', score: tl, word: word(tl), line: window.PXTarot.title(card) + ': ' + String(window.PXTarot.meaning(card)).split(/[.;]/)[0].replace(/^Yes, /, '').toLowerCase() + '.' }); }
+    var go = sys.filter(function (x) { return x.word === 'Go'; }).length, wait = sys.filter(function (x) { return x.word === 'Wait'; }).length;
+    var total = sys.reduce(function (a, x) { return a + x.score; }, 0), verdict = go - wait >= 2 && go >= 3 ? 'go' : wait - go >= 1 || total < -0.5 ? 'wait' : 'mixed';
+    var agree = verdict === 'wait' ? wait + ' of ' + sys.length + ' say hold back' : go + ' of ' + sys.length + ' say go' + (wait ? ', ' + wait + ' say wait' : '');
+    // areas of life, each 1 to 5
+    var areas = AREAS.map(function (a) {
+      var r = relation(Math.floor(pos[a[2]] / 30) % 12, sunIdx), sc = 3 + relScore(r, a[2], a[0]) * 0.6 + (V ? V.taraScore * 0.4 + (a[3].indexOf(V.todayClass) >= 0 ? 0.6 : 0) : 0) + (S.retro(a[2], noon) ? -0.6 : 0);
+      if (a[0] === 'money' && (pd === 8 || (V && V.tara === 1))) sc += 0.6; if (a[0] === 'love' && (pd === 6 || pd === 2)) sc += 0.6;
+      return { k: a[0], name: a[1], score: Math.max(1, Math.min(5, Math.round(sc))) };
+    });
+    // lucky things
+    var lordD = DAY_LORD[wd], L = LORD[lordD], start = 6, horas = [];
+    var firstIdx = CHALDEAN.indexOf(lordD);
+    for (var i = 0; i < 16; i++) horas.push({ from: start + i, lord: CHALDEAN[(firstIdx + i) % 7] });
+    var mine = SIGN_LORD[sunIdx], rk = RAHU_KAAL[wd];
+    var pickH = horas.filter(function (h) { return h.from >= 8 && h.from <= 20 && !(h.from < rk[1] && h.from + 1 > rk[0]); })
+      .sort(function (a, b) { var r = function (h) { return (h.lord === 'Jupiter' ? 3 : h.lord === 'Venus' ? 2.5 : h.lord === mine ? 2 : h.lord === 'Mercury' ? 1.5 : BENEFIC[h.lord] ? 1 : 0) - h.from * 0.01; }; return r(b) - r(a); })[0];
+    var birthLord = V ? DASHA[V.birthNak % 9][0] : mine;
+    var lucky = { colour: L.colour[0], hex: L.colour[1], number: pd, hour: hhmm(pickH.from) + '–' + hhmm(pickH.from + 1), hourLord: pickH.lord, hourFor: HORA_FOR[pickH.lord],
+      noTravel: NO_TRAVEL[wd], rahu: hhmm(rk[0]) + '–' + hhmm(rk[1]), stone: LORD[birthLord].stone, stoneLord: birthLord };
+    // what to do, what to avoid
+    var dos = [], avoid = [];
+    if (V) { dos.push(CLASS_DO[V.todayClass][0]); avoid.push(CLASS_AVOID[V.todayClass]); }
+    if (V && V.tara === 1) dos.push('ask about money; it is your wealth day');
+    if (V && V.tara === 7) dos.push('lean on a friend; people help you today');
+    if (V && (V.tara === 2 || V.tara === 6)) avoid.unshift('starting anything new; it is ' + V.taraName);
+    if (V && V.tara === 4) avoid.push('pushing; expect delays');
+    var PD_DO = { 1: 'start the thing you keep postponing', 2: 'reply instead of pushing', 3: 'post, call, or say it out loud', 4: 'clear the boring task first', 5: 'take the unplanned option', 6: 'check on the person who never asks', 7: 'take an hour with no screen', 8: 'send the invoice or ask for the raise', 9: 'finish or end one thing', 11: 'act on your first instinct', 22: 'plan one size bigger' };
+    dos.push(PD_DO[pd]);
+    if (S.retro('Mercury', noon)) avoid.push('signing contracts or buying gadgets; Mercury is moving backwards');
+    if (S.retro('Venus', noon)) avoid.push('new romance or a new look; Venus is moving backwards');
+    if (S.retro('Mars', noon)) avoid.push('picking fights; Mars is moving backwards');
+    if (ph[0] === 'waning') avoid.push('launching; the Moon is waning');
+    avoid.push('anything important between ' + lucky.rahu + ' (Rahu Kaal)');
+    var uniq = function (a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); };
+    return { date: now, verdict: verdict, total: total, agree: agree, systems: sys, areas: areas, lucky: lucky, dos: uniq(dos).slice(0, 3), avoid: uniq(avoid).slice(0, 4), pd: pd, vedic: V, phase: ph[0] };
+  }
+
+  window.PXOracle = { compose: compose, vedic: vedic, day: day, brief: brief, cached: cached, remember: remember, normalise: normalise, _fnv: fnv };
 })();

@@ -13,8 +13,8 @@ trap 'git -C "$TLP" worktree remove --force "$WT" >/dev/null 2>&1 || true' EXIT
 mkdir -p "$WT/prophexy"
 cp "$SRC/index.html" "$SRC/deck.js" "$SRC/sky.js" "$SRC/life.js" "$SRC/vision.js" "$SRC/vision-scene.js" "$SRC/vision.css" "$SRC/vision-ritual.html" "$SRC/journey.js" "$SRC/journey-core.js" "$SRC/journey.css" "$WT/prophexy/"
 mkdir -p "$WT/kismat"
-cp "$SRC/kismat/index.html" "$SRC/kismat/kismat.js" "$SRC/kismat/kismat.css" "$SRC/oracle.js" "$SRC/sky.js" "$WT/kismat/"
-mkdir -p "$WT/kismat/art" && rm -rf "$WT/kismat/art/cards" "$WT/kismat/art/photos" && cp -R "$SRC/kismat/art/cards" "$SRC/kismat/art/photos" "$WT/kismat/art/"
+cp "$SRC/kismat/index.html" "$SRC/kismat/kismat.js" "$SRC/kismat/kismat.css" "$SRC/kismat/tarot.js" "$SRC/kismat/sky3d.js" "$SRC/oracle.js" "$SRC/sky.js" "$WT/kismat/"
+mkdir -p "$WT/kismat/art" && rm -rf "$WT/kismat/art/cards" "$WT/kismat/art/photos" "$WT/kismat/art/zodiac" && cp -R "$SRC/kismat/art/cards" "$SRC/kismat/art/photos" "$SRC/kismat/art/zodiac" "$WT/kismat/art/"
 cd "$WT"
 git add prophexy kismat
 if git diff --cached --quiet; then echo "prophexy: nothing to publish"; exit 0; fi
