@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#ffffff">
+<title>kismat — ask your stars anything</title>
+<meta name="description" content="A conversation with your chart. Ask anything; the same question always gets the same answer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap">
+<link rel="stylesheet" href="kismat.css?v=4">
+</head>
+<body>
+<header class="top">
+  <button class="menu-btn" id="menuBtn" type="button" aria-haspopup="dialog">Menu</button>
+  <button class="brand" id="brand" type="button" aria-label="kismat, back to top">kismat</button>
+  <span class="who-slot"><button class="who" id="who" type="button" aria-haspopup="dialog" hidden></button></span>
+</header>
+
+<main id="thread" aria-live="polite"></main>
+
+<div class="dock" id="dock">
+  <div class="chips" id="chips" role="list"></div>
+  <form class="composer" id="composer" autocomplete="off">
+    <input id="say" type="text" enterkeyhint="send" aria-label="Your message" placeholder="Ask anything…">
+    <button class="send" id="send" type="submit" aria-label="Send">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </form>
+</div>
+
+<dialog id="menu" class="menu">
+  <div class="menu-in">
+    <div class="menu-who" id="menuWho"></div>
+    <button type="button" data-m="claude">Answer with my Claude</button>
+    <button type="button" data-m="people">Add someone to my life</button>
+    <button type="button" data-m="clear">Clear this conversation</button>
+    <button type="button" data-m="reset">Start over as someone new</button>
+    <p class="menu-note">Your details stay in this browser. Answers come from your chart; your Claude, when connected, only words them better.</p>
+    <button type="button" class="menu-close" data-m="close">Close</button>
+  </div>
+</dialog>
+
+<script src="sky.js?v=5"></script>
+<script src="oracle.js?v=1"></script>
+<script src="kismat.js?v=5"></script>
+</body>
+</html>
