@@ -13,6 +13,7 @@ export default defineConfig({
       DB: bindings.d1({ name: "kismat-db", id: "9780ca10-4f30-40e5-9951-d5b91880ac93" }),
       EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["hello@kismat.chat"] }),
       VAPID_PRIVATE_JWK: bindings.secret(),
+      IP_SALT: bindings.secret(),
       VAPID_PUBLIC_KEY: bindings.text("BB0J6azkPEHDDW8yxr8YgjjnQZ4z_m3odiLPM8aD44LNwvmO8CGj2-2Dg3_9K_qLOcUcO1WwuhTKmOmq_0R76QE"),
     },
     observability: { enabled: true },

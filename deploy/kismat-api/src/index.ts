@@ -5,6 +5,7 @@ interface Env {
   DB: D1Database;
   EMAIL: { send(msg: Record<string, unknown>): Promise<{ messageId: string }> };
   VAPID_PRIVATE_JWK: string;
+  IP_SALT: string;
   VAPID_PUBLIC_KEY: string;
 }
 
@@ -13,7 +14,7 @@ const CODE_TTL = 10 * 60_000;
 const CODES_PER_HOUR = 5;
 const TRIES_PER_CODE = 5;
 // only the browsers' own push services: we never send requests to an address someone made up
-const PUSH_HOST = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)$/;
+const PUSH_HOST = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|wns2-[a-z0-9]+\.notify\.windows\.com)$/;
 const MAX_SUBS = 50_000;
 const SUBS_PER_IP_DAY = 5;
 const MAX_PROFILE = 512 * 1024;
@@ -238,12 +239,24 @@ async function route(req: Request, env: Env): Promise<Response> {
   return json({ error: "not-found" }, 404);
 }
 
-// who is asking, for rate limits only: the network (IPv6 /64, IPv4 /24), keyed with a server secret and today's date,
-// so the stored value can't be turned back into an address and means nothing after a day
+// who is asking, for rate limits only: the network (IPv6 /56, IPv4 /24), HMAC-keyed with a secret of its own,
+// so the stored value can't be turned back into an address; the scheduled run clears it after a day
+function netOf(ip: string): string {
+  if (!ip.includes(":")) return ip.split(".").slice(0, 3).join(".");
+  let s = ip.toLowerCase().split("%")[0];
+  const v4 = s.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  if (v4) return v4[1].split(".").slice(0, 3).join("."); // IPv4 written as IPv6: same bucket as the plain address
+  const [head, tail] = s.split("::");
+  const h = head ? head.split(":") : [], t = tail !== undefined && tail ? tail.split(":") : [];
+  const full = tail !== undefined ? [...h, ...Array(8 - h.length - t.length).fill("0"), ...t] : h;
+  const hx = full.slice(0, 4).map((x) => parseInt(x || "0", 16) || 0);
+  hx[3] = hx[3] & 0xff00; // /56
+  return hx.map((x) => x.toString(16)).join(":");
+}
 async function ipKey(req: Request, env: Env): Promise<string> {
-  const ip = req.headers.get("CF-Connecting-IP") || "";
-  const net = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip.split(".").slice(0, 3).join(".");
-  return sha256Hex(env.VAPID_PRIVATE_JWK + "|" + new Date().toISOString().slice(0, 10) + "|" + net);
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.IP_SALT), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(netOf(req.headers.get("CF-Connecting-IP") || "")));
+  return [...new Uint8Array(mac)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
 export async function runPushes(env: Env, nowMs = Date.now()): Promise<{ due: number; sent: number; removed: number; failed: number }> {
