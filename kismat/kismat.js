@@ -150,7 +150,7 @@
   // today, read by every system at once: your signs, the Vedic stars, your numbers, the Moon, your card
   function todayCard(fresh, date) {
     var Dr = dayRead(date), C = Dr.C, dd = Dr.dd, one = Dr.one, R = Dr.R, head = Dr.head;
-    var html = '<div class="card"><div class="dayhead">' + moonSVG(C.fr) + '<span>' + (date ? 'Tomorrow, ' : '') + DAYS[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()] + '</span></div>' +
+    var html = '<div class="card"><div class="dayhead">' + moonSVG(C.fr) + '<span>' + (date && tk(date) === tk(new Date(Date.now() + 864e5)) ? 'Tomorrow, ' : '') + DAYS[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()] + '</span></div>' +
       '<div class="big">' + esc(head) + '</div>';
     if (R) {
       var rc = record();
@@ -173,9 +173,64 @@
     var dc = scene(T.img(one.card), html, { kind: 'today' }, 'tarot today' + (one.reversed ? ' rev' : '') + (fresh ? ' arrive' : ''));
     if (fresh) { stagger(dc); chord(R && R.verdict === 'wait' ? [220, 261.63, 329.63] : [293.66, 369.99, 440, 587.33], 0.035, 2); }
     var tdText = R ? [head, R.agree + '.', 'Do: ' + R.dos.slice(0, 2).join(', and ') + '.', 'Avoid ' + R.avoid[0] + '.', 'Wear ' + R.lucky.colour.toLowerCase() + '. Your number is ' + R.lucky.number + '.'].join(' ') : head;
-    var hb3 = hearButton(dc, tdText);
+    var hb3 = hearButton(dc, tdText); if (R) shareButton(dc, Dr);
+    var acts = dc.querySelector('.acts'); if (acts && hb3) acts.insertBefore(hb3, acts.firstChild);
     if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(tdText, hb3); }, 900); }
     return dc;
+  }
+  // the week ahead: every day read the same way, the best and the hardest picked out
+  function weekCard(fresh) {
+    var now = new Date(), days = [];
+    for (var i = 0; i < 7; i++) { var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 12), Dr = dayRead(i ? d : undefined);
+      var go = Dr.R ? Dr.R.systems.filter(function (x) { return x.word === 'Go'; }).length : 0, wt = Dr.R ? Dr.R.systems.filter(function (x) { return x.word === 'Wait'; }).length : 0;
+      days.push({ i: i, d: d, R: Dr.R, head: Dr.head, sc: (Dr.R ? Dr.R.total : 0) + go - wt * 1.2 }); }
+    if (!days[0].R) return null;
+    var best = days.slice().sort(function (a, b) { return b.sc - a.sc; })[0], worst = days.slice().sort(function (a, b) { return a.sc - b.sc; })[0];
+    var nm = function (x) { return x.i === 0 ? 'today' : x.i === 1 ? 'tomorrow' : DAYS[x.d.getDay()] + ' ' + x.d.getDate(); };
+    var html = '<div class="card"><div class="big">Your best day: ' + esc(cap(nm(best))) + '.</div>' +
+      '<div class="week">' + days.map(function (x) { return '<button type="button" class="' + x.R.verdict + (x === best ? ' best' : '') + '" data-d="' + tk(x.d) + '"><span>' + (x.i === 0 ? 'Today' : DAYS[x.d.getDay()].slice(0, 3)) + '</span><b>' + x.d.getDate() + '</b><i>' + { go: 'Go', mixed: 'Mixed', wait: 'Wait' }[x.R.verdict] + '</i></button>'; }).join('') + '</div>' +
+      '<p><b>' + esc(cap(nm(best))) + ':</b> ' + esc(best.R.agree) + '. ' + esc(cap(best.R.dos[0])) + '.</p>' +
+      (worst !== best ? '<p><b>Go easy ' + esc(nm(worst)) + ':</b> ' + esc(worst.R.agree) + '. Avoid ' + esc(worst.R.avoid[0].replace(/ \(Rahu Kaal\)$/, '')) + '.</p>' : '') +
+      '<div class="move"><b>Plan the big thing for ' + esc(nm(best)) + ',</b> ' + esc(best.R.lucky.hour) + ', the hour of ' + best.R.lucky.hourLord + '.</div><p class="mute">Tap a day to read it in full.</p></div>';
+    var d0 = scene('art/zodiac/' + SIGN_N[chart().sun] + '.jpg', html, { kind: 'week' }, 'tarot sign' + (fresh ? ' arrive' : ''));
+    d0.addEventListener('click', function (ev) { var b = ev.target.closest('.week button'); if (!b) return; var dd = b.getAttribute('data-d'); ask(dd === tk() ? '@today' : '@day:' + dd, 'Show me ' + b.querySelector('span').textContent.replace('Today', 'today')); });
+    if (fresh) { stagger(d0); chord([261.63, 329.63, 392], 0.04, 1.8); }
+    var wt2 = 'Your best day this week is ' + nm(best) + '. ' + best.R.agree + '. Go easy ' + nm(worst) + '.'; var hb = hearButton(d0, wt2);
+    if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(wt2, hb); }, 900); }
+    return d0;
+  }
+  // your day as a picture to send: drawn on a canvas, shared as a file where the phone allows, saved otherwise
+  function shareDay(Dr, btn) {
+    var R = Dr.R, W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d');
+    var img = new Image(); img.src = T.img(Dr.one.card);
+    var wrap = function (text, x, y, max, lh) { var words = text.split(' '), line = ''; words.forEach(function (w) { var t = line ? line + ' ' + w : w; if (g.measureText(t).width > max && line) { g.fillText(line, x, y); y += lh; line = w; } else line = t; }); g.fillText(line, x, y); return y + lh; };
+    var draw = function () {
+      g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#0a0a0a';
+      try { g.save(); g.beginPath(); g.roundRect ? g.roundRect(80, 80, 360, 540, 28) : g.rect(80, 80, 360, 540); g.clip(); if (Dr.one.reversed) { g.translate(440, 620); g.rotate(Math.PI); g.drawImage(img, 0, 0, 360, 540); } else g.drawImage(img, 80, 80, 360, 540); g.restore(); } catch (e) {}
+      g.fillStyle = '#737373'; g.font = '400 36px Geist, system-ui, sans-serif'; g.fillText(DAYS[Dr.dd.getDay()] + ' ' + Dr.dd.getDate() + ' ' + MONTHS[Dr.dd.getMonth()], 490, 130);
+      g.fillStyle = '#0a0a0a'; g.font = '700 84px Geist, system-ui, sans-serif'; var y = wrap(Dr.head, 490, 230, 510, 88);
+      g.font = '400 36px Geist, system-ui, sans-serif'; g.fillStyle = '#737373'; wrap(T.title(Dr.one), 490, Math.max(y + 10, 560), 510, 44);
+      g.fillStyle = '#0a0a0a'; g.font = '700 52px Geist, system-ui, sans-serif'; g.fillText(R.agree + '.', 80, 720);
+      g.font = '400 38px Geist, system-ui, sans-serif'; var yy = 790;
+      R.systems.forEach(function (x) { g.fillStyle = '#737373'; g.fillText(x.name, 80, yy); g.fillStyle = '#0a0a0a'; g.font = '700 38px Geist, system-ui, sans-serif'; g.fillText(x.word, 480, yy); g.font = '400 38px Geist, system-ui, sans-serif'; yy += 54; });
+      yy += 24; g.fillStyle = '#0a0a0a'; yy = wrap('Wear ' + R.lucky.colour.toLowerCase() + '. Lucky number ' + R.lucky.number + '. Best hour ' + R.lucky.hour + '.', 80, yy, 920, 50);
+      g.font = '700 44px Geist, system-ui, sans-serif'; g.fillText('kismat.chat', 80, H - 80);
+      cv.toBlob(function (blob) {
+        var f = new File([blob], 'kismat-' + tk(Dr.dd) + '.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: 'My day on kismat', text: Dr.head + ' kismat.chat' }).catch(function () {});
+        else { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = f.name; a.click(); }
+        if (btn) btn.lastChild.textContent = 'Share my day';
+      }, 'image/png');
+    };
+    if (btn) btn.lastChild.textContent = 'Making it…';
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () { if (img.complete && img.naturalWidth) draw(); else { img.onload = draw; img.onerror = draw; } });
+  }
+  function shareButton(d, Dr) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'hear';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Share my day</span>';
+    b.onclick = function () { shareDay(Dr, b); };
+    var card = d.querySelector('.card'); var row = card.querySelector('.acts'); if (!row) { row = document.createElement('div'); row.className = 'acts'; card.appendChild(row); }
+    row.appendChild(b);
   }
   function cap(x) { return String(x).charAt(0).toUpperCase() + String(x).slice(1); }
 
@@ -466,12 +521,13 @@
     study: [['When are results good?', 'When will I get good results?'], ['Which path?', 'Which field should I study?']],
     life: [['What’s my year about?', 'What is this year about for me?'], ['When is my big year?', 'When is my next big year?']]
   };
-  var DEFAULTS = [['What’s today like?', '@today', 1], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['Will this year be good?', 'Will this year be good for me?'], ['Look back at my years', '@past'], ['My numbers', '@numbers']];
+  var DEFAULTS = [['What’s today like?', '@today', 1], ['My week', '@week'], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['Will this year be good?', 'Will this year be good for me?'], ['Look back at my years', '@past'], ['My numbers', '@numbers']];
   function chipsFor(ctx) {
     if (!ctx) return DEFAULTS;
     if (ctx.kind === 'past') return [['Show me today', '@skippast', 1]].concat(DEFAULTS.slice(1));
     if (ctx.kind === 'check') return [['Spot on', '@rec:2', 1], ['Partly', '@rec:1'], ['Not really', '@rec:0']];
-    if (ctx.kind === 'today') return [['Tomorrow?', '@tomorrow', 1], ['What to avoid today?', 'What should I avoid today?'], ['Draw a card', '@tarot'], ['Will today go well?', 'Will today go well?'], ['My numbers', '@numbers']];
+    if (ctx.kind === 'week') return [['Tomorrow?', '@tomorrow', 1], ['Draw a card', '@tarot'], ['Look back at my years', '@past'], ['When will money come?', 'When will money come in?']];
+    if (ctx.kind === 'today') return [['My week', '@week', 1], ['Tomorrow?', '@tomorrow'], ['What to avoid today?', 'What should I avoid today?'], ['Draw a card', '@tarot'], ['Will today go well?', 'Will today go well?'], ['My numbers', '@numbers']];
     if (ctx.kind === 'tarot' && ctx.topic) return [['When will it happen?', TOPICQ[ctx.topic] ? TOPICQ[ctx.topic][0][1] : 'When will things change for me?', 1], ['Which day to act?', 'Which day is best for ' + (TOPIC_NAME[ctx.topic] || 'it') + '?'], ['Three cards on love', '@spread:love'], ['Three cards on work', '@spread:career']];
     if (ctx.kind === 'tarot') return [['Three cards on love', '@spread:love', 1], ['Three cards on work', '@spread:career'], ['Three cards on money', '@spread:money'], ['Ask a question', '@focus']];
     if (ctx.kind === 'numbers') return [['What’s my year about?', 'What is this year about for me?', 1], ['When is my big year?', 'When is my next big money year?'], ['Who am I, really?', 'Who am I at my core?'], ['Draw a card', '@tarot']];
@@ -533,6 +589,8 @@
         kText(rl, true); logMsg({ t: 'k', s: rl }); var gl = 'Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); done(); setChips(DEFAULTS, 'home'); }, 350); return; }
     if (v === '@skippast') { busy = false; LOG.pop(); thread.lastChild.remove(); var lbs = [].slice.call(document.querySelectorAll('.scene.past')).pop(); var f = lbs && lbs._after; if (lbs) lbs._after = null; if (f) f(); else ask('@today', 'What’s today like?'); return; }
     if (v === '@past') { setTimeout(function () { var l2 = lookBack(true); if (l2) logMsg({ t: 'past' }); else kText('I need a few more years of your life to look back on.', true); done(); }, 350); return; }
+    if (v === '@week') { setTimeout(function () { weekCard(true); logMsg({ t: 'week', d: tk() }); done(); }, 350); return; }
+    if (v.indexOf('@day:') === 0) { var dd5 = v.slice(5); setTimeout(function () { todayCard(true, new Date(dd5 + 'T12:00')); logMsg({ t: 'today', d: dd5, tomorrow: 1 }); done(); }, 350); return; }
     if (v === '@numbers') { setTimeout(function () { numbersCard(); logMsg({ t: 'numbers' }); done(); }, 350); return; }
     if (v.indexOf('@tarot') === 0 || v.indexOf('@spread') === 0) { var tp = v.split(':')[1] || ''; if (tp === 'work') tp = 'career';
       if (savedDraw(tp)) { setTimeout(function () { tarotCard(tp); var again = tp ? 'You drew these this week. The cards hold until next week.' : 'You already drew today’s card. It holds until tomorrow.'; kText(again, true); logMsg({ t: 'tarot', topic: tp, d: tk() }); logMsg({ t: 'k', s: again }); done(); }, 350); return; }
@@ -543,6 +601,7 @@
     // typed shortcuts
     var n = O.normalise(v);
     if (/^(today|my day|how is today|whats today like|reading|todays reading)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@today', label || v); }
+    if (/\b(this week|my week|week ahead|next 7 days|best day this week)\b/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@week', label || v); }
     if (/^(tomorrow|how is tomorrow|whats tomorrow like)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@tomorrow', label || v); }
     if (/\b(draw|pull)\b.*\bcard\b|^tarot$|^(a )?card$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@tarot', label || v); }
     if (/\b(my numbers|numerology|life path)\b/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@numbers', label || v); }
@@ -806,6 +865,10 @@
 
   /* ================= menu ================= */
   function renderWho() { var w = $('who'); if (!P.onboarded) { w.hidden = true; return; } w.hidden = false; w.textContent = first(P.name); }
+  // install: works offline once loaded, and can live on the home screen
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {});
+  var installEvt = null, standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; });
   var THEME = localStorage.getItem('kismat.theme') || 'auto';
   function setTheme(t) {
     THEME = t; localStorage.setItem('kismat.theme', t);
@@ -816,11 +879,15 @@
   }
   setTheme(THEME);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { setTheme(THEME); });
-  $('menuBtn').onclick = $('who').onclick = function () { $('menuWho').textContent = P.onboarded ? first(P.name) : 'kismat'; $('menu').showModal(); };
+  $('menuBtn').onclick = $('who').onclick = function () { var ib = document.querySelector('[data-m=install]'); if (ib) ib.hidden = !!standalone; $('menuWho').textContent = P.onboarded ? first(P.name) : 'kismat'; $('menu').showModal(); };
   $('brand').onclick = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('menu').addEventListener('click', function (e) {
     var m = e.target && e.target.dataset && e.target.dataset.m; if (!m) { if (e.target === $('menu')) $('menu').close(); return; }
     $('menu').close();
+    if (m === 'install') {
+      if (installEvt) { installEvt.prompt(); installEvt = null; $('menu').close(); return; }
+      $('menu').close(); var il = /iphone|ipad/i.test(navigator.userAgent) ? 'In Safari, tap the Share button, then “Add to Home Screen”. kismat opens like an app after that.' : 'In your browser’s menu, choose “Install app” or “Add to Home screen”.';
+      kText(il, true); logMsg({ t: 'k', s: il }); toBottom(); return; }
     if (m === 'theme') { var nx = { auto: 'dark', dark: 'light', light: 'auto' }[THEME] || 'auto'; setTheme(nx); return; }
     if (m === 'people') return startAddPerson();
     if (m === 'clear') { LOG = []; save('kismat.thread', LOG); location.reload(); return; }
@@ -846,6 +913,7 @@
       else if (m.t === 'today') todayCard(false, m.tomorrow ? new Date(m.d + 'T12:00') : (m.d === tk() ? undefined : new Date(m.d + 'T12:00')));
       else if (m.t === 'numbers') numbersCard();
       else if (m.t === 'past') lookBack(false);
+      else if (m.t === 'week') { if (m.d === tk()) weekCard(false); }
       else if (m.t === 'people') peopleCard();
       else if (m.t === 'tarot') tarotCard(m.topic, m.d);
       else if (m.t === 'ans') { var res = O.compose(chart(), m.q); var hit = res && O.cached(chart().pid, res.key); if (res) answerCard(res, hit && hit.text, hit && hit.src, false); }

@@ -233,3 +233,17 @@ body.kb .scene{min-height:0}
 .yn button{height:44px;padding:0 18px;border-radius:99px;background:var(--fill);color:var(--ink);font:inherit}
 .yn button.on{background:var(--ink);color:var(--bg);font-weight:700}
 .yr.done .yn button:not(.on){opacity:.5}
+
+/* the week */
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.week button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 10px;border-radius:16px;background:var(--fill);color:var(--ink);font:inherit;text-align:left}
+.week span{font-size:13px;color:var(--mute)}
+.week b{font-size:28px;line-height:1.1}
+.week i{font-style:normal;font-size:15px}
+.week .go{background:var(--ink);color:var(--bg)}
+.week .go span{color:var(--mute)}
+.week .wait{background:none;box-shadow:inset 0 0 0 2px var(--fill2)}
+.week .best{outline:3px solid var(--ink);outline-offset:3px}
+@media (max-width:760px){.week{grid-template-columns:repeat(4,1fr)}}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts .hear{margin-top:16px}
