@@ -128,6 +128,24 @@
     card.position.set(2.1, 0, 0);
     trio.add(sunB, numOrb, card);
 
+    // behind an answer: the topic's world in a big glass orb, or the card drawn, standing in the dark
+    var reelG = new T.Group(); S.add(reelG);
+    var reelIn = new T.Mesh(new T.SphereGeometry(1.45, 64, 64), new T.MeshStandardMaterial({ map: sunTex, emissive: '#ffffff', emissiveMap: sunTex, emissiveIntensity: 0.8, roughness: 0.5 }));
+    var reelHalo = new T.Sprite(new T.SpriteMaterial({ map: glowTex(T, 'rgba(255,255,255,.9)', 'rgba(255,255,255,.2)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    reelHalo.scale.setScalar(7); reelG.add(reelHalo, reelIn, glass(1.75)); reelG.position.set(0, 0.9, 0);
+    var rcardMats = [0, 1, 2, 3].map(function () { return new T.MeshStandardMaterial({ color: '#c9a45c', metalness: 0.8, roughness: 0.3 }); });
+    var rcardFront = new T.MeshStandardMaterial({ map: cardT, roughness: 0.4 }), rcard = new T.Mesh(new T.BoxGeometry(1.9, 3.15, 0.05), rcardMats.concat([rcardFront, new T.MeshStandardMaterial({ color: '#1b1430', metalness: 0.6, roughness: 0.3 })]));
+    rcard.position.set(0, 1.0, 0); S.add(rcard);
+    var texCache = {}; function texC(p) { return texCache[p] || (texCache[p] = tex(p)); }
+    var lastReel = null;
+    function setReel(el) {
+      if (el === lastReel) return; lastReel = el; if (!el) return;
+      var c = new T.Color(COL[el.dataset.c] || '#ffffff');
+      reelHalo.material.color = c;
+      if (el.dataset.orb) { var t = texC(el.dataset.orb); reelIn.material.map = t; reelIn.material.emissiveMap = t; reelIn.material.needsUpdate = true; }
+      if (el.dataset.card) { rcardFront.map = texC(el.dataset.card); rcardFront.needsUpdate = true; }
+    }
+
     // the light ahead: where the camera flies in "the life you picture"
     var future = new T.Sprite(new T.SpriteMaterial({ map: glowTex(T, 'rgba(255,255,255,1)', 'rgba(255,200,120,.4)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
     future.position.set(0, 0, -26); future.scale.setScalar(6); S.add(future);
@@ -142,16 +160,22 @@
       three: { p: V3(0, 0.3, 9), l: V3(0, -2, 0), orbs: 0, core: 0, ring: 0, rails: 0, trio: 1, fut: 0, dim: 1 },
       coach: { p: V3(0, 0, -6), l: V3(0, -0.6, -30), orbs: 0, core: 0, ring: 0, rails: 0, trio: 0, fut: 1, dim: 1, warp: 1 },
       cta: { p: V3(0, 0.2, 7.5), l: V3(0, -2, 0), orbs: 0, core: 1.4, ring: 0, rails: 0.4, trio: 0, fut: 0, dim: 1, bloom: 1 },
+      reel: { p: V3(0, 0.2, 8.5), l: V3(0, -1.6, 0), orbs: 0, core: 0, ring: 0, rails: 0.15, trio: 0, fut: 0, dim: 1, reel: 1 },
+      rcard: { p: V3(0, 0.2, 8.5), l: V3(0, -1.6, 0), orbs: 0, core: 0, ring: 0, rails: 0.15, trio: 0, fut: 0, dim: 1, rcard: 1 },
       ambient: { p: V3(0, 0, 11), l: V3(0, 0, 0), orbs: 0, core: 0.5, ring: 0, rails: 0.3, trio: 0, fut: 0, dim: 0.45 }
     };
     var FRAME_MODES = ['names', 'written', 'both', 'three', 'coach', 'cta'];
-    var st = { orbs: 1, core: 1, ring: 0, rails: 0, trio: 0, fut: 0, dim: 1, free: 0, warp: 0, bloom: 0 }, look = MODES.home.l.clone(), mode = 'home';
+    var st = { orbs: 1, core: 1, ring: 0, rails: 0, trio: 0, fut: 0, dim: 1, free: 0, warp: 0, bloom: 0, reel: 0, rcard: 0 }, look = MODES.home.l.clone(), mode = 'home';
     cam.position.copy(MODES.home.p);
     function pickMode() {
       if (document.body.classList.contains('home')) return 'home';
       var fr = document.querySelectorAll('.story .frame'), mid = innerHeight / 2, best = null, bd = 1e9;
       for (var i = 0; i < fr.length; i++) { var r = fr[i].getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue; var d = Math.abs((r.top + r.bottom) / 2 - mid); if (d < bd) { bd = d; best = i % FRAME_MODES.length; } }
-      return best !== null && bd < innerHeight * 0.45 ? FRAME_MODES[best] : 'ambient';
+      if (best !== null && bd < innerHeight * 0.45) return FRAME_MODES[best];
+      var rs = document.querySelectorAll('.msg.scene.qaS'), rb = null, rd = 1e9;
+      for (var j = rs.length - 1; j >= 0 && j >= rs.length - 30; j--) { var q = rs[j].getBoundingClientRect(); if (q.bottom < 0 || q.top > innerHeight) continue; var e = Math.abs((q.top + q.bottom) / 2 - mid); if (e < rd) { rd = e; rb = rs[j]; } }
+      if (rb && rd < innerHeight * 0.3) { setReel(rb); return rb.dataset.card ? 'rcard' : rb.dataset.orb ? 'reel' : 'ambient'; }
+      return 'ambient';
     }
 
     // touch and pointer: drag sideways to spin the orbs or the ring, tap an orb to ask it, the scene leans toward your finger
@@ -183,7 +207,7 @@
       if (mode === 'ambient' && (frameSkip++ & 1)) return;
       var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, sp = still ? 0.25 : 1;
       mode = pickMode(); var M = MODES[mode], k = 1 - Math.pow(0.04, dt);
-      ['orbs', 'core', 'ring', 'rails', 'trio', 'fut', 'dim'].forEach(function (n) { st[n] = lerp(st[n], M[n] || 0, k); });
+      ['orbs', 'core', 'ring', 'rails', 'trio', 'fut', 'dim', 'reel', 'rcard'].forEach(function (n) { st[n] = lerp(st[n], M[n] || 0, k); });
       ['free', 'warp', 'bloom'].forEach(function (n) { st[n] = lerp(st[n], M[n] || 0, k * 0.7); });
       canvas.style.opacity = st.dim.toFixed(3);
       // camera: glide to this part's stand, breathe, and lean toward the finger
@@ -232,6 +256,10 @@
       sunB.rotation.y += dt * 0.3; numOrb.rotation.y = Math.sin(t * 0.6) * 0.4; numOrb.position.y = 0.3 + Math.sin(t * 1.1) * 0.12;
       card.rotation.y = Math.sin(t * 0.5) * 0.6 + 0.2; card.rotation.x = Math.sin(t * 0.4) * 0.12; card.position.y = Math.cos(t * 0.9) * 0.1;
       sunB.position.y = Math.sin(t * 0.8 + 2) * 0.1;
+      // behind the answer
+      vis(reelG, st.reel); reelG.scale.setScalar(Math.max(0.001, st.reel) * (innerWidth < innerHeight ? 0.78 : 1.1)); reelIn.rotation.y += dt * 0.12 * sp; reelG.position.y = 0.9 + Math.sin(t * 0.7) * 0.08;
+      reelHalo.material.opacity = st.reel * (0.35 + Math.sin(t * 0.9) * 0.08);
+      vis(rcard, st.rcard); rcard.scale.setScalar(Math.max(0.001, st.rcard)); rcard.rotation.y = Math.sin(t * 0.45) * 0.45; rcard.rotation.x = Math.sin(t * 0.35) * 0.08; rcard.position.y = 1.0 + Math.cos(t * 0.8) * 0.08;
       // the light ahead
       future.material.opacity = st.fut * (0.8 + Math.sin(t * 2) * 0.2); future.scale.setScalar(6 + st.fut * 8 + Math.sin(t * 1.5));
       R.render(S, cam);

@@ -223,7 +223,7 @@
   }
   function dashaLine(V, now) {
     var D = V && V.dasha; if (!D) return '';
-    return 'Since ' + D.start.getFullYear() + ' you have been in your ' + D.lord + ' period, years of ' + D.is + ', until ' + D.end.getFullYear() + '. Inside it, a ' + D.sub + ' stretch, for ' + D.subIs + ', runs until ' + MONTHS[D.subEnd.getMonth()] + ' ' + D.subEnd.getFullYear() + '.';
+    return 'You are living your ' + D.lord + ' years, ' + D.start.getFullYear() + ' to ' + D.end.getFullYear() + ': years of ' + D.is + '. Right now you are in a ' + D.sub + ' chapter inside them, for ' + D.subIs + ', until ' + MONTHS[D.subEnd.getMonth()] + ' ' + D.subEnd.getFullYear() + '.';
   }
 
   /* ---------- tarot, for the questions it answers best: feelings, other people, and decisions ---------- */
@@ -238,8 +238,8 @@
   }
   function cardLine(d, rq) {
     var T = TAROT(), c = d.card, suitHit = T.SUIT_FOR[rq.topic] === c.suit;
-    var lead = rq.kind === 'should' ? 'The card for this decision is ' : rq.kind === 'how' ? 'The card for how is ' : 'The card that came up is ';
-    return lead + T.title(d) + (c.suit === 'Major' ? ', one of the big cards, so this matters more than it looks' : suitHit ? ', from the suit that speaks to exactly this' : '') + '. ' + (rq.kind === 'yesno' || rq.kind === 'should' ? T.meaning(d) : T.meaning(d).replace(/^Yes\. /, ''));
+    var lead = rq.kind === 'should' ? 'For this decision I drew ' : rq.kind === 'how' ? 'For the how, I drew ' : 'I drew ';
+    return lead + T.title(d) + ' for you' + (c.suit === 'Major' ? ': a big card, so this matters more than it looks' : suitHit ? ', and its suit speaks straight to this' : '') + '. ' + (rq.kind === 'yesno' || rq.kind === 'should' ? T.meaning(d) : T.meaning(d).replace(/^Yes\. /, ''));
   }
 
   // how a sign sits to the person's Sun sign
@@ -346,12 +346,11 @@
       : F.affYear < 0 ? pick(r, ['it is not built for ' + tw + ', so forcing it costs double', 'it pulls away from ' + tw + ' and toward something else first'])
       : pick(r, ['it neither blocks nor gifts ' + tw + '; your effort decides it', 'for ' + tw + ' it is neutral ground']);
     if (F.focusYear !== y && F.lateYear) {
-      return y + ' was ' + aYear(F.py) + ' for you, ' + YEAR_IS[F.py] + ', and it has ' + F.daysLeft + ' days left. ' +
-        (y + 1) + ' is ' + aYear(F.pyNext) + ', ' + YEAR_IS[F.pyNext] + ', and ' + effect + '.';
+      return 'You are closing out your ' + F.py + ' year, ' + YEAR_IS[F.py] + ', with ' + F.daysLeft + ' days to go. Then ' + (y + 1) + ' opens as your ' + F.pyNext + ' year, ' + YEAR_IS[F.pyNext] + ', and ' + effect + '.';
     }
-    if (F.focusYear !== y) return (y + 1) + ' is ' + aYear(F.pyNext) + ' for you, ' + YEAR_IS[F.pyNext] + ', and ' + effect + '.';
+    if (F.focusYear !== y) return (y + 1) + ' will be your ' + F.pyNext + ' year, ' + YEAR_IS[F.pyNext] + ', and ' + effect + '.';
     var left = 11 - F.now.getMonth();
-    return y + ' is ' + aYear(F.py) + ' for you, ' + YEAR_IS[F.py] + (left > 0 ? ', with ' + left + ' month' + (left > 1 ? 's' : '') + ' to go' : '') + ', and ' + effect + '.';
+    return 'This is your ' + F.py + ' year, ' + YEAR_IS[F.py] + (left > 0 ? ', with ' + left + ' month' + (left > 1 ? 's' : '') + ' to go' : '') + ', and ' + effect + '.';
   }
 
   // the planet for this question, where it is relative to their Sun, and when that changes
@@ -452,7 +451,7 @@
     var bucket = rq.scope === 'day' || rq.kind === 'day' || rq.topic === 'today' ? ctx.day : rq.scope === 'week' ? ctx.day.slice(0, 8) + Math.ceil(now.getDate() / 7) : ctx.day.slice(0, 7);
     rq.norm = n; rq.bucket = bucket;
     // life questions are re-read each month, because the sky they quote moves; within a month they stay identical
-    var key = fnv((/\b(avoid|stay away|steer clear|careful|watch out|not do|shouldn'?t i?)\b/.test(n) ? 'v6a|' : 'v5|') + ctx.pid + '|' + n + '|' + bucket + '|' + (ctx.tob || '')).toString(36);
+    var key = fnv((/\b(avoid|stay away|steer clear|careful|watch out|not do|shouldn'?t i?)\b/.test(n) ? 'v7a|' : 'v6|') + ctx.pid + '|' + n + '|' + bucket + '|' + (ctx.tob || '')).toString(36);
     var r = rng(fnv(key + '|' + ctx.dob));
     var F = facts(ctx, rq, r), V = F.V, tw = TOPIC_WORD[rq.topic] || 'this';
     var KV = (typeof window !== 'undefined' ? window : globalThis).KVOICE, rv = rng(fnv(key + '|voice'));

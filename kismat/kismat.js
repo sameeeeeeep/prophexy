@@ -732,7 +732,7 @@
       (src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : ''));
     var long = (text ? [text] : (res.paras || [])).filter(function (x) { return x && x.length > 8 && x !== res.seen && firstSentence(x) !== big && !/^The day for it|^Do it (today|tomorrow)/.test(x); });
     if (cardBig) long = why.concat(long);
-    if (long.length) pages.push(pill('Why') + '<div class="pg-why">' + long.slice(0, 4).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>');
+    if (long.length) pages.push(pill('Why') + '<div class="pg-why">' + long.slice(0, 3).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>');
     if (whenish) pages.push(pill('When') + '<div class="big long">' + esc(big) + '</div>' + timeline(F));
     if (res.card && F.card) pages.push(pill('Your card: ' + res.card.name) + '<div class="pg-card"><img class="' + (res.card.reversed ? 'rev' : '') + '" src="' + res.card.img + '" alt="' + esc(res.card.name) + '">' +
       '<p>' + esc(firstSentence(T.meaning(F.card)) + (F.card.reversed ? ' Reversed: it is there, but blocked.' : '')) + '</p></div>');
@@ -741,6 +741,9 @@
       '<div class="card"><div class="pages">' + pages.map(function (x, i) { return '<section class="pg" aria-label="' + (i + 1) + ' of ' + pages.length + '">' + x + '</section>'; }).join('') + '</div></div>';
     var d = node('<div class="body">' + html + '</div>', 'scene qaS' + (fresh ? ' arrive' : ''), { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] });
     d.style.setProperty('--qc', 'var(--' + col + ')');
+    // what the 3D world shows behind this answer: the topic's planet in a glass orb, or the card itself
+    (function () { var src = picSrc(pic).replace(/\?.*$/, ''), m = /^art\/(sky|photos)\/(.+)\.jpg$/.exec(src);
+      d.dataset.c = col; if (m) d.dataset.orb = 'art/orb/' + m[1] + '-' + m[2] + '.jpg'; else if (/^art\/cards\//.test(src)) d.dataset.card = src; })();
     pager(d);
     if (fresh) { stagger(d); verdictSound(res.tone); deblur(d.querySelector('.qa .big')); }
     var say1 = spoken(res, text), hb = hearButton(d, say1);
