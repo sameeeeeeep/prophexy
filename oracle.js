@@ -518,15 +518,37 @@
 
   // what to offer next: the tool that answers the follow-up best
   var TOPIC_ASK = { love: 'love', marriage: 'marriage', breakup: 'moving on', job: 'a job change', career: 'my work', money: 'money', move: 'a move', home: 'a home', health: 'my health', study: 'studying', family: 'family', friends: 'friends', conflict: 'making peace', create: 'my work', luck: 'luck', life: 'a fresh start', self: 'a fresh start', children: 'family' };
+  // follow-ups that fit this question: a pool per topic and per question type, picked by the question itself so they change every time
+  var NEXT_T = {
+    love: [['Are they the one?', 'Is this person right for me?'], ['What is blocking love?', 'What is blocking love for me?'], ['Where will I meet them?', 'Where will I meet the right person?'], ['What do I keep repeating?', 'What pattern do I repeat in love?'], ['Should I make the first move?', 'Should I make the first move?']],
+    marriage: [['Love or arranged?', 'Will my marriage be love or arranged?'], ['What will they be like?', 'What will my partner be like?'], ['Is this year the year?', 'Will I get married this year?'], ['What should I fix first?', 'What should I work on before marriage?']],
+    breakup: [['Will they come back?', 'Will they come back?'], ['How do I let go?', 'How do I move on?'], ['When does it stop hurting?', 'When will I feel better?'], ['Was it meant to end?', 'Was it meant to end?']],
+    job: [['Should I quit?', 'Should I quit my job?'], ['When will the offer come?', 'When will I get a job offer?'], ['Which field suits me?', 'What work suits me best?'], ['Ask for a raise?', 'Should I ask for a raise?']],
+    career: [['Am I on the right path?', 'Am I on the right career path?'], ['When do I get promoted?', 'When will I get promoted?'], ['Start my own thing?', 'Should I start my own business?'], ['What am I meant to do?', 'What is my purpose?']],
+    money: [['Where will it come from?', 'Where will money come from?'], ['Should I invest now?', 'Is this a good time to put money in?'], ['Why does it slip away?', 'Why does money leave me?'], ['Will I be rich?', 'Will I be wealthy?']],
+    health: [['What should I eat?', 'What should I eat for my health?'], ['When will I feel better?', 'When will my health improve?'], ['What drains me?', 'What drains my energy?']],
+    move: [['Abroad or stay?', 'Should I move abroad?'], ['Which city suits me?', 'Which place suits me?'], ['When should I move?', 'When should I move?']],
+    family: [['How do I make peace?', 'How do I make peace with my family?'], ['Will they understand me?', 'Will my family understand me?']],
+    friends: [['Who is a true friend?', 'Who is a true friend to me?'], ['Why do I feel alone?', 'Why do I feel alone?']],
+    study: [['Will I pass?', 'Will I pass my exam?'], ['Which course?', 'Which subject suits me?'], ['How do I focus?', 'How do I focus better?']],
+    self: [['What is my gift?', 'What is my gift?'], ['What holds me back?', 'What holds me back?'], ['What is this year about?', 'What is this year about for me?']],
+    today: [['What to avoid today?', 'What should I avoid today?'], ['What about tomorrow?', 'What is tomorrow like?'], ['Lucky colour today?', 'What is my lucky colour today?'], ['Best hour today?', 'What is the best time today?']]
+  };
   function nextFor(rq, F, ctx) {
-    var t = rq.topic, ask = TOPIC_ASK[t] || 'it', out = [], who = F.person ? nm(F.person) : '';
-    if (rq.kind === 'when' || rq.kind === 'yesno') out.push(['Which day exactly?', 'Which day is best for ' + ask + '?']);
-    if (rq.kind === 'day') out.push(['What if I wait?', 'Should I wait on ' + ask + '?']);
-    if (who && !/feel|think/.test(rq.norm)) out.push(['What does ' + who + ' feel?', 'What does ' + who + ' feel about me?']);
-    if (F.card) out.push(['Three cards on it', '@spread:' + t]);
-    else if (rq.kind !== 'day') out.push(['Pull a card on it', '@spread:' + t]);
-    if (!F.V || !F.V.timeKnown) { if (rq.kind === 'when' || t === 'self' || t === 'life' || t === 'career') out.push(['Add my birth time', '@tob']); }
-    if (t !== 'self') out.push(['My birth star', 'Who am I at my core?']);
+    var t = rq.topic, ask = TOPIC_ASK[t] || 'it', who = F.person ? nm(F.person) : '', pool = [];
+    var h = 0; for (var i = 0; i < (rq.norm || '').length; i++) h = (h * 31 + rq.norm.charCodeAt(i)) >>> 0;
+    var seen = function (q) { return q.toLowerCase().replace(/[^a-z ]/g, '') === (rq.norm || '').replace(/[^a-z ]/g, ''); };
+    if (rq.kind === 'when' && !/day|date/.test(rq.norm)) pool.push(['Which day exactly?', 'Which day is best for ' + ask + '?']);
+    if (rq.kind === 'yesno') pool.push(['What if I wait?', 'Should I wait on ' + ask + '?']);
+    if (rq.kind === 'day') pool.push(['What could go wrong?', 'What should I watch out for with ' + ask + '?']);
+    if (who && !/feel|think/.test(rq.norm)) pool.push(['What does ' + who + ' feel?', 'What does ' + who + ' feel about me?']);
+    (NEXT_T[t] || NEXT_T.self).forEach(function (x) { if (!seen(x[1])) pool.push(x); });
+    // keep the first fitted one, then rotate the rest by the question
+    var head = pool.length && rq.kind !== 'how' ? [pool.shift()] : [];
+    var k = pool.length ? h % pool.length : 0; pool = pool.slice(k).concat(pool.slice(0, k));
+    var out = head.concat(pool.slice(0, 2));
+    out.push(F.card ? ['Three cards on it', '@spread:' + t] : ['Pull a card on it', '@spread:' + t]);
+    if ((!F.V || !F.V.timeKnown) && rq.kind === 'when' && h % 3 === 0) out.push(['Add my birth time', '@tob']);
     return out.slice(0, 4);
   }
 

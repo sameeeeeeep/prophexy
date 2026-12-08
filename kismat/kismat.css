@@ -654,3 +654,77 @@ html{scroll-snap-type:y mandatory}
 .scene.qaS .tl{padding:12px 12px 8px;border-radius:18px;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .scene.qaS .tl ~ .whys{display:none}
 .scene.qaS .qa .big{font-size:clamp(36px,10vw,60px)}
+
+/* sideways pages inside a reel, with story bars at the top */
+.scene.qaS{padding:0}
+.scene.qaS .body{display:flex;flex-direction:column;flex:1;min-height:0}
+.scene.qaS .card{flex:1;display:flex;flex-direction:column;min-height:0}
+.pages{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.pages::-webkit-scrollbar{display:none}
+.pg{flex:0 0 100%;min-width:0;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:flex-end;padding:64px 20px 20px}
+.pg .qa{margin:0}
+.bars{position:absolute;top:14px;left:20px;right:72px;display:flex;gap:5px;z-index:2;height:30px;align-items:center}
+.bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.28);transition:background .3s}
+.bars i.on{background:#fff}
+.pg-why p{font-size:19px;line-height:1.45;color:rgba(255,255,255,.9);margin:0 0 14px}
+.pg-why p:last-child{margin:0}
+.pg .big.long{font-size:clamp(30px,8vw,44px)}
+.pg-card{display:flex;flex-direction:column;align-items:center;gap:16px}
+.pg-card img{height:min(42svh,320px);width:auto;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.2)}
+.pg-card img.rev{transform:rotate(180deg)}
+.pg-card p{font-size:19px;line-height:1.4;text-align:center;color:rgba(255,255,255,.9);margin:0}
+.pg:not(:first-child)::before{content:"";position:absolute}
+.qa-bg{transition:filter .6s,transform .6s}
+.scene.qaS.deep .qa-bg{filter:blur(18px) brightness(.45) saturate(1.3);transform:scale(1.3)}
+.scene.qaS.deep .qa-bg.rev{transform:scale(1.3) rotate(180deg)}
+.scene.qaS .body{width:100%;max-width:none;gap:0}
+.scene.qaS .card,.scene.qaS .pages{width:100%;min-width:0}
+.scene.qaS+.scene,.scene+.scene.qaS{border-top:0}
+.msg.scene.qaS{margin:0 0 14px}
+
+/* header, after Elva: the wordmark in a rounded box on the left, your name and Menu together on the right */
+.top{display:flex;justify-content:space-between;align-items:center;grid-template-columns:none}
+.top-r{display:flex;align-items:center;gap:8px}
+.top .who-slot{display:contents}
+.top .menu-btn{display:inline-flex;align-items:center;gap:10px}
+.top .menu-btn svg{opacity:.6}
+.brand{height:40px;padding:0 14px;border-radius:14px;font-size:19px;font-weight:400;letter-spacing:-.04em;box-shadow:inset 0 0 0 1.5px currentColor}
+:root.night .brand{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.85)}
+.top .who,.top .menu-btn{height:40px;padding:0 16px;border-radius:14px;font-weight:400;font-size:16px}
+
+/* the story: one frame per screen, a plate glowing far behind, words coming into focus as you arrive */
+.story{position:relative}
+.frame{position:relative;min-height:calc(100svh - 76px - var(--dockh));display:grid;place-items:center;text-align:center;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;padding:24px 8px}
+.st-glow{position:absolute;left:50%;top:50%;width:120%;height:120%;object-fit:cover;transform:translate(-50%,-50%);filter:blur(50px) saturate(1.4) brightness(.6);opacity:0;transition:opacity 1.4s;z-index:-1;border-radius:50%}
+.frame.in .st-glow{opacity:.55}
+.st-in{max-width:560px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.st-h{font-size:clamp(40px,11vw,84px);line-height:1;font-weight:400;letter-spacing:-.045em;text-wrap:balance}
+.st-p{font-size:18px;line-height:1.45;color:var(--mute);max-width:32ch;text-wrap:pretty}
+.frame:not(.in) .dw{animation-play-state:paused}
+.st-p .dw{animation-delay:calc(.4s + var(--d,0s))}
+.st-names{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:340px;margin-bottom:10px}
+.st-names span{padding:9px 15px;border-radius:99px;font-size:16px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);opacity:0;filter:blur(10px);transform:translateY(10px)}
+.frame.in .st-names span{animation:dw .9s cubic-bezier(.2,1,.3,1) both,float 6s ease-in-out infinite;animation-delay:calc(var(--i) * .08s),calc(1s + var(--i) * .3s)}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.st-three{display:flex;gap:14px;margin-bottom:8px}
+.st-three figure{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;font-size:15px;color:var(--mute)}
+.st-three img{width:92px;height:92px;border-radius:50%;object-fit:cover;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),0 10px 30px rgba(0,0,0,.5)}
+.st-three figure:nth-child(2) img{transform:translateY(-14px)}
+.st-go{margin-top:8px;height:52px;padding:0 26px;border-radius:99px;background:#fff;color:#000;font-size:17px}
+:root:not(.night) .st-go{background:var(--ink);color:var(--bg)}
+@media (prefers-reduced-motion:reduce){.frame.in .st-names span{animation:none;opacity:1;filter:none;transform:none}}
+.st-glow{-webkit-mask-image:radial-gradient(closest-side,#000 30%,transparent);mask-image:radial-gradient(closest-side,#000 30%,transparent);width:110%;height:70%;border-radius:0}
+.st-num{display:grid;place-items:center;width:92px;height:92px;border-radius:50%;font-size:46px;font-weight:300;letter-spacing:-.04em;color:#fff;transform:translateY(-14px);
+  background:radial-gradient(60% 50% at 35% 30%,rgba(255,255,255,.35),transparent 70%),linear-gradient(135deg,#8b7dff,#f2c46b);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 10px 30px rgba(0,0,0,.5)}
+/* a reel never grows past one screen; a long page scrolls inside itself */
+.msg.scene.qaS{height:calc(100svh - 76px - env(safe-area-inset-top) - var(--dockh));min-height:420px}
+.scene.qaS .body,.scene.qaS .card,.pages{min-height:0;height:100%}
+.pg{overflow-y:auto;scrollbar-width:none;justify-content:flex-start}
+.pg::-webkit-scrollbar{display:none}
+.pg>:first-child{margin-top:auto}
+/* the ask box at the end only */
+.dock{transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .3s}
+body.past .dock{transform:translateY(110%);opacity:0;pointer-events:none}
+.pg{justify-content:safe flex-end}
+.pg>:first-child{margin-top:0}

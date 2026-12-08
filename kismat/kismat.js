@@ -600,6 +600,13 @@
   function firstSentence(t) { t = String(t || '').trim(); var m = t.match(/^.*?[.!?](\s|$)/); t = (m ? m[0] : t).trim(); var c = t.indexOf(';'); return c > 20 ? t.slice(0, c) + '.' : t; }
 
   // an answer reads in beats: why this picture (light), the prediction (bold), up to three reasons (light), one thing to do
+  // sideways pages inside a reel: the bars follow the swipe, a tap on the right half goes forward, and the first time it shows it nudges once
+  function pager(d) {
+    var pg = d.querySelector('.pages'), bars = d.querySelectorAll('.bars i'); if (!pg || bars.length < 2) return;
+    pg.addEventListener('scroll', function () { var k = Math.round(pg.scrollLeft / pg.clientWidth); [].forEach.call(bars, function (b, i) { b.classList.toggle('on', i <= k); }); d.classList.toggle('deep', k > 0); }, { passive: true });
+    if (!localStorage.getItem('kismat.swiped')) { setTimeout(function () { if (!pg.isConnected || pg.scrollLeft) return; pg.scrollTo({ left: 70, behavior: 'smooth' }); setTimeout(function () { pg.scrollTo({ left: 0, behavior: 'smooth' }); }, 650); }, 2600);
+      pg.addEventListener('scroll', function once() { if (pg.scrollLeft > pg.clientWidth * 0.5) { localStorage.setItem('kismat.swiped', 1); pg.removeEventListener('scroll', once); } }, { passive: true }); }
+  }
   function answerCard(res, text, src, fresh) {
     var F = res.facts, rq = res.q, whenish = rq.kind === 'when' && F.when;
     // a question that asks for a day, or what to avoid, has a plain answer of its own: the card never takes over its headline
@@ -640,15 +647,26 @@
     var mvText = cmove || goalMv || res.move;
     var pic = res.card && /^Your card/.test(rule) ? res.card.img : lord ? 'art/sky/' + lord.toLowerCase() + '.jpg?a=2' : res.card ? res.card.img : whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails');
     // a reel: the plate fills the frame, darkened at the foot, and the question, answer and move sit over it
-    var html = '<img class="qa-bg' + (res.card && res.card.reversed && pic === res.card.img ? ' rev' : '') + '" src="' + picSrc(pic) + '" alt="">' +
-      '<div class="card"><div class="qa" style="--c:var(--' + col + ')">' + (qText ? '<p class="qa-q"><i></i>' + esc(qText) + '</p>' : '') +
+    // a reel you can also swipe sideways: the answer first, then why, then when, then the card; bars at the top show how many
+    var pill = function (t) { return '<p class="qa-q"><i></i>' + esc(t) + '</p>'; };
+    var pages = [];
+    pages.push('<div class="qa" style="--c:var(--' + col + ')">' + (qText ? pill(qText) : '') +
       '<div class="big' + (big.length > 40 ? ' long' : '') + '">' + esc(big) + '</div>' +
       (rule ? '<p class="qa-rule">' + esc(rule) + '</p>' : '') + (res.memo ? '<p class="qa-memo">' + esc(res.memo) + '</p>' : '') + '</div>' +
-      (whenish ? timeline(F) : '') + '<div class="whys">' + why.map(function (p) { return '<p class="why">' + esc(p) + '</p>'; }).join('') + '</div>' +
       (!text && mvText ? '<div class="move"><b>' + esc(cap(mvText.replace(/\.$/, ''))) + '.</b></div>' : '') +
-      (src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : '') + '</div>';
+      (src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : ''));
+    var long = (text ? [text] : (res.paras || [])).filter(function (x) { return x && x.length > 8 && firstSentence(x) !== big && !/^The day for it|^Do it (today|tomorrow)/.test(x); });
+    if (cardBig) long = why.concat(long);
+    if (long.length) pages.push(pill('Why') + '<div class="pg-why">' + long.slice(0, 4).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>');
+    if (whenish) pages.push(pill('When') + '<div class="big long">' + esc(big) + '</div>' + timeline(F));
+    if (res.card && F.card) pages.push(pill('Your card: ' + res.card.name) + '<div class="pg-card"><img class="' + (res.card.reversed ? 'rev' : '') + '" src="' + res.card.img + '" alt="' + esc(res.card.name) + '">' +
+      '<p>' + esc(firstSentence(T.meaning(F.card)) + (F.card.reversed ? ' Reversed: it is there, but blocked.' : '')) + '</p></div>');
+    var html = '<img class="qa-bg' + (res.card && res.card.reversed && pic === res.card.img ? ' rev' : '') + '" src="' + picSrc(pic) + '" alt="">' +
+      (pages.length > 1 ? '<div class="bars">' + pages.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') +
+      '<div class="card"><div class="pages">' + pages.map(function (x, i) { return '<section class="pg" aria-label="' + (i + 1) + ' of ' + pages.length + '">' + x + '</section>'; }).join('') + '</div></div>';
     var d = node('<div class="body">' + html + '</div>', 'scene qaS' + (fresh ? ' arrive' : ''), { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] });
     d.style.setProperty('--qc', 'var(--' + col + ')');
+    pager(d);
     if (fresh) { stagger(d); verdictSound(res.tone); deblur(d.querySelector('.qa .big')); }
     var say1 = spoken(res, text), hb = hearButton(d, say1);
     if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(say1, hb); }, 900); }
@@ -884,7 +902,7 @@
   var ROLES = ['Partner', 'Crush', 'Ex', 'Friend', 'Mother', 'Father', 'Sibling', 'Boss', 'Co-founder', 'Colleague'];
   var pendingPerson = null;
   var STEPS = {
-    name: { pic: 'draw', ask: function () { return 'Hi, I’m Kismat. I read your stars, your numbers and your cards, and I’ll check in on you every day. What should I call you?'; }, input: 'text', ph: 'Your name' },
+    name: { pic: 'draw', ask: function () { return 'Let’s start with you. What should I call you?'; }, input: 'text', ph: 'Your name' },
     dob: { pic: 'crescent', ask: function () { return 'Hi ' + first(P.name) + '. When were you born?'; }, input: 'date' },
     tob: { pic: 'hourglass', ask: function () { return 'Do you know the time? It sharpens the Moon.'; }, input: 'time', chips: [['I don’t know', '']] },
     place: { pic: 'milky', ask: function () { return 'And where were you born?'; }, input: 'text', ph: 'City or town', chips: [['Skip', '']] },
@@ -1383,7 +1401,8 @@
   if (window.speechSynthesis) { speechSynthesis.onvoiceschanged = function () { VOICE = pickVoice(); }; VOICE = pickVoice(); }
   var talkingBtn = null;
   function stopTalking() { if (window.speechSynthesis) speechSynthesis.cancel(); if (talkingBtn) { talkingBtn.classList.remove('on'); talkingBtn.lastChild.textContent = 'Hear it'; talkingBtn = null; } }
-  function talk(text, btn) {
+  function talk(text, btn) { return; // spoken replies are off until the voice sounds human
+
     if (!window.speechSynthesis || !text) return;
     stopTalking(); VOICE = VOICE || pickVoice();
     // whole sentences in one go sound less robotic than line by line
@@ -1402,6 +1421,7 @@
   }
   function cap1(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
   function hearButton(d, text) {
+    return; // read-aloud is off until it sounds human; you can still speak to kismat
     if (!window.speechSynthesis) return;
     var b = document.createElement('button'); b.type = 'button'; b.className = 'hear';
     b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><span>Hear it</span>';
@@ -1458,6 +1478,7 @@
       if (installEvt) { installEvt.prompt(); installEvt = null; $('menu').close(); return; }
       $('menu').close(); var il = /iphone|ipad/i.test(navigator.userAgent) ? 'In Safari, tap the Share button, then “Add to Home Screen”. kismat opens like an app after that.' : 'In your browser’s menu, choose “Install app” or “Add to Home screen”.';
       kText(il, true); logMsg({ t: 'k', s: il }); toBottom(); return; }
+    if (m === 'story') { $('menu').close(); story(true); return; }
     if (m === 'theme') { var nx = { auto: 'dark', dark: 'light', light: 'auto' }[THEME] || 'auto'; setTheme(nx); return; }
     if (m === 'people') return startAddPerson();
     if (m === 'you') return ask('@you', 'Who am I, so far?');
@@ -1497,14 +1518,43 @@
       else if (m.t === 'ans') { var res = O.compose(chart(), m.q); var hit = res && O.cached(chart().pid, res.key); if (res) { res.memo = m.memo || ''; answerCard(res, hit && hit.text, hit && hit.src, false); } }
     });
       }
+  // the story: who kismat is, the names of fate, whether it is fixed, and the belief that you can live the life you picture; one frame per screen
+  var NAMES = ['Fate', 'Destiny', 'Luck', 'Fortune', 'Karma', 'Prophecy', 'Qismat', 'Bhagya', 'The stars', 'Providence', 'Kismet', 'What was written'];
+  function story(fresh) {
+    var lp = 7; try { if (P.dob) lp = chart().lifePath || lp; } catch (e) {}
+    var cta = P.onboarded ? '<button type="button" class="st-go" data-go="ask">Ask me anything</button>' : '<button type="button" class="st-go" data-go="start">Begin with your name</button>';
+    var F = [
+      ['art/sky/sky.jpg', 'Kismat means fate.', 'You have called me by many names.', '<div class="st-names">' + NAMES.map(function (n, i) { return '<span style="--i:' + i + '">' + esc(n) + '</span>'; }).join('') + '</div>'],
+      ['art/sky/saturn.jpg', 'Is your life already written?', 'Some say every step is fixed. Some say it is all yours to make. People have argued it for three thousand years.', ''],
+      ['art/sky/sun.jpg', 'I think it is both.', 'The sky sets the weather. You choose the walk. I tell you which days the wind is behind you, and which days to stay in.', ''],
+      ['', 'I read three things.', 'Your stars for timing. Your numbers for your rhythm. Your cards for what you feel but cannot see yet.',
+        '<div class="st-three"><figure><img src="art/sky/sun.jpg" alt=""><figcaption>Stars</figcaption></figure><figure><b class="st-num">' + lp + '</b><figcaption>Numbers</figcaption></figure><figure><img src="art/cards/17.jpg" alt=""><figcaption>Cards</figcaption></figure></div>'],
+      ['art/sky/venus.jpg', 'Then I coach you to the life you picture.', 'Tell me what you want. I will tell you when to move, what to avoid, and one step for today. Every day, until it is yours.', ''],
+      ['art/sky/jupiter.jpg', 'Believe it. Then take one step.', '', cta]
+    ];
+    var w = document.createElement('section'); w.className = 'story';
+    w.innerHTML = F.map(function (f) {
+      var above = /st-three|st-names/.test(f[3]) ? f[3] : '', below = above ? '' : f[3];
+      return '<div class="frame">' + (f[0] ? '<img class="st-glow" src="' + f[0] + '" alt="">' : '') + '<div class="st-in">' + above +
+        '<h2 class="st-h">' + f[1] + '</h2>' + (f[2] ? '<p class="st-p">' + f[2] + '</p>' : '') + below + '</div></div>';
+    }).join('');
+    [].forEach.call(w.querySelectorAll('.st-h, .st-p'), function (el) { deblur(el); });
+    thread.appendChild(w);
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) e.target.classList.add('in'); }); }, { threshold: 0.45 });
+    [].forEach.call(w.querySelectorAll('.frame'), function (f) { io.observe(f); });
+    [].forEach.call(w.querySelectorAll('.st-go'), function (b) { b.addEventListener('click', function () { say.focus(); if (b.dataset.go === 'ask') leaveHome(); toBottom(); }); });
+    if (fresh) setTimeout(function () { w.scrollIntoView({ behavior: 'smooth' }); }, 60);
+    return w;
+  }
   function hero() {
     var h = document.createElement('section'); h.className = 'hero';
-    h.innerHTML = '<div class="echo" aria-hidden="true">Ask your stars anything.</div><div class="swirl"></div>' +
-      '<div class="say"><h1 class="big">Ask your stars anything.</h1><p>Astrology, numerology and tarot, read for you.</p></div>';
+    h.innerHTML = '<div class="echo" aria-hidden="true">Kismat. Fate. Destiny. Luck. Fortune.</div><div class="swirl"></div>' +
+      '<div class="say"><h1 class="big">Hi, I’m kismat.</h1><p>Kismat means fate. I read yours from your stars, numbers and cards, and help you change it.</p></div>';
     thread.appendChild(h); swirl(h.querySelector('.swirl'));
   }
 
   hero();
+  if (!(P.onboarded && P.dob)) story(false);
   if (P.onboarded && P.dob && !/[?&]today=1/.test(location.search)) { HOME = true; document.body.classList.add('home'); document.body.dataset.homeable = 1; if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; scrollTo(0, 0); }
   if (P.onboarded && P.dob) {
     replay(); renderWho(); chipMode = 'chat'; setInput('text');
@@ -1535,4 +1585,13 @@
     var lastK = LOG.length && LOG[LOG.length - 1];
     goStep(s0, !(lastK && lastK.t === 'ask'));
   }
+})();
+
+// the box to ask sits at the end: while you scroll back through older reels it slides away, and it returns at the last one
+(function () {
+  var last = 0, tick = false;
+  addEventListener('scroll', function () { if (tick) return; tick = true; requestAnimationFrame(function () { tick = false;
+    var gap = document.documentElement.scrollHeight - (scrollY + innerHeight), up = scrollY < last; last = scrollY;
+    document.body.classList.toggle('past', gap > innerHeight * 0.4 && !document.body.classList.contains('home'));
+  }); }, { passive: true });
 })();

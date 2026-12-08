@@ -14,14 +14,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;700&display=swap">
 <script>(function(){var d=document.documentElement,t="dark";try{t=localStorage.getItem("kismat.theme")||"dark"}catch(e){}if(t!=="auto")d.dataset.theme=t;if(t==="dark"||(t==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches))d.classList.add("night")})()</script>
-<link rel="stylesheet" href="kismat.css?v=51">
+<link rel="stylesheet" href="kismat.css?v=55">
 </head>
 <body>
 <div class="aura" aria-hidden="true"><img src="art/sky/sun.jpg" alt=""></div>
 <header class="top">
-  <button class="menu-btn" id="menuBtn" type="button" aria-haspopup="dialog">Menu</button>
   <button class="brand" id="brand" type="button" aria-label="kismat, back to top">kismat</button>
-  <span class="who-slot"><button class="who" id="who" type="button" aria-haspopup="dialog" hidden></button></span>
+  <span class="top-r"><span class="who-slot"><button class="who" id="who" type="button" aria-haspopup="dialog" hidden></button></span><button class="menu-btn" id="menuBtn" type="button" aria-haspopup="dialog">Menu<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 5h10M3 8h10M3 11h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></span>
 </header>
 
 <main id="thread" aria-live="polite"></main>
@@ -46,6 +45,7 @@
     <p class="menu-h">You</p>
     <div class="menu-list">
       <button type="button" data-m="you"><b>Who you are</b><span id="stYou">New</span></button>
+      <button type="button" data-m="story"><b>Who is kismat</b><span>The story</span></button>
       <button type="button" data-m="account"><b>Save my readings</b><span id="stAccount">Not saved</span></button>
       <button type="button" data-m="notify"><b>Morning reading</b><span id="stNotify">Off</span></button>
       <button type="button" data-m="install"><b>Home screen</b><span>Add</span></button>
@@ -66,7 +66,7 @@
 
 <script src="sky.js?v=8"></script>
 <script src="tarot.js?v=2"></script>
-<script src="oracle.js?v=19"></script>
-<script src="kismat.js?v=66"></script>
+<script src="oracle.js?v=20"></script>
+<script src="kismat.js?v=70"></script>
 </body>
 </html>
