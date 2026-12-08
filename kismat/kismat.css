@@ -606,3 +606,10 @@ body[data-homeable]:not(.home) .hero{height:40svh}
 .orb::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(40% 30% at 32% 26%,rgba(255,255,255,.85),transparent 70%)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (max-width:760px){.hero .say h1{font-size:44px}}
+
+/* one card per screen: a swipe moves you a whole card, the way the landing moves a whole frame */
+html{scroll-snap-type:y mandatory}
+.hero,.msg.scene{scroll-snap-align:start;scroll-snap-stop:always}
+.msg.scene{min-height:calc(100svh - 76px - env(safe-area-inset-top) - var(--dockh))}
+.scene.qaS{display:flex;flex-direction:column;justify-content:center}
+@media (prefers-reduced-motion:reduce){html{scroll-snap-type:y proximity}}

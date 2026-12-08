@@ -450,13 +450,23 @@
     var bucket = rq.scope === 'day' || rq.kind === 'day' || rq.topic === 'today' ? ctx.day : rq.scope === 'week' ? ctx.day.slice(0, 8) + Math.ceil(now.getDate() / 7) : ctx.day.slice(0, 7);
     rq.norm = n; rq.bucket = bucket;
     // life questions are re-read each month, because the sky they quote moves; within a month they stay identical
-    var key = fnv('v3|' + ctx.pid + '|' + n + '|' + bucket + '|' + (ctx.tob || '')).toString(36);
+    var key = fnv((/\b(avoid|stay away|steer clear|careful|watch out|not do|shouldn'?t i?)\b/.test(n) ? 'v4a|' : 'v3|') + ctx.pid + '|' + n + '|' + bucket + '|' + (ctx.tob || '')).toString(36);
     var r = rng(fnv(key + '|' + ctx.dob));
     var F = facts(ctx, rq, r), V = F.V, tw = TOPIC_WORD[rq.topic] || 'this';
     var head, paras = [];
     var card = F.card ? cardLine(F.card, rq) : '';
     var feelings = /love|marriage|breakup|friends|family|conflict/.test(rq.topic) || rq.named.length;
-    if (rq.kind === 'day') {
+    var avoidQ = /\b(avoid|stay away|steer clear|careful|watch out|not do|shouldn'?t i?)\b/.test(n);
+    var R0 = avoidQ && (rq.scope === 'day' || rq.topic === 'today' || /\b(tomorrow)\b/.test(n)) ? day(ctx, /\btomorrow\b/.test(n) ? new Date(now.getTime() + 864e5) : now) : null;
+    if (R0 && R0.avoid && R0.avoid.length) {
+      // a question about what to avoid gets what to avoid first, each with its reason, then what the day is good for instead
+      var av = R0.avoid.map(function (a) { var m = /^anything important between (.+) \(Rahu Kaal\)$/.exec(a); return m ? ['anything important between ' + m[1], 'that stretch is Rahu Kaal, the weak part of the day'] : a.split('; '); });
+      var main = av.filter(function (a) { return !/^anything important between/.test(a[0]); })[0] || av[0];
+      head = 'Avoid ' + main[0].replace(/^avoid /i, '') + '.';
+      if (main[1]) paras.push(cap(main[1]) + '.'); else if (V) paras.push(dayStarLine(V, now));
+      av.forEach(function (a) { if (a !== main && !(/^pushing/.test(a[0]) && /delays/.test(paras.join(' ')))) paras.push('Also avoid ' + a[0] + (a[1] ? ': ' + a[1] : '') + '.'); });
+      if (R0.dos && R0.dos[0]) paras.push('Good for instead: ' + R0.dos[0] + '.');
+    } else if (rq.kind === 'day') {
       var gd = goodDayShort(V, now);
       head = gd ? cap(gd) + '.' : 'Any day this week; the timing matters less than the doing.';
       var act = (/\b(?:day|date)\b (?:is )?(?:best |good |right )?((?:to|for) .+)$/.exec(n) || [])[1];

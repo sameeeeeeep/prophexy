@@ -602,17 +602,19 @@
   // an answer reads in beats: why this picture (light), the prediction (bold), up to three reasons (light), one thing to do
   function answerCard(res, text, src, fresh) {
     var F = res.facts, rq = res.q, whenish = rq.kind === 'when' && F.when;
+    // a question that asks for a day, or what to avoid, has a plain answer of its own: the card never takes over its headline
+    var plain = rq.kind === 'day' || /^Avoid /.test(res.head || '');
     var lord = /^(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(F.planet || '') ? F.planet : '';
-    var big = whenish ? cap(F.when.replace(/^this month, /, '')) : res.card && F.card && !res.tone ? firstSentence(T.meaning(F.card)) : res.head;
+    var big = whenish ? cap(F.when.replace(/^this month, /, '')) : !plain && res.card && F.card && !res.tone ? firstSentence(T.meaning(F.card)) : res.head;
     var ym = !whenish && String(big).match(/(\d{4}) is an? \d+ year, (the year [^,.;]+)/); if (ym) big = ym[1] + ' is ' + ym[2] + '.';
-    var rule = res.card && (!lord || (F.card && !res.tone && !whenish)) ? 'Your card: ' + res.card.name : lord ? lord + ' rules ' + (TOPIC_WORD[rq.topic] || 'this') : '';
+    var rule = res.card && !plain && (!lord || (F.card && !res.tone && !whenish)) ? 'Your card: ' + res.card.name : lord ? lord + ' rules ' + (TOPIC_WORD[rq.topic] || 'this') : '';
     var why = text ? [text] : (res.paras || [res.body]).map(firstSentence).filter(function (x) { return x && x.length > 8 && x !== big && !/\d+ year for you/.test(x) && !(/The day for it|Do it (today|tomorrow)/.test(res.move || '') && /^Circle /.test(x)) && !(res.card && x.indexOf(res.card.name.split(',')[0]) > -1); });
     // the reason that explains the headline comes first: the ruling planet, then the window, then the year; the planetary period last
     var rank = function (x) { return lord && x.indexOf(lord) >= 0 || /^(The planet|Venus|Jupiter|Saturn|Mars|Mercury|The Moon|The Sun)\b/.test(x) ? 0 : /window|opens/i.test(x) ? 1 : /period/.test(x) ? 3 : 2; };
     if (!text) why = why.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return rank(a[0]) - rank(b[0]) || a[1] - b[1]; }).map(function (a) { return a[0]; });
     why = why.slice(0, 2);
     // the headline is the card: the reason explains the card, the move is the card's own advice (never a chart line that says something else)
-    var cardBig = !whenish && res.card && F.card && !res.tone, cmove = '';
+    var cardBig = !whenish && !plain && res.card && F.card && !res.tone, cmove = '';
     if (cardBig) {
       var full = String(T.meaning(F.card)), restS = full.slice(full.indexOf(big.replace(/\.$/, '')) + big.replace(/\.$/, '').length).replace(/^[.;]\s*/, '').trim();
       var SW = { Cups: 'A Cups card, so this is about feelings', Wands: 'A Wands card, so this is about drive and work', Swords: 'A Swords card, so this is about words and choices', Pentacles: 'A Pentacles card, so this is about money and the body', Major: 'A major card, so this is bigger than one day' };
