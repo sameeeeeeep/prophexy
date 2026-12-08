@@ -100,10 +100,45 @@
     requestAnimationFrame(frame);
   }
 
+  // the home: questions people ask, in colour, swirling in two tilted orbits round the box in the middle; tap one to ask it
+  var SWIRL_Q = [['Will I find love this year?', 'rose'], ['Should I quit my job?', 'violet'], ['When will money come?', 'gold'], ['Does he still think of me?', 'rose'],
+    ['Is this the year I move?', 'sky'], ['What is my week like?', 'teal'], ['Will my startup work?', 'violet'], ['Which day is lucky for me?', 'gold'],
+    ['Why do I keep getting stuck?', 'sky'], ['Will I get the job?', 'violet'], ['Is she the one?', 'rose'], ['How do I fix my sleep?', 'teal'],
+    ];
+  function swirl(host) {
+    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, items = [];
+    SWIRL_Q.forEach(function (q, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'sq c-' + q[1]; b.textContent = q[0];
+      b.addEventListener('click', function () { leaveHome(); ask(q[0], q[0]); });
+      host.appendChild(b);
+      var lane = i % 2; items.push({ el: b, lane: lane, th: (Math.floor(i / 2) / (SWIRL_Q.length / 2)) * Math.PI * 2 + lane * 0.35 });
+    });
+    var W, H; function size() { W = host.clientWidth; H = host.clientHeight; } size(); addEventListener('resize', size);
+    function frame(t) {
+      if (window.scrollY < H) {
+        items.forEach(function (it) {
+          // two halos, one above the box and one below, turning opposite ways; the front of each is big and bright, the back small and dim
+          var sp = it.lane ? -0.00011 : 0.00009, a = it.th + (still ? 0 : t * sp);
+          var rx = W * (W < 700 ? 0.36 : 0.30), ry = H * 0.12, cy = H * (it.lane ? 0.26 : -0.30);
+          var z = Math.sin(a), x = Math.cos(a) * rx, y = cy + z * ry, k = 0.72 + 0.3 * (z + 1) / 2;
+          it.el.style.transform = 'translate(-50%,-50%) translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + k.toFixed(3) + ')';
+          it.el.style.opacity = (0.55 + 0.45 * (z + 1) / 2).toFixed(2); it.el.style.zIndex = Math.round(k * 100);
+        });
+      }
+      if (!still) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  // home: the box sits in the middle until you ask or scroll; then the conversation takes over and the box goes to the bottom
+  var HOME = false;
+  function leaveHome() { if (!HOME) return; HOME = false; document.body.classList.remove('home'); if (say.placeholder === 'Ask your stars anything…') say.placeholder = 'Ask anything…'; }
+  addEventListener('scroll', function () { var h = document.querySelector('.hero'); if (!h) return; var at = scrollY < h.offsetHeight * 0.25;
+    if (HOME && !at) leaveHome(); else if (!HOME && at && document.body.dataset.homeable) { HOME = true; document.body.classList.add('home'); if (say.placeholder === 'Ask anything…') say.placeholder = 'Ask your stars anything…'; } }, { passive: true });
+
   /* ================= rendering the thread ================= */
   function node(html, cls, ctx) { var d = document.createElement('div'); d.className = 'msg ' + (cls || ''); d.innerHTML = html; if (ctx) d.dataset.ctx = JSON.stringify(ctx); thread.appendChild(d); watch(d); return d; }
   // a new card lands with its top under the bar, so you read it from the start; short replies just follow the thread
-  function toBottom(smooth) { requestAnimationFrame(function () {
+  function toBottom(smooth) { if (HOME) return; requestAnimationFrame(function () {
     var bottom = document.documentElement.scrollHeight - innerHeight, top = bottom, sc = null, k = 0;
     for (var e = thread.lastElementChild; e && k < 3; e = e.previousElementSibling, k++) { if (e.classList.contains('scene')) { sc = e; break; } if (e.classList.contains('me')) break; }
     if (sc) { var bar = (document.querySelector('.top') || {}).offsetHeight || 64; top = Math.min(bottom, sc.getBoundingClientRect().top + scrollY - bar - 12); }
@@ -694,6 +729,7 @@
   }
   var queue = [];
   function ask(v, label) {
+    if (HOME) leaveHome();
     if (busy) { queue.push([v, label]); return; }
     busy = true;
     meText(label || v); logMsg({ t: 'me', s: label || v });
@@ -781,7 +817,7 @@
   var step = null;
   function setInput(kind, ph) {
     say.type = kind === 'date' ? 'date' : kind === 'time' ? 'time' : 'text';
-    say.placeholder = ph || (kind === 'none' ? 'Pick one above' : 'Ask anything…');
+    say.placeholder = ph || (kind === 'none' ? 'Pick one above' : HOME ? 'Ask your stars anything…' : 'Ask anything…');
     say.value = ''; say.disabled = kind === 'none';
     if (kind === 'date') { say.max = tk(); say.min = '1900-01-01'; } else { say.removeAttribute('max'); say.removeAttribute('min'); }
     $('send').disabled = kind === 'none';
@@ -1379,11 +1415,12 @@
       }
   function hero() {
     var h = document.createElement('section'); h.className = 'hero';
-    h.innerHTML = '<div class="ring" aria-hidden="true"></div><div class="say"><h1 class="big">Ask your stars anything.</h1><p>Love, work, money, the people in your life. Ask the way you’d ask a friend.</p></div>';
-    thread.appendChild(h); ring(h.querySelector('.ring'));
+    h.innerHTML = '<div class="ring" aria-hidden="true"></div><div class="swirl"></div><div class="say"><h1 class="big">Ask your stars anything.</h1></div>';
+    thread.appendChild(h); ring(h.querySelector('.ring')); swirl(h.querySelector('.swirl'));
   }
 
   hero();
+  if (P.onboarded && P.dob && !/[?&]today=1/.test(location.search)) { HOME = true; document.body.classList.add('home'); document.body.dataset.homeable = 1; if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; scrollTo(0, 0); }
   if (P.onboarded && P.dob) {
     replay(); renderWho(); chipMode = 'chat'; setInput('text');
     var last = LOG.length ? LOG[LOG.length - 1] : null;
