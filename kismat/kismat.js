@@ -1553,7 +1553,7 @@
       if (installEvt) { installEvt.prompt(); installEvt = null; $('menu').close(); return; }
       $('menu').close(); var il = /iphone|ipad/i.test(navigator.userAgent) ? 'In Safari, tap the Share button, then “Add to Home Screen”. kismat opens like an app after that.' : 'In your browser’s menu, choose “Install app” or “Add to Home screen”.';
       kText(il, true); logMsg({ t: 'k', s: il }); toBottom(); return; }
-    if (m === 'story') { $('menu').close(); story(true); return; }
+    if (m === 'story') { $('menu').close(); leaveHome(); story(true); return; }
     if (m === 'map') { $('menu').close(); if (P.dob) youMap(); return; }
     if (m === 'theme') { var nx = { auto: 'dark', dark: 'light', light: 'auto' }[THEME] || 'auto'; setTheme(nx); return; }
     if (m === 'people') return startAddPerson();
@@ -1595,22 +1595,25 @@
     });
       }
   // the story: who kismat is, the names of fate, whether it is fixed, and the belief that you can live the life you picture; one frame per screen
-  var NAMES = ['Fate', 'Destiny', 'Luck', 'Fortune', 'Karma', 'Prophecy', 'Qismat', 'Bhagya', 'The stars', 'Providence', 'Kismet', 'What was written'];
+  var NAMES = [['Fate', 'What is set before you arrive.'], ['Destiny', 'Where you are headed, if you keep walking.'], ['Luck', 'The part nobody can plan.'], ['Fortune', 'Luck that decides to stay.'],
+    ['Karma', 'What you give, coming back around.'], ['Prophecy', 'A future, said out loud.'], ['Qismat', 'Urdu and Arabic: your share, the part portioned to you.'], ['Bhagya', 'Sanskrit: what you have been given.'],
+    ['Maktub', 'Arabic: it is written.'], ['Providence', 'Being looked after, even when you cannot see it.'], ['Kismet', 'The same word, carried into English.'], ['Naseeb', 'Hindi and Urdu: what was meant to reach you.']];
   function story(fresh) {
     var lp = 7; try { if (P.dob) lp = chart().lifePath || lp; } catch (e) {}
     var cta = P.onboarded ? '<button type="button" class="st-go" data-go="ask">Ask me anything</button>' : '<button type="button" class="st-go" data-go="start">Begin with your name</button>';
     var F = [
-      ['art/sky/sky.jpg', 'Kismat means fate.', 'You have called me by many names.', '<div class="st-names">' + NAMES.map(function (n, i) { return '<span style="--i:' + i + '">' + esc(n) + '</span>'; }).join('') + '</div>'],
+      ['art/sky/sky.jpg', 'Kismat means fate.', 'You have called me by many names. Spin them.', '<p class="st-name" aria-live="polite"><b>' + NAMES[0][0] + '</b><span>' + NAMES[0][1] + '</span></p>'],
       ['art/sky/saturn.jpg', 'Is your life already written?', 'Some say every step is fixed. Some say it is all yours to make. People have argued it for three thousand years.', ''],
       ['art/sky/sun.jpg', 'I think it is both.', 'The sky sets the weather. You choose the walk. I tell you which days the wind is behind you, and which days to stay in.', ''],
       ['', 'I read three things.', 'Your stars for timing. Your numbers for your rhythm. Your cards for what you feel but cannot see yet.',
-        '<div class="st-three"><figure><img src="art/sky/sun.jpg" alt=""><figcaption>Stars</figcaption></figure><figure><b class="st-num">' + lp + '</b><figcaption>Numbers</figcaption></figure><figure><img src="art/cards/17.jpg" alt=""><figcaption>Cards</figcaption></figure></div>'],
+        '<div class="st-three"><span>Stars</span><span>Numbers</span><span>Cards</span></div>'],
       ['art/sky/venus.jpg', 'Then I coach you to the life you picture.', 'Tell me what you want. I will tell you when to move, what to avoid, and one step for today. Every day, until it is yours.', ''],
       ['art/sky/jupiter.jpg', 'Believe it. Then take one step.', '', cta]
     ];
     var w = document.createElement('section'); w.className = 'story';
     w.innerHTML = F.map(function (f) {
-      var above = /st-three|st-names/.test(f[3]) ? f[3] : '', below = above ? '' : f[3];
+      var w3 = !!(window.KWorld && document.documentElement.classList.contains('night')), above = /st-three/.test(f[3]) ? f[3] : '', below = above ? '' : f[3];
+      if (w3) f = [''].concat(f.slice(1));
       return '<div class="frame">' + (f[0] ? '<img class="st-glow" src="' + f[0] + '" alt="">' : '') + '<div class="st-in">' + above +
         '<h2 class="st-h">' + f[1] + '</h2>' + (f[2] ? '<p class="st-p">' + f[2] + '</p>' : '') + below + '</div></div>';
     }).join('');
@@ -1627,6 +1630,18 @@
     h.innerHTML = '<div class="echo" aria-hidden="true">Kismat. Fate. Destiny. Luck. Fortune.</div><div class="swirl"></div>' +
       '<div class="say"><h1 class="big">Hi, I’m kismat.</h1><p>Kismat means fate. I read yours from your stars, numbers and cards, and help you change it.</p></div>';
     thread.appendChild(h); swirl(h.querySelector('.swirl'));
+    // the 3D world behind the opening (night only): real glass orbs instead of pictures, the names on a ring, a camera that travels with the story
+    if (window.KWorld && document.documentElement.classList.contains('night')) {
+      var oq = document.createElement('button'); oq.type = 'button'; oq.className = 'orb-q'; oq.innerHTML = '<i></i><span></span>'; h.appendChild(oq);
+      oq.addEventListener('click', function () { var q = oq.dataset.q; if (q) { leaveHome(); ask(q, q); } });
+      var lp = 7; try { if (P.dob) lp = chart().lifePath || lp; } catch (e) {}
+      KWorld.mount({ orbs: SWIRL_Q, names: NAMES, number: lp,
+        onAsk: function (q) { leaveHome(); ask(q, q); },
+        onOrb: function (q) { if (!q) return; var c = (SWIRL_Q.filter(function (x) { return x[0] === q; })[0] || [])[1] || 'sky'; oq.dataset.q = q; oq.style.setProperty('--c', 'var(--' + c + ')');
+          var sp = oq.querySelector('span'); oq.classList.remove('swap'); void oq.offsetWidth; oq.classList.add('swap'); sp.textContent = q; },
+        onName: function (i) { [].forEach.call(document.querySelectorAll('.st-name'), function (el) { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap');
+          el.innerHTML = '<b>' + esc(NAMES[i][0]) + '</b><span>' + esc(NAMES[i][1]) + '</span>'; }); } });
+    }
   }
 
   hero();
