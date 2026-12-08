@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap">
 <script>try{var t=localStorage.getItem("kismat.theme");if(t&&t!=="auto")document.documentElement.dataset.theme=t}catch(e){}</script>
-<link rel="stylesheet" href="kismat.css?v=38">
+<link rel="stylesheet" href="kismat.css?v=40">
 </head>
 <body>
 <header class="top">
@@ -40,23 +40,30 @@
 
 <dialog id="menu" class="menu">
   <div class="menu-in">
-    <div class="menu-who" id="menuWho"></div>
-    <button type="button" data-m="claude">Answer with my Claude</button>
-    <button type="button" data-m="people">Add someone to my life</button>
-    <button type="button" data-m="account">Save with my email</button>
-    <button type="button" data-m="notify">Morning reading</button>
-    <button type="button" data-m="install">Add kismat to my home screen</button>
-    <button type="button" data-m="theme">Look: match my phone</button>
-    <button type="button" data-m="clear">Clear this conversation</button>
-    <button type="button" data-m="reset">Start over as someone new</button>
-    <p class="menu-note">Your details stay in this browser. Answers come from your chart; your Claude, when connected, only words them better.</p>
-    <button type="button" class="menu-close" data-m="close">Close</button>
+    <div class="menu-head"><div class="menu-who" id="menuWho"></div><p class="menu-sub" id="menuSub"></p></div>
+    <p class="menu-h">You</p>
+    <div class="menu-list">
+      <button type="button" data-m="account"><b>Save my readings</b><span id="stAccount">Not saved</span></button>
+      <button type="button" data-m="notify"><b>Morning reading</b><span id="stNotify">Off</span></button>
+      <button type="button" data-m="install"><b>Home screen</b><span>Add</span></button>
+    </div>
+    <p class="menu-h">Your people</p>
+    <div class="menu-list">
+      <button type="button" data-m="people"><b>Add someone</b><span id="stPeople">No one yet</span></button>
+    </div>
+    <p class="menu-h">Answers and look</p>
+    <div class="menu-list">
+      <button type="button" data-m="claude"><b>Use my Claude</b><span id="stClaude">Off</span></button>
+      <button type="button" data-m="theme"><b>Look</b><span id="stTheme">Like my phone</span></button>
+    </div>
+    <div class="menu-low"><button type="button" data-m="clear">Clear chat</button><button type="button" data-m="reset">Start over</button></div>
+    <button type="button" class="menu-close" data-m="close">Done</button>
   </div>
 </dialog>
 
 <script src="sky.js?v=8"></script>
 <script src="tarot.js?v=2"></script>
-<script src="oracle.js?v=15"></script>
-<script src="kismat.js?v=53"></script>
+<script src="oracle.js?v=16"></script>
+<script src="kismat.js?v=55"></script>
 </body>
 </html>

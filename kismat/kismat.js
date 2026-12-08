@@ -268,16 +268,24 @@
       days.push({ i: i, d: d, R: Dr.R, head: Dr.head, sc: (Dr.R ? Dr.R.total : 0) + go - wt * 1.2 }); }
     if (!days[0].R) return null;
     var best = days.slice().sort(function (a, b) { return b.sc - a.sc; })[0], worst = days.slice().sort(function (a, b) { return a.sc - b.sc; })[0];
+    // what the day is for: the area that rises most above its own week, plus the weekday's ruler (Fri Venus love, Thu Jupiter money, Sat Saturn and Wed Mercury work, Tue Mars body)
+    var WD_AREA = { 0: 'work', 1: 'love', 2: 'health', 3: 'work', 4: 'money', 5: 'love', 6: 'work' }, mean = {};
+    days[0].R.areas.forEach(function (a) { mean[a.k] = days.reduce(function (t, x) { return t + x.R.areas.filter(function (b) { return b.k === a.k; })[0].score; }, 0) / days.length; });
+    days.forEach(function (x) { var wk = WD_AREA[x.d.getDay()], a = x.R.areas.slice().sort(function (p, q) { var f = function (b) { return b.score - mean[b.k] + (b.k === wk ? 0.75 : 0) + b.score * 0.05; }; return f(q) - f(p); })[0]; x.k = x.R.verdict === 'wait' || (x === worst && x !== best) ? 'rest' : a.k; });
     var nm = function (x) { return x.i === 0 ? 'today' : x.i === 1 ? 'tomorrow' : DAYS[x.d.getDay()] + ' ' + x.d.getDate(); };
-    var html = '<div class="card"><p class="rule">Your week</p><div class="big">Your best day: ' + esc(cap(nm(best))) + '.</div>' +
-      '<div class="week">' + days.map(function (x) { return '<button type="button" class="' + x.R.verdict + (x === best ? ' best' : '') + '" data-d="' + tk(x.d) + '"><span>' + (x.i === 0 ? 'Today' : DAYS[x.d.getDay()].slice(0, 3)) + '</span><b>' + x.d.getDate() + '</b><i>' + { go: 'Go', mixed: 'Mixed', wait: 'Wait' }[x.R.verdict] + '</i></button>'; }).join('') + '</div>' +
-      '<p><b>' + esc(cap(nm(best))) + ':</b> ' + esc(best.R.agree) + '. ' + esc(cap(best.R.dos[0])) + '.</p>' +
-      (worst !== best ? '<p><b>Go easy ' + esc(nm(worst)) + ':</b> ' + esc(worst.R.agree) + '. Avoid ' + esc(worst.R.avoid[0].replace(/ \(Rahu Kaal\)$/, '')) + '.</p>' : '') +
-      '<div class="move">Plan the big thing for ' + esc(nm(best)) + ', ' + esc(best.R.lucky.hour) + '.</div><p class="mute">Tap a day to read it in full.</p></div>';
+    // each day is for one thing: its strongest area, or rest when the day says wait
+    var FOR = { love: 'Love', money: 'Money', work: 'Work', health: 'Body' };
+    var DO = { love: 'say the thing you have been holding back', money: 'ask for money: a raise, a fee, a deal', work: 'push the hard piece of work', health: 'train hard and sleep early' };
+    var dn = function (x) { return x.i === 0 ? 'Today' : x.i === 1 ? 'Tomorrow' : DAYS[x.d.getDay()]; };
+    var html = '<div class="card"><p class="rule">Your week</p><div class="big">' + esc(dn(best)) + ' is your ' + FOR[best.k].toLowerCase() + ' day.</div>' +
+      '<div class="week">' + days.map(function (x) { return '<button type="button" class="k-' + x.k + (x.R.verdict === 'mixed' ? ' soft' : '') + (x === best ? ' best' : '') + '" data-d="' + tk(x.d) + '"><span>' + (x.i === 0 ? 'Today' : DAYS[x.d.getDay()].slice(0, 3)) + '</span><b>' + x.d.getDate() + '</b><i>' + (x.k === 'rest' ? 'Rest' : FOR[x.k]) + '</i></button>'; }).join('') + '</div>' +
+      '<p class="why"><b>' + esc(dn(best)) + ':</b> ' + esc(DO[best.k] || best.R.dos[0]) + ', ' + esc(best.R.lucky.hour) + '.</p>' +
+      (worst !== best ? '<p class="why"><b>' + esc(dn(worst)) + ':</b> keep it light. Avoid ' + esc(worst.R.avoid[0].replace(/ \(Rahu Kaal\)$/, '').replace(/^avoid /i, '')) + '.</p>' : '') +
+      '<p class="mute">Tap a day to read it.</p></div>';
     var d0 = scene('art/zodiac/' + SIGN_N[chart().sun] + '.jpg?a=2', html, { kind: 'week' }, 'tarot sign' + (fresh ? ' arrive' : ''));
     d0.addEventListener('click', function (ev) { var b = ev.target.closest('.week button'); if (!b) return; var dd = b.getAttribute('data-d'); ask(dd === tk() ? '@today' : '@day:' + dd, 'Show me ' + b.querySelector('span').textContent.replace('Today', 'today')); });
     if (fresh) { stagger(d0); chord([261.63, 329.63, 392], 0.04, 1.8); }
-    var wt2 = 'Your best day this week is ' + nm(best) + '. ' + best.R.agree + '. Go easy ' + nm(worst) + '.'; var hb = hearButton(d0, wt2);
+    var wt2 = dn(best) + ' is your ' + FOR[best.k].toLowerCase() + ' day. ' + cap(DO[best.k] || best.R.dos[0]) + '. Keep ' + nm(worst) + ' light.'; var hb = hearButton(d0, wt2);
     if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(wt2, hb); }, 900); }
     return d0;
   }
@@ -506,11 +514,23 @@
     var lord = /^(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(F.planet || '') ? F.planet : '';
     var big = whenish ? cap(F.when.replace(/^this month, /, '')) : res.card && F.card && !res.tone ? firstSentence(T.meaning(F.card)) : res.head;
     var ym = !whenish && String(big).match(/(\d{4}) is an? \d+ year, (the year [^,.;]+)/); if (ym) big = ym[1] + ' is ' + ym[2] + '.';
-    var rule = res.card ? 'Your card: ' + res.card.name : lord ? lord + ' rules ' + (TOPIC_WORD[rq.topic] || 'this') : '';
-    var why = text ? [text] : (res.paras || [res.body]).map(firstSentence).filter(function (x) { return x && x.length > 8 && x !== big && !/\d+ year for you/.test(x) && !(/The day for it|Do it (today|tomorrow)/.test(res.move || '') && /^Circle /.test(x)) && !(res.card && x.indexOf(res.card.name.split(',')[0]) > -1); }).slice(0, 2);
+    var rule = res.card && (!lord || (F.card && !res.tone && !whenish)) ? 'Your card: ' + res.card.name : lord ? lord + ' rules ' + (TOPIC_WORD[rq.topic] || 'this') : '';
+    var why = text ? [text] : (res.paras || [res.body]).map(firstSentence).filter(function (x) { return x && x.length > 8 && x !== big && !/\d+ year for you/.test(x) && !(/The day for it|Do it (today|tomorrow)/.test(res.move || '') && /^Circle /.test(x)) && !(res.card && x.indexOf(res.card.name.split(',')[0]) > -1); });
+    // the reason that explains the headline comes first: the ruling planet, then the window, then the year; the planetary period last
+    var rank = function (x) { return lord && x.indexOf(lord) >= 0 || /^(The planet|Venus|Jupiter|Saturn|Mars|Mercury|The Moon|The Sun)\b/.test(x) ? 0 : /window|opens/i.test(x) ? 1 : /period/.test(x) ? 3 : 2; };
+    if (!text) why = why.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return rank(a[0]) - rank(b[0]) || a[1] - b[1]; }).map(function (a) { return a[0]; });
+    why = why.slice(0, 2);
+    // the headline is the card: the reason explains the card, the move is the card's own advice (never a chart line that says something else)
+    var cardBig = !whenish && res.card && F.card && !res.tone, cmove = '';
+    if (cardBig) {
+      var full = String(T.meaning(F.card)), restS = full.slice(full.indexOf(big.replace(/\.$/, '')) + big.replace(/\.$/, '').length).replace(/^[.;]\s*/, '').trim();
+      var SW = { Cups: 'A Cups card, so this is about feelings', Wands: 'A Wands card, so this is about drive and work', Swords: 'A Swords card, so this is about words and choices', Pentacles: 'A Pentacles card, so this is about money and the body', Major: 'A major card, so this is bigger than one day' };
+      why = [(SW[F.card.card.suit] || 'Your card') + (F.card.reversed ? '. Reversed: it is there, but blocked.' : '.')];
+      var ln = T.lean(F.card); cmove = restS || (ln > 0 ? 'Say yes to it' : ln < 0 ? 'Not now. Ask again in a week' : 'Give it a week before you decide');
+    }
     var html = '<div class="card">' + (rule ? '<p class="rule">' + esc(rule) + '</p>' : '') + '<div class="big' + (big.length > 40 ? ' long' : '') + '">' + esc(big) + '</div>' +
       (whenish ? timeline(F) : '') + '<div class="whys">' + why.map(function (p) { return '<p class="why">' + esc(p) + '</p>'; }).join('') + '</div>' +
-      (!text && res.move ? '<div class="move"><b>' + esc(cap(res.move.replace(/\.$/, ''))) + '.</b></div>' : '') +
+      (!text && (cmove || res.move) ? '<div class="move"><b>' + esc(cap((cmove || res.move).replace(/\.$/, ''))) + '.</b></div>' : '') +
       (src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : '') + '</div>';
     // the answer keeps the plate of the planet that rules the question (a drawn card keeps the card)
     var pic = res.card ? res.card.img : lord ? 'art/sky/' + lord.toLowerCase() + '.jpg?a=2' : whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails');
@@ -1296,14 +1316,23 @@
     if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
     var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
-    var b = document.querySelector('[data-m=theme]'); if (b) b.textContent = 'Look: ' + { auto: 'match my phone', dark: 'dark', light: 'light' }[t];
+    var b = $('stTheme'); if (b) b.textContent = { auto: 'Like my phone', dark: 'Dark', light: 'Light' }[t];
   }
   setTheme(THEME);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { setTheme(THEME); });
-  $('menuBtn').onclick = $('who').onclick = function () { var ib = document.querySelector('[data-m=install]'); if (ib) ib.hidden = !!standalone; $('menuWho').textContent = P.onboarded ? first(P.name) : 'kismat'; $('menu').showModal(); };
+  $('menuBtn').onclick = $('who').onclick = function () { var ib = document.querySelector('[data-m=install]'); if (ib) ib.hidden = !!standalone; $('menuWho').textContent = P.onboarded ? first(P.name) : 'kismat'; menuStatus(); $('menu').showModal(); };
+  // each row says where you stand, so the menu reads at a glance
+  function menuStatus() {
+    var st = function (id, txt, on) { var e = $(id); if (e) { e.textContent = txt; e.classList.toggle('on', !!on); } };
+    try { var C = P.onboarded && chart(); $('menuSub').textContent = C ? C.sun + ' Sun, life path ' + C.lifePath : ''; } catch (e) { $('menuSub').textContent = ''; }
+    var saved = !!localStorage.getItem('kismat.token'); st('stAccount', saved ? 'Saved' : 'Not saved', saved);
+    var on = !!P.notify && 'Notification' in window && Notification.permission === 'granted'; st('stNotify', on ? 'On' : 'Off', on);
+    var n = (P.people || []).length; st('stPeople', n ? n + (n === 1 ? ' person' : ' people') : 'No one yet', n);
+    st('stClaude', 'Off'); sbReady().then(function (sb) { if (sb) st('stClaude', 'On', true); }).catch(function () {});
+  }
   $('brand').onclick = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('menu').addEventListener('click', function (e) {
-    var m = e.target && e.target.dataset && e.target.dataset.m; if (!m) { if (e.target === $('menu')) $('menu').close(); return; }
+    var mb = e.target && e.target.closest && e.target.closest('[data-m]'), m = mb && mb.dataset.m; if (!m) { if (e.target === $('menu')) $('menu').close(); return; }
     $('menu').close();
     if (m === 'account') { $('menu').close(); return startAccount(null); }
     if (m === 'notify') { $('menu').close(); return enableNotifs(null); }

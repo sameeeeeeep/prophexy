@@ -68,6 +68,8 @@
     var byRole = named.length ? ROLE_TOPIC(named[0].role) : null;
     var CYC = { love: 6, breakup: 9, career: 8, family: 4, friends: 3 };
     if (!topic && byRole) topic = { k: byRole, cyc: CYC[byRole] };
+    // a question about him or her, or the one, is about love unless it says otherwise
+    if (!topic && /\b(he|she|him|her|his|the one|soul ?mate)\b/.test(n)) topic = { k: 'love', cyc: 6 };
     return { topic: topic ? topic.k : 'life', cycle: topic ? topic.cyc : 0, kind: kind, named: named, scope: scope };
   }
 

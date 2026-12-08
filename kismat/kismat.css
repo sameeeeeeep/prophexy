@@ -121,14 +121,24 @@ b,strong{font-weight:700}
 .send{flex:none;width:48px;height:48px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center}
 .send:disabled{opacity:.3}
 
-.menu{margin:auto;border:0;border-radius:28px;background:var(--bg);color:var(--ink);width:min(440px,calc(100% - 32px));padding:0}
+.menu{margin:auto;border:0;border-radius:28px;background:var(--bg);color:var(--ink);width:min(440px,calc(100% - 24px));max-height:calc(100svh - 24px);padding:0;overflow:auto}
 .menu::backdrop{background:#0006}
-.menu-in{display:flex;flex-direction:column;padding:24px;gap:4px}
-.menu-who{font-size:var(--big);font-weight:700;letter-spacing:-.04em;line-height:1;margin-bottom:16px}
-.menu-in button{text-align:left;padding:14px 18px;border-radius:99px}
-.menu-in button:hover{background:var(--fill)}
-.menu-note{color:var(--mute);margin:12px 18px}
-.menu-in .menu-close{text-align:center;margin-top:8px;background:var(--ink);color:var(--bg);font-weight:700}
+.menu-in{display:flex;flex-direction:column;padding:22px 16px 16px}
+.menu-head{padding:0 6px 6px}
+.menu-who{font-size:40px;font-weight:700;letter-spacing:-.04em;line-height:1.05}
+.menu-sub{color:var(--mute);margin-top:4px;font-size:17px}
+.menu-h{color:var(--mute);font-size:15px;margin:18px 6px 8px}
+.menu-list{background:var(--fill);border-radius:18px;overflow:hidden}
+.menu-list button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;padding:15px 16px;text-align:left;font-size:17px;background:none;color:var(--ink)}
+.menu-list button+button{box-shadow:inset 0 1px 0 var(--fill2)}
+.menu-list button:hover{background:var(--fill2)}
+.menu-list b{font-weight:600}
+.menu-list span{color:var(--mute);white-space:nowrap}
+.menu-list span.on{color:var(--ink);font-weight:600}
+.menu-low{display:flex;gap:4px;margin:14px 0 4px}
+.menu-low button{flex:1;padding:12px;border-radius:14px;color:var(--mute);font-size:15px;background:none}
+.menu-low button:hover{background:var(--fill)}
+.menu-in .menu-close{margin-top:6px;padding:15px;border-radius:99px;text-align:center;background:var(--ink);color:var(--bg);font-weight:700;font-size:17px}
 
 @media (max-width:760px){
   :root{--txt:18px}
@@ -240,9 +250,12 @@ body.kb .scene{min-height:0}
 .week span{font-size:13px;color:var(--mute)}
 .week b{font-size:28px;line-height:1.1}
 .week i{font-style:normal;font-size:15px}
-.week .go{background:var(--ink);color:var(--bg)}
-.week .go span{color:var(--mute)}
-.week .wait{background:none;box-shadow:inset 0 0 0 2px var(--fill2)}
+.week button{--c:var(--fill);background:var(--c);color:#fff}
+.week button span{color:rgba(255,255,255,.8)}
+.week .k-love{--c:var(--rose)}.week .k-money{--c:var(--gold);color:#0a0a0a}.week .k-money span{color:rgba(10,10,10,.65)}
+.week .k-work{--c:var(--violet)}.week .k-health{--c:var(--teal)}
+.week .k-rest{background:var(--fill);color:var(--ink)}.week .k-rest span{color:var(--mute)}
+.week .soft:not(.k-rest){background:color-mix(in srgb,var(--c) 22%,var(--bg));color:var(--ink)}.week .soft span{color:var(--mute)}
 .week .best{outline:3px solid var(--ink);outline-offset:3px}
 @media (max-width:760px){.week{grid-template-columns:repeat(4,1fr)}}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
