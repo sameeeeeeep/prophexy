@@ -63,7 +63,7 @@
   /* ================= the opening: a ring of real pictures around the headline (after Cosmos) ================= */
   var PICS = [];
   ['00', '01', '02', '06', '09', '10', '13', '16', '17', '18', '19', '21', '40', '63'].forEach(function (n) { PICS.push({ src: 'art/cards/' + n + '.jpg?a=2', ar: 1.5 }); });
-  for (var pi = 1; pi <= 14; pi++) PICS.push({ src: 'art/photos/' + (pi < 10 ? '0' : '') + pi + '.jpg', ar: 4 / 3 });
+  for (var pi = 1; pi <= 14; pi++) PICS.push({ src: 'art/photos/' + (pi < 10 ? '0' : '') + pi + '.jpg?a=2', ar: 4 / 3 });
   // interleave cards and photos
   PICS = PICS.slice(0, 14).reduce(function (acc, c, i) { acc.push(c); if (PICS[14 + i]) acc.push(PICS[14 + i]); return acc; }, []);
   function ring(host) {
@@ -114,7 +114,7 @@
   var TOPIC_PIC = { love: 'marigold', marriage: 'marigold', breakup: 'candle', job: 'astrolabe', career: 'astrolabe', money: 'diya', move: 'milky', health: 'crystal', family: 'incense', study: 'light', life: 'trails' };
   // each paragraph of a fresh card comes in one after another
   function stagger(d) { [].forEach.call(d.querySelectorAll('.body .rule, .body .why, .body p, .body .move'), function (el, i) { el.style.setProperty('--i', i); }); }
-  function picSrc(k) { return k.indexOf('/') > -1 ? k : 'art/photos/' + (PH[k] || PH.trails) + '.jpg'; }
+  function picSrc(k) { return k.indexOf('/') > -1 ? k : 'art/photos/' + (PH[k] || PH.trails) + '.jpg?a=2'; }
   function scene(pic, inner, ctx, cls) {
     return node('<figure class="pic"><img src="' + picSrc(pic) + '" alt="" decoding="async"></figure><div class="body">' + inner + '</div>', 'scene ' + (cls || ''), ctx);
   }
@@ -200,7 +200,7 @@
       '<p><b>' + esc(cap(nm(best))) + ':</b> ' + esc(best.R.agree) + '. ' + esc(cap(best.R.dos[0])) + '.</p>' +
       (worst !== best ? '<p><b>Go easy ' + esc(nm(worst)) + ':</b> ' + esc(worst.R.agree) + '. Avoid ' + esc(worst.R.avoid[0].replace(/ \(Rahu Kaal\)$/, '')) + '.</p>' : '') +
       '<div class="move">Plan the big thing for ' + esc(nm(best)) + ', ' + esc(best.R.lucky.hour) + '.</div><p class="mute">Tap a day to read it in full.</p></div>';
-    var d0 = scene('art/zodiac/' + SIGN_N[chart().sun] + '.jpg', html, { kind: 'week' }, 'tarot sign' + (fresh ? ' arrive' : ''));
+    var d0 = scene('art/zodiac/' + SIGN_N[chart().sun] + '.jpg?a=2', html, { kind: 'week' }, 'tarot sign' + (fresh ? ' arrive' : ''));
     d0.addEventListener('click', function (ev) { var b = ev.target.closest('.week button'); if (!b) return; var dd = b.getAttribute('data-d'); ask(dd === tk() ? '@today' : '@day:' + dd, 'Show me ' + b.querySelector('span').textContent.replace('Today', 'today')); });
     if (fresh) { stagger(d0); chord([261.63, 329.63, 392], 0.04, 1.8); }
     var wt2 = 'Your best day this week is ' + nm(best) + '. ' + best.R.agree + '. Go easy ' + nm(worst) + '.'; var hb = hearButton(d0, wt2);
@@ -761,7 +761,7 @@
   function birthReveal(sg, lp, fresh) {
     var V = O.vedic && O.vedic(chart(), new Date(), 'life');
     var html = '<div class="card"><p class="rule">Your chart</p><div class="big">' + esc(sg) + ' Sun.</div>' + (V ? '<p>Your birth star is <b>' + esc(V.birthName) + '</b>: ' + esc(V.birthIs) + '.</p>' : '') + '<p>Life path ' + lp + '. I can already see a lot.</p></div>';
-    var d = scene('art/zodiac/' + SIGN_N[sg] + '.jpg', html, { kind: 'home' }, 'tarot sign' + (fresh ? ' arrive' : ''));
+    var d = scene('art/zodiac/' + SIGN_N[sg] + '.jpg?a=2', html, { kind: 'home' }, 'tarot sign' + (fresh ? ' arrive' : ''));
     var im = d.querySelector('.pic img'); im.onerror = function () { im.onerror = null; im.src = picSrc('milky'); };
     if (fresh) { stagger(d); chord([196, 246.94, 293.66, 392], 0.05, 2.6); }
     toBottom(); return d;
@@ -777,7 +777,7 @@
           '<p><b>' + esc(e.felt) + '</b> ' + esc(e.why) + esc(e.num) + '</p>' +
           '<div class="yn"><button type="button" data-v="1"' + (a === 1 ? ' class="on"' : '') + '>Yes, that happened</button><button type="button" data-v="0"' + (a === 0 ? ' class="on"' : '') + '>Not really</button></div></div>'; }).join('') +
       '<div class="tally"></div></div>';
-    var d = scene('art/zodiac/' + SIGN_N[SIGN_OF()] + '.jpg', html, { kind: 'past' }, 'tarot sign past' + (fresh ? ' arrive' : ''));
+    var d = scene('art/zodiac/' + SIGN_N[SIGN_OF()] + '.jpg?a=2', html, { kind: 'past' }, 'tarot sign past' + (fresh ? ' arrive' : ''));
     var im = d.querySelector('.pic img'); im.onerror = function () { im.onerror = null; im.src = picSrc('milky'); };
     function tally(play) {
       var got = items.filter(function (e) { return P.past[e.id] != null; }), yes = got.filter(function (e) { return P.past[e.id] === 1; }).length;

@@ -425,3 +425,6 @@ html{scroll-snap-type:y proximity;scroll-padding-top:calc(76px + env(safe-area-i
 .card>p:not(.rule):not(.lede):not(.mute),.card .agree p{color:var(--mute);font-weight:400;line-height:1.5}
 .card>p b,.card .agree p b,.card .yr p b{color:var(--ink);font-weight:700}
 .card .move{font-weight:700}
+/* the engraved scenes keep their borders: shown whole on black */
+.scene .pic:has(img[src*="art/photos/"]){background:#000}
+.scene .pic img[src*="art/photos/"]{object-fit:contain;padding:10px;box-sizing:border-box}
