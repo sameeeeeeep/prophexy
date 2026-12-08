@@ -368,8 +368,28 @@ async function claudeReady() {
   try { const perm = await window.claude.request({ method: 'claude_permissions', params: {} }); return !!(perm && perm.models && perm.models.length); } catch (e) { return false; }
 }
 const aiOK = claudeReady();
+/* your Claude through Phone Line: reuses the access the main page set up in this browser (no new code to type) */
+const PL_KEY = 'phoneline:https://phoneline.dev:line';
+function plAccess() { try { return !!localStorage.getItem(PL_KEY); } catch (e) { return false; } }
+let plLine = null;
+function plLoad() {
+  if (window.PhoneLine) return Promise.resolve(window.PhoneLine);
+  return new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'https://phoneline.dev/kit.js'; s.async = true;
+    s.onload = () => window.PhoneLine ? ok(window.PhoneLine) : bad(new Error('kit')); s.onerror = () => bad(new Error('kit')); document.head.appendChild(s); });
+}
+async function askPhoneLine(prompt, system) {
+  const PL = await plLoad();
+  if (!plLine) plLine = new PL({ name: 'Prophexy', app: 'prophexy', consentUI: false });
+  await plLine.connect();
+  const r = await plLine.run({ app: 'prophexy', system: system || undefined, prompt, timeoutMs: 90000 });
+  return r && r.text && r.text.trim() ? r.text.trim() : null;
+}
 async function ask(prompt, max) {
-  if (!(await aiOK)) return null;
+  if (!(await aiOK)) {
+    if (!plAccess()) return null;
+    try { return await Promise.race([askPhoneLine(prompt, who.sys), new Promise(r => setTimeout(() => r(null), 100000))]); }
+    catch (e) { return null; }
+  }
   const content = (who.sys ? who.sys + '\n\n' : '') + prompt;
   try {
     const out = await Promise.race([
