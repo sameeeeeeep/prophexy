@@ -1465,7 +1465,7 @@
   function hero() {
     var h = document.createElement('section'); h.className = 'hero';
     h.innerHTML = '<div class="ring" aria-hidden="true"></div><div class="swirl"></div><div class="say"><h1 class="big">Ask your stars anything.</h1></div>';
-    thread.appendChild(h); ring(h.querySelector('.ring')); swirl(h.querySelector('.swirl'));
+    thread.appendChild(h); swirl(h.querySelector('.swirl'));
   }
 
   hero();

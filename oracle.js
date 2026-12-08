@@ -426,7 +426,7 @@
     breakup: ['Stop checking. One week, no looking.', 'Write the goodbye; you don’t have to send it.', 'Give back what is still theirs.'],
     job: ['Apply to the one you think is out of reach.', 'Ask for the number, in writing.', 'Update the one line on your profile that undersells you.'],
     career: ['Tell one person the real plan.', 'Ship the small version.', 'Cut the task you keep for show.'],
-    money: ['Move one fixed amount on the 1st, every month.', 'Raise your price for the next new client.', 'Chase the payment you are owed.'],
+    money: ['Set a fixed amount to go into savings on the 1st of every month.', 'Raise your price for the next new client.', 'Chase the payment you are owed.'],
     home: ['Set the number you will not go above.', 'Visit the place twice, once at night.', 'Ask what it cost the last owner.'],
     move: ['Book the scouting trip.', 'Start the paperwork, even half of it.', 'Ask someone who already moved.'],
     health: ['Book the check-up you keep moving.', 'Sleep before eleven for seven days.', 'Walk every day this week, same time.'],
@@ -499,7 +499,7 @@
     var move = pick(r, MOVES[rq.topic] || MOVES.life);
     var gday = goodDayShort(V, now);
     if ((rq.kind === 'should' || rq.kind === 'day' || rq.kind === 'how') && gday) move = move + (gday === 'today' || gday === 'tomorrow' ? ' Do it ' + gday + '.' : ' The day for it: ' + gday + '.');
-    else if (F.newMoon && (F.newMoon.date - now) / 864e5 < 21 && F.affMonth >= 0 && rq.scope !== 'day') move = move.replace(/\.$/, '') + (F.newMoon.date.toDateString() === now.toDateString() ? ', starting today: it is the new moon.' : ', on or after the new moon on ' + dayStr(F.newMoon.date, now) + '.');
+    else if (F.newMoon && (F.newMoon.date - now) / 864e5 < 21 && F.affMonth >= 0 && rq.scope !== 'day') move = move.replace(/\.$/, '') + (F.newMoon.date.toDateString() === now.toDateString() ? '. Start today: it is the new moon, the day for beginnings.' : '. Start on the new moon, ' + dayStr(F.newMoon.date, now) + ', the day for beginnings.');
     var body = paras.join(' ');
     var tone = rq.kind === 'yesno' || rq.kind === 'should' ? (F.score >= 1.5 ? 'yes' : F.score >= -0.5 ? 'hold' : 'no') : null;
     return { key: key, text: head + ' ' + body + ' Do this: ' + move, head: head, body: body, paras: paras, move: move, tone: tone, facts: F, q: rq, norm: n, bucket: bucket,

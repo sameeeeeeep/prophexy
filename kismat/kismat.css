@@ -501,7 +501,7 @@ body.home .dock{bottom:calc(50svh - 72px);background:transparent}
 body.home .chips{display:none}
 body.home .composer{box-shadow:0 0 0 2px var(--ink)}
 .hero .say{transition:opacity .5s}
-body.home .ring{opacity:.45}
+
 @media (max-width:760px){.sq{height:40px;padding:0 14px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){.dock{transition:none}}
 
@@ -513,3 +513,4 @@ body.home .ring{opacity:.45}
 .yb b{font-size:32px;line-height:1}.yb span{font-weight:700}
 .c-rose{background:var(--rose)}.c-violet{background:var(--violet)}.c-gold{background:var(--gold);color:#0a0a0a!important}.c-teal{background:var(--teal)}.c-sky{background:var(--sky)}
 .scene.you .whys .why{display:block!important}
+.hero .ring{display:none}
