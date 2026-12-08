@@ -52,14 +52,14 @@ b,strong{font-weight:700}
 .deck .slot span{color:rgba(255,255,255,.55);font-size:13px;line-height:1.2}
 .deck .slots.k1 .slot{width:min(30%,190px)}
 .deck .wheel{position:absolute;inset:0}
-.deck .dcard{position:absolute;left:0;top:0;width:70px;aspect-ratio:241/360;border-radius:6px;background:#161616 url(art/cards/back-s.jpg) center/cover;border:1px solid rgba(255,255,255,.55);cursor:pointer;padding:0;will-change:transform}
+.deck .dcard{position:absolute;left:0;top:0;width:70px;aspect-ratio:241/360;border-radius:6px;background:#161616 url(art/cards/back-s.jpg?a=2) center/cover;border:1px solid rgba(255,255,255,.55);cursor:pointer;padding:0;will-change:transform}
 .deck .dcard.gone{visibility:hidden}
 .deck .fly{position:absolute;perspective:1200px;transition:left .6s cubic-bezier(.2,1,.3,1),top .6s cubic-bezier(.2,1,.3,1),width .6s cubic-bezier(.2,1,.3,1),height .6s cubic-bezier(.2,1,.3,1);z-index:400}
 .deck .fly.lift{z-index:500}
 .deck .fly .in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,1.4,.5,1)}
 .deck .fly.open .in{transform:rotateY(180deg)}
 .deck .fly .bk,.deck .fly .fc{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:10px;overflow:hidden}
-.deck .fly .bk{background:#161616 url(art/cards/back.jpg) center/cover;border:1px solid rgba(255,255,255,.55)}
+.deck .fly .bk{background:#161616 url(art/cards/back.jpg?a=2) center/cover;border:1px solid rgba(255,255,255,.55)}
 .deck .fly .fc{transform:rotateY(180deg)}
 .deck .fly .fc img{width:100%;height:100%;object-fit:cover;display:block}
 .deck .fly .fc img.rev{transform:rotate(180deg)}

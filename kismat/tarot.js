@@ -110,7 +110,7 @@
     for (var x = 0; x < (k || 1); x++) out.push({ card: deck[x], reversed: r() < 0.25 });
     return out;
   }
-  function img(c) { return 'art/cards/' + (c.n < 10 ? '0' : '') + c.n + '.jpg'; }
+  function img(c) { return 'art/cards/' + (c.n < 10 ? '0' : '') + c.n + '.jpg?a=2'; }
   function meaning(d) { return d.reversed ? d.card.rev : d.card.up; }
   function title(d) { return d.card.name + (d.reversed ? ', reversed' : ''); }
   // how a draw leans on a yes/no: a reversed card weakens a yes and softens a no

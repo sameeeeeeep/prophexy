@@ -62,7 +62,7 @@
 
   /* ================= the opening: a ring of real pictures around the headline (after Cosmos) ================= */
   var PICS = [];
-  ['00', '01', '02', '06', '09', '10', '13', '16', '17', '18', '19', '21', '40', '63'].forEach(function (n) { PICS.push({ src: 'art/cards/' + n + '.jpg', ar: 1.5 }); });
+  ['00', '01', '02', '06', '09', '10', '13', '16', '17', '18', '19', '21', '40', '63'].forEach(function (n) { PICS.push({ src: 'art/cards/' + n + '.jpg?a=2', ar: 1.5 }); });
   for (var pi = 1; pi <= 14; pi++) PICS.push({ src: 'art/photos/' + (pi < 10 ? '0' : '') + pi + '.jpg', ar: 4 / 3 });
   // interleave cards and photos
   PICS = PICS.slice(0, 14).reduce(function (acc, c, i) { acc.push(c); if (PICS[14 + i]) acc.push(PICS[14 + i]); return acc; }, []);
@@ -439,7 +439,7 @@
       (!text && res.move ? '<div class="move"><b>' + esc(cap(res.move.replace(/\.$/, ''))) + '.</b></div>' : '') +
       (src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : '') + '</div>';
     // the answer keeps the plate of the planet that rules the question (a drawn card keeps the card)
-    var pic = res.card ? res.card.img : lord ? 'art/sky/' + lord.toLowerCase() + '.jpg' : whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails');
+    var pic = res.card ? res.card.img : lord ? 'art/sky/' + lord.toLowerCase() + '.jpg?a=2' : whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails');
     var d = scene(pic, html, { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] }, (res.card ? 'tarot' + (res.card.reversed ? ' rev' : '') : lord ? 'plate' : '') + (fresh ? ' arrive' : ''));
     if (fresh) { stagger(d); verdictSound(res.tone); }
     var say1 = spoken(res, text), hb = hearButton(d, say1);
@@ -463,12 +463,12 @@
     return out;
   }
   function consult(res, ai, quick) {
-    var d = node('<figure class="pic plates"><img class="on" src="art/sky/sky.jpg" alt=""></figure><div class="body"><div class="card"><div class="big">Reading your sky</div><div class="steps"></div></div></div>', 'scene consult', null);
+    var d = node('<figure class="pic plates"><img class="on" src="art/sky/sky.jpg?a=2" alt=""></figure><div class="body"><div class="card"><div class="big">Reading your sky</div><div class="steps"></div></div></div>', 'scene consult', null);
     toBottom();
     var steps = stepsFor(res, ai), box = d.querySelector('.steps'), gap = quick ? 260 : 520, fig = d.querySelector('.pic');
     // the sky first, then the one planet that rules the question comes in and stays
-    var lord = res.facts.planet && /^(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(res.facts.planet) ? res.facts.planet : 'Moon', pre = new Image(); pre.src = 'art/sky/' + lord.toLowerCase() + '.jpg';
-    var sky = { focus: function (name) { if (name !== lord) return; var src = 'art/sky/' + String(name).toLowerCase() + '.jpg', cur = fig.querySelector('img.on');
+    var lord = res.facts.planet && /^(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(res.facts.planet) ? res.facts.planet : 'Moon', pre = new Image(); pre.src = 'art/sky/' + lord.toLowerCase() + '.jpg?a=2';
+    var sky = { focus: function (name) { if (name !== lord) return; var src = 'art/sky/' + String(name).toLowerCase() + '.jpg?a=2', cur = fig.querySelector('img.on');
       if (cur && cur.getAttribute('src') === src) return; var im = new Image(); im.alt = ''; im.src = src;
       im.onload = function () { fig.appendChild(im); requestAnimationFrame(function () { requestAnimationFrame(function () { im.classList.add('on'); if (cur) setTimeout(function () { cur.remove(); }, 1100); }); }); }; } };
     var dead = false;
