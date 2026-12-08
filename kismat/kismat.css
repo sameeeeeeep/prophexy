@@ -504,3 +504,12 @@ body.home .composer{box-shadow:0 0 0 2px var(--ink)}
 body.home .ring{opacity:.45}
 @media (max-width:760px){.sq{height:40px;padding:0 14px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){.dock{transition:none}}
+
+/* who you are: identity tags, then what you ask about as colour bars sized by how often */
+.youid{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px}
+.youid span{padding:8px 14px;border-radius:99px;font-weight:700;font-size:15px;color:#fff}
+.youtop{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.yb{display:flex;align-items:baseline;gap:10px;width:calc(var(--w) * 100%);min-width:120px;padding:12px 16px;border-radius:16px;color:#fff}
+.yb b{font-size:32px;line-height:1}.yb span{font-weight:700}
+.c-rose{background:var(--rose)}.c-violet{background:var(--violet)}.c-gold{background:var(--gold);color:#0a0a0a!important}.c-teal{background:var(--teal)}.c-sky{background:var(--sky)}
+.scene.you .whys .why{display:block!important}

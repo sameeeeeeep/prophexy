@@ -729,5 +729,6 @@
     return { name: nm, sunB: sbN, verdict: verdict, agree: go + ' of ' + sys.length + ' say you fit' + (wait ? ', ' + wait + ' say it takes work' : ''), systems: sys, talk: when };
   }
 
-  window.PXOracle = { compose: compose, vedic: vedic, day: day, past: past, pair: pair, brief: brief, cached: cached, remember: remember, normalise: normalise, sunOf: sunOfDob, _fnv: fnv };
+  window.PXOracle = { compose: compose, vedic: vedic, day: day, past: past, pair: pair, brief: brief, cached: cached, remember: remember, normalise: normalise, sunOf: sunOfDob, _fnv: fnv,
+    topicOf: function (q, people) { var n = normalise(q); return n ? readQuestion(n, people || []).topic : null; } };
 })();

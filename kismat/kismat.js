@@ -197,6 +197,51 @@
     health: ['walk twenty minutes outside before dark', 'water before every coffee today', 'be in bed thirty minutes earlier tonight']
   };
   function changes() { return P.changes || (P.changes = {}); }
+  /* ================= who you are: one picture, built from everything you do here ================= */
+  var TOPIC_AREA = { love: 'love', marriage: 'love', breakup: 'love', children: 'people', family: 'people', friends: 'people', conflict: 'people',
+    job: 'work', career: 'work', study: 'work', create: 'work', money: 'money', home: 'money', health: 'health', move: 'self', luck: 'self', self: 'self' };
+  var AREA_NAME = { love: 'Love', work: 'Work', money: 'Money', health: 'Body', people: 'People', self: 'Yourself' };
+  var AREA_COL = { love: 'rose', work: 'violet', money: 'gold', health: 'teal', people: 'sky', self: 'sky' };
+  function me() {
+    var qs = LOG.filter(function (m) { return m.t === 'me' && m.s && m.s.charAt(0) !== '@'; }).map(function (m) { return m.s; });
+    var areas = {}, ppl = {};
+    qs.forEach(function (q) { var t = O.topicOf ? O.topicOf(q, P.people) : null, a = TOPIC_AREA[t]; if (a) areas[a] = (areas[a] || 0) + 1;
+      (P.people || []).forEach(function (x) { var f = first(x.name).toLowerCase(); if (f.length > 1 && new RegExp('\\b' + f.replace(/[^a-z0-9]/g, '') + '\\b', 'i').test(q)) ppl[first(x.name)] = (ppl[first(x.name)] || 0) + 1; }); });
+    var top = Object.keys(areas).sort(function (a, b) { return areas[b] - areas[a]; });
+    var rec = P.record || {}, rk = Object.keys(rec), right = rk.filter(function (k) { return rec[k] >= 1; }).length;
+    var ch = changes(), lifted = {}; Object.keys(ch).forEach(function (k) { lifted[ch[k].k] = (lifted[ch[k].k] || 0) + 1; });
+    var lift = Object.keys(lifted).sort(function (a, b) { return lifted[b] - lifted[a]; })[0];
+    var wd = {}; Object.keys(ch).forEach(function (k) { var d = new Date(k + 'T12:00').getDay(); wd[d] = (wd[d] || 0) + 1; });
+    var bestWd = Object.keys(wd).sort(function (a, b) { return wd[b] - wd[a]; })[0];
+    return { qs: qs.length, areas: areas, top: top, people: ppl, days: (P.days || []).length, streak: streak(), checked: rk.length, right: right,
+      changes: Object.keys(ch).length, lift: lift, liftN: lift ? lifted[lift] : 0, bestWd: Object.keys(ch).length >= 3 ? +bestWd : null,
+      goals: (P.goals || []).filter(function (g) { return !g.archived; }), journal: (P.journal || []).length };
+  }
+  function youCard(fresh) {
+    var M = me(), C = chart(), lines = [];
+    var t0 = M.top[0], t1 = M.top[1];
+    var big = t0 && M.areas[t0] >= 2 ? 'You come back for ' + AREA_NAME[t0].toLowerCase() + '.' : 'I’m still learning you.';
+    if (t0 && t1 && M.areas[t0] >= 2 * M.areas[t1]) lines.push('You ask about ' + AREA_NAME[t0].toLowerCase() + ' ' + Math.round(M.areas[t0] / M.areas[t1]) + '× more than ' + AREA_NAME[t1].toLowerCase() + '.');
+    else if (t0 && t1) lines.push(AREA_NAME[t0] + ' and ' + AREA_NAME[t1].toLowerCase() + ' are on your mind most.');
+    var pp = Object.keys(M.people).sort(function (a, b) { return M.people[b] - M.people[a]; });
+    if (pp.length) lines.push(pp[0] + ' comes up in ' + M.people[pp[0]] + ' of your questions.');
+    if (M.changes) lines.push('You’ve changed ' + M.changes + (M.changes === 1 ? ' day' : ' days') + (M.lift ? ', lifting ' + (AREA_NAME[M.lift] || M.lift).toLowerCase() + ' most' : '') + '.');
+    if (M.bestWd != null) lines.push('You act most on ' + DAYS[M.bestWd] + 's.');
+    if (M.checked >= 2) lines.push('I’ve been right ' + M.right + ' of the ' + M.checked + ' days you checked.');
+    lines.push(M.days + (M.days === 1 ? ' day' : ' days') + ' here' + (M.streak >= 2 ? ', ' + M.streak + ' in a row' : '') + '.');
+    var never = ['love', 'work', 'money', 'health'].filter(function (a) { return !M.areas[a]; });
+    var move = M.goals.length ? 'Next on “' + M.goals[0].text.replace(/\.$/, '') + '”: ' + goalStep(M.goals[0]).replace(/\.$/, '').toLowerCase() + '.' : never.length && M.qs >= 3 ? 'Ask me about ' + AREA_NAME[never[0]].toLowerCase() + '. You never have.' : 'Set one goal and I’ll plan it with your sky.';
+    var max = M.top.length ? M.areas[M.top[0]] : 1;
+    var blocks = M.top.length ? '<p class="mute">What you ask me about</p><div class="youtop">' + M.top.slice(0, 4).map(function (a) { return '<div class="yb c-' + AREA_COL[a] + '" style="--w:' + Math.max(0.28, M.areas[a] / max) + '"><b>' + M.areas[a] + '</b><span>' + AREA_NAME[a] + '</span></div>'; }).join('') + '</div>' : '';
+    var who = '<div class="youid"><span class="c-violet">' + esc(C.sun) + ' Sun</span><span class="c-gold">Life path ' + C.lifePath + '</span>' + (P.people || []).slice(0, 3).map(function (x) { return '<span class="c-rose">' + esc(first(x.name)) + '</span>'; }).join('') + '</div>';
+    var html = '<div class="card"><p class="rule">Who you are, so far</p><div class="big">' + esc(big) + '</div>' + who + blocks +
+      '<div class="whys">' + lines.slice(0, 4).map(function (l) { return '<p class="why">' + esc(l) + '</p>'; }).join('') + '</div>' +
+      '<div class="move"><b>' + esc(move) + '</b></div></div>';
+    var d = scene('art/zodiac/' + SIGN_N[C.sun] + '.jpg?a=2', html, { kind: 'you' }, 'tarot sign you' + (fresh ? ' arrive' : ''));
+    if (fresh) stagger(d);
+    return d;
+  }
+
   // the move is yours, not generic: your goal's next step, then one of your people, then the day's best hour
   var AREA_TOPICS = { work: ['job', 'career', 'study', 'create', 'move'], money: ['money'], love: ['love', 'marriage', 'friends', 'family'], health: ['health'] };
   var PERSON_MOVES = ['Tell {n} one specific thing you noticed about them this week', 'Ask {n} what is on their mind, and only listen', 'Make one plan with {n}, with a day on it'];
@@ -665,7 +710,7 @@
     study: [['When are results good?', 'When will I get good results?'], ['Which path?', 'Which field should I study?']],
     life: [['What’s my year about?', 'What is this year about for me?'], ['When is my big year?', 'When is my next big year?']]
   };
-  var DEFAULTS = [['What’s today like?', '@today', 1], ['My week', '@week'], ['Set a goal', '@goal'], ['Journal', '@journal'], ['Meditate', '@meditate'], ['My people', '@people'], ['Vision board', '@vision'], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['Will this year be good?', 'Will this year be good for me?'], ['Look back at my years', '@past'], ['My numbers', '@numbers']];
+  var DEFAULTS = [['What’s today like?', '@today', 1], ['My week', '@week'], ['Who I am', '@you'], ['Set a goal', '@goal'], ['Journal', '@journal'], ['Meditate', '@meditate'], ['My people', '@people'], ['Vision board', '@vision'], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['Will this year be good?', 'Will this year be good for me?'], ['Look back at my years', '@past'], ['My numbers', '@numbers']];
   function chipsFor(ctx) {
     if (!ctx) return DEFAULTS;
     if (ctx.kind === 'past') return [['Show me today', '@skippast', 1]].concat(DEFAULTS.slice(1));
@@ -762,6 +807,7 @@
     if (v.indexOf('@pair:') === 0) { var pi = +v.slice(6), pq = (P.people || [])[pi]; if (!pq) { busy = false; return; }
       if (!pq.dob) { busy = false; pairIdx = pi; return goStep('pdob'); }
       setTimeout(function () { pairCard(pi, true); logMsg({ t: 'pair', i: pi }); done(); }, 350); return; }
+    if (v === '@you') { setTimeout(function () { youCard(true); logMsg({ t: 'you' }); done(); }, 350); return; }
     if (v === '@week') { setTimeout(function () { weekCard(true); logMsg({ t: 'week', d: tk() }); done(); }, 350); return; }
     if (v.indexOf('@day:') === 0) { var dd5 = v.slice(5); setTimeout(function () { todayCard(true, new Date(dd5 + 'T12:00')); logMsg({ t: 'today', d: dd5, tomorrow: 1 }); done(); }, 350); return; }
     if (v === '@numbers') { setTimeout(function () { numbersCard(); logMsg({ t: 'numbers' }); done(); }, 350); return; }
@@ -1363,6 +1409,7 @@
     try { var C = P.onboarded && chart(); $('menuSub').textContent = C ? C.sun + ' Sun, life path ' + C.lifePath : ''; } catch (e) { $('menuSub').textContent = ''; }
     var saved = !!localStorage.getItem('kismat.token'); st('stAccount', saved ? 'Saved' : 'Not saved', saved);
     var on = !!P.notify && 'Notification' in window && Notification.permission === 'granted'; st('stNotify', on ? 'On' : 'Off', on);
+    var Mx = me(), nl = Mx.top.length + Object.keys(Mx.people).length + (Mx.changes ? 1 : 0); st('stYou', Mx.qs ? Mx.qs + ' questions' : 'New', Mx.qs);
     var n = (P.people || []).length; st('stPeople', n ? n + (n === 1 ? ' person' : ' people') : 'No one yet', n);
     st('stClaude', 'Off'); sbReady().then(function (sb) { if (sb) st('stClaude', 'On', true); }).catch(function () {});
   }
@@ -1378,6 +1425,7 @@
       kText(il, true); logMsg({ t: 'k', s: il }); toBottom(); return; }
     if (m === 'theme') { var nx = { auto: 'dark', dark: 'light', light: 'auto' }[THEME] || 'auto'; setTheme(nx); return; }
     if (m === 'people') return startAddPerson();
+    if (m === 'you') return ask('@you', 'Who am I, so far?');
     if (m === 'clear') { LOG = []; save('kismat.thread', LOG); location.reload(); return; }
     if (m === 'reset') { if (!confirm('Start over? This forgets who you are on this device.')) return; localStorage.removeItem('kismat.profile'); localStorage.removeItem('kismat.thread'); location.reload(); return; }
     if (m === 'claude') {
@@ -1400,6 +1448,7 @@
       else if (m.t === 'ask') scene(m.pic || 'trails', '<div class="big">' + esc(m.s) + '</div>');
       else if (m.t === 'today') todayCard(false, m.tomorrow ? new Date(m.d + 'T12:00') : (m.d === tk() ? undefined : new Date(m.d + 'T12:00')));
       else if (m.t === 'numbers') numbersCard();
+      else if (m.t === 'you') youCard(false);
       else if (m.t === 'past') lookBack(false);
       else if (m.t === 'pair') pairCard(m.i, false);
       else if (m.t === 'goal') { var g0 = goalById(m.id); if (g0) goalCard(g0, false); }
