@@ -13,7 +13,7 @@ trap 'git -C "$TLP" worktree remove --force "$WT" >/dev/null 2>&1 || true' EXIT
 mkdir -p "$WT/prophexy"
 cp "$SRC/index.html" "$SRC/deck.js" "$SRC/sky.js" "$SRC/life.js" "$SRC/vision.js" "$SRC/vision-scene.js" "$SRC/vision.css" "$SRC/vision-ritual.html" "$SRC/journey.js" "$SRC/journey-core.js" "$SRC/journey.css" "$WT/prophexy/"
 mkdir -p "$WT/kismat"
-cp "$SRC/kismat/index.html" "$SRC/kismat/kismat.js" "$SRC/kismat/kismat.css" "$SRC/kismat/tarot.js" "$SRC/kismat/sky3d.js" "$SRC/kismat/sw.js" "$SRC/kismat/manifest.webmanifest" "$SRC/kismat/icon-192.png" "$SRC/kismat/icon-512.png" "$SRC/oracle.js" "$SRC/sky.js" "$WT/kismat/"
+cp "$SRC/kismat/index.html" "$SRC/kismat/kismat.js" "$SRC/kismat/kismat.css" "$SRC/kismat/tarot.js" "$SRC/kismat/sky3d.js" "$SRC/kismat/sw.js" "$SRC/kismat/manifest.webmanifest" "$SRC/kismat/icon-192.png" "$SRC/kismat/icon-512.png" "$SRC/voice.js" "$SRC/oracle.js" "$SRC/sky.js" "$WT/kismat/"
 mkdir -p "$WT/kismat/art" && rm -rf "$WT/kismat/art/cards" "$WT/kismat/art/photos" "$WT/kismat/art/zodiac" "$WT/kismat/art/sky" && cp -R "$SRC/kismat/art/cards" "$SRC/kismat/art/photos" "$SRC/kismat/art/zodiac" "$SRC/kismat/art/sky" "$WT/kismat/art/"
 cd "$WT"
 git add prophexy kismat

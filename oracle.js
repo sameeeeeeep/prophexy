@@ -367,6 +367,8 @@
     };
     var s = cap(PLANET_IS[F.planet]) + ' is ' + REL[F.rel];
     if (F.rel === 'conj') s = cap(PLANET_IS[F.planet]) + ' is in ' + F.pSign + ', ' + REL.conj;
+    var KV = (typeof window !== 'undefined' ? window : globalThis).KVOICE;
+    if (KV) { var ks = KV.sky(F.planet, F.rel, F.pSign, F.sun, r); if (ks) s = ks.replace(/\.$/, ''); }
     if (F.retro && F.retro.now) s += ', and it is moving backwards until ' + (F.retro.end ? dayStr(F.retro.end, F.now) : 'later this season') + ': review, don’t launch';
     else if (F.retro && F.retro.start) s += '; it turns backwards on ' + dayStr(F.retro.start, F.now) + ', so act before then';
     if (F.ingress && !(F.retro && F.retro.now)) {
@@ -450,9 +452,10 @@
     var bucket = rq.scope === 'day' || rq.kind === 'day' || rq.topic === 'today' ? ctx.day : rq.scope === 'week' ? ctx.day.slice(0, 8) + Math.ceil(now.getDate() / 7) : ctx.day.slice(0, 7);
     rq.norm = n; rq.bucket = bucket;
     // life questions are re-read each month, because the sky they quote moves; within a month they stay identical
-    var key = fnv((/\b(avoid|stay away|steer clear|careful|watch out|not do|shouldn'?t i?)\b/.test(n) ? 'v4a|' : 'v3|') + ctx.pid + '|' + n + '|' + bucket + '|' + (ctx.tob || '')).toString(36);
+    var key = fnv((/\b(avoid|stay away|steer clear|careful|watch out|not do|shouldn'?t i?)\b/.test(n) ? 'v6a|' : 'v5|') + ctx.pid + '|' + n + '|' + bucket + '|' + (ctx.tob || '')).toString(36);
     var r = rng(fnv(key + '|' + ctx.dob));
     var F = facts(ctx, rq, r), V = F.V, tw = TOPIC_WORD[rq.topic] || 'this';
+    var KV = (typeof window !== 'undefined' ? window : globalThis).KVOICE, rv = rng(fnv(key + '|voice'));
     var head, paras = [];
     var card = F.card ? cardLine(F.card, rq) : '';
     var feelings = /love|marriage|breakup|friends|family|conflict/.test(rq.topic) || rq.named.length;
@@ -478,7 +481,7 @@
       head = windowLine(F, rq, r) || 'Not on a date; on a decision.';
       paras.push(yearLine(F, rq, r), skyLine(F, rq, r), dashaLine(V, now), monthLine(F, rq, r));
     } else if (rq.kind === 'yesno' || rq.kind === 'should') {
-      head = verdict(F, rq, r);
+      head = KV && rq.kind === 'yesno' ? KV.head(rq.topic, F.score, rv) : verdict(F, rq, r);
       if (feelings) paras.push(card, skyLine(F, rq, r), yearLine(F, rq, r));
       else paras.push(yearLine(F, rq, r) + ' ' + skyLine(F, rq, r), card);
       paras.push(windowLine(F, rq, r), dashaLine(V, now), rq.kind === 'should' && V ? goodDayLine(V, now, tw) : monthLine(F, rq, r));
@@ -506,13 +509,15 @@
     }
     paras.push(personLine(F, rq, r));
     paras = paras.filter(function (x) { return x && x.trim(); });
-    var move = pick(r, MOVES[rq.topic] || MOVES.life);
+    var move = KV ? KV.move(rq.topic, rv) : pick(r, MOVES[rq.topic] || MOVES.life);
+    var seen = KV && F.sun && !R0 && rq.topic !== 'today' && rq.scope !== 'day' ? KV.seen(rq.topic, F.sun, rv) : '';
+    if (seen) paras.unshift(seen);
     var gday = goodDayShort(V, now);
     if ((rq.kind === 'should' || rq.kind === 'day' || rq.kind === 'how') && gday) move = move + (gday === 'today' || gday === 'tomorrow' ? ' Do it ' + gday + '.' : ' The day for it: ' + gday + '.');
     else if (F.newMoon && (F.newMoon.date - now) / 864e5 < 21 && F.affMonth >= 0 && rq.scope !== 'day') move = move.replace(/\.$/, '') + (F.newMoon.date.toDateString() === now.toDateString() ? '. Start today: it is the new moon, the day for beginnings.' : '. Start on the new moon, ' + dayStr(F.newMoon.date, now) + ', the day for beginnings.');
     var body = paras.join(' ');
     var tone = rq.kind === 'yesno' || rq.kind === 'should' ? (F.score >= 1.5 ? 'yes' : F.score >= -0.5 ? 'hold' : 'no') : null;
-    return { key: key, text: head + ' ' + body + ' Do this: ' + move, head: head, body: body, paras: paras, move: move, tone: tone, facts: F, q: rq, norm: n, bucket: bucket,
+    return { key: key, text: head + ' ' + body + ' Do this: ' + move, head: head, seen: seen, body: body, paras: paras, move: move, tone: tone, facts: F, q: rq, norm: n, bucket: bucket,
       card: F.card ? { img: TAROT().img(F.card.card), name: TAROT().title(F.card), reversed: F.card.reversed } : null, next: nextFor(rq, F, ctx) };
   }
 

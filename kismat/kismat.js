@@ -615,6 +615,7 @@
     var big = whenish ? cap(F.when.replace(/^this month, /, '')) : !plain && res.card && F.card && !res.tone ? firstSentence(T.meaning(F.card)) : res.head;
     var ym = !whenish && String(big).match(/(\d{4}) is an? \d+ year, (the year [^,.;]+)/); if (ym) big = ym[1] + ' is ' + ym[2] + '.';
     var rule = res.card && !plain && (!lord || (F.card && !res.tone && !whenish)) ? 'Your card: ' + res.card.name : lord ? lord + ' rules ' + (TOPIC_WORD[rq.topic] || 'this') : '';
+    if (res.seen) rule = res.seen;
     var why = text ? [text] : (res.paras || [res.body]).map(firstSentence).filter(function (x) { return x && x.length > 8 && x !== big && !/\d+ year for you/.test(x) && !(/The day for it|Do it (today|tomorrow)/.test(res.move || '') && /^Circle /.test(x)) && !(res.card && x.indexOf(res.card.name.split(',')[0]) > -1); });
     // the reason that explains the headline comes first: the ruling planet, then the window, then the year; the planetary period last
     var rank = function (x) { return lord && x.indexOf(lord) >= 0 || /^(The planet|Venus|Jupiter|Saturn|Mars|Mercury|The Moon|The Sun)\b/.test(x) ? 0 : /window|opens/i.test(x) ? 1 : /period/.test(x) ? 3 : 2; };
@@ -655,7 +656,7 @@
       (rule ? '<p class="qa-rule">' + esc(rule) + '</p>' : '') + (res.memo ? '<p class="qa-memo">' + esc(res.memo) + '</p>' : '') + '</div>' +
       (!text && mvText ? '<div class="move"><b>' + esc(cap(mvText.replace(/\.$/, ''))) + '.</b></div>' : '') +
       (src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : ''));
-    var long = (text ? [text] : (res.paras || [])).filter(function (x) { return x && x.length > 8 && firstSentence(x) !== big && !/^The day for it|^Do it (today|tomorrow)/.test(x); });
+    var long = (text ? [text] : (res.paras || [])).filter(function (x) { return x && x.length > 8 && x !== res.seen && firstSentence(x) !== big && !/^The day for it|^Do it (today|tomorrow)/.test(x); });
     if (cardBig) long = why.concat(long);
     if (long.length) pages.push(pill('Why') + '<div class="pg-why">' + long.slice(0, 4).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>');
     if (whenish) pages.push(pill('When') + '<div class="big long">' + esc(big) + '</div>' + timeline(F));
