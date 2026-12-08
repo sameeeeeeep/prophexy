@@ -228,6 +228,80 @@
       changes: Object.keys(ch).length, lift: lift, liftN: lift ? lifted[lift] : 0, bestWd: Object.keys(ch).length >= 3 ? +bestWd : null,
       goals: (P.goals || []).filter(function (g) { return !g.archived; }), journal: (P.journal || []).length };
   }
+  // your map: everything kismat knows about you as one living picture. You in the middle; your chart, your people, what you ask about and what you want around you.
+  // Drag anything; tap anything to ask about it.
+  function youMap() {
+    var C = chart(), N = [], L = [], pal = { rose: '#ff7aa2', violet: '#a68bff', gold: '#f2c46b', teal: '#5fd4c0', sky: '#7cc4ff' };
+    var add = function (o) { o.id = N.length; o.x = 0; o.y = 0; o.vx = 0; o.vy = 0; N.push(o); return o; };
+    var me = add({ t: first(P.name) || 'You', k: 'me', r: 46, c: '#fff' });
+    var link = function (a, b, len) { L.push({ a: a, b: b, len: len || 120 }); };
+    var sun = add({ t: C.sun + ' Sun', k: 'chart', r: 30, c: pal.gold, q: 'Who am I at my core?' }); link(me, sun, 110);
+    var lp = add({ t: 'Life path ' + C.lifePath, k: 'chart', r: 26, c: pal.violet, q: 'What is my life path?' }); link(me, lp, 110);
+    var an = add({ t: 'Year of the ' + C.animal, k: 'chart', r: 22, c: pal.teal, q: 'What is this year about for me?' }); link(me, an, 120);
+    // what you ask about, sized by how often
+    var counts = {}, byPerson = {};
+    LOG.forEach(function (m) { if (m.t !== 'me' || !m.s || m.s.charAt(0) === '@') return; var t = O.topicOf(m.s, P.people) || 'life', a = TOPIC_AREA[t] || 'self'; counts[a] = (counts[a] || 0) + 1;
+      (P.people || []).forEach(function (pp) { if (new RegExp('\\b' + first(pp.name) + '\\b', 'i').test(m.s)) { byPerson[pp.name] = byPerson[pp.name] || {}; byPerson[pp.name][a] = 1; } }); });
+    var areaNode = {};
+    Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 6).forEach(function (a) {
+      var n = add({ t: AREA_NAME[a] || a, sub: counts[a] + ' question' + (counts[a] > 1 ? 's' : ''), k: 'area', r: 22 + Math.min(26, Math.sqrt(counts[a]) * 6), c: pal[AREA_COL[a]] || pal.sky,
+        q: { love: 'What is next for me in love?', work: 'What is next for my work?', money: 'What is next for my money?', health: 'How do I feel better?', people: 'What do the people around me need from me?', self: 'What is this year about for me?' }[a] });
+      areaNode[a] = n; link(me, n, 150);
+    });
+    (P.people || []).slice(0, 8).forEach(function (pp) {
+      var n = add({ t: first(pp.name), sub: pp.role || '', k: 'person', r: 24, c: pal.rose, q: 'What does ' + first(pp.name) + ' feel about me?' });
+      var as = Object.keys(byPerson[pp.name] || {}); if (as.length) as.forEach(function (a) { if (areaNode[a]) link(areaNode[a], n, 90); }); else link(me, n, 170);
+    });
+    (P.goals || []).filter(function (g) { return !g.archived; }).slice(0, 5).forEach(function (g) {
+      var a = TOPIC_AREA[g.topic] || 'self', n = add({ t: g.text.length > 26 ? g.text.slice(0, 24) + '…' : g.text, k: 'goal', r: 20, c: pal[AREA_COL[a]] || pal.sky, q: 'How do I get to this: ' + g.text + '?' });
+      link(areaNode[a] || me, n, 100);
+    });
+    var dlg = document.createElement('div'); dlg.className = 'ymap'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-label', 'Your map');
+    dlg.innerHTML = '<div class="ym-top"><h2>Your map</h2><button type="button" class="ym-x" aria-label="Close">Close</button></div><p class="ym-p">Everything I know about you. It grows every time you ask. Tap anything to ask about it.</p><svg class="ym-svg"></svg>';
+    document.body.appendChild(dlg); document.body.classList.add('mapopen');
+    var svg = dlg.querySelector('svg'), W = svg.clientWidth, H = svg.clientHeight, NS = 'http://www.w3.org/2000/svg';
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    N.forEach(function (n, i) { var a = i * 2.39996, rr = n === me ? 0 : 60 + i * 9; n.x = W / 2 + Math.cos(a) * rr; n.y = H / 2 + Math.sin(a) * rr; });
+    var lines = L.map(function (l) { var e = document.createElementNS(NS, 'line'); e.setAttribute('class', 'ym-l'); svg.appendChild(e); return e; });
+    var defs = document.createElementNS(NS, 'defs'); defs.innerHTML = '<radialGradient id="ymg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="ymglow"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'; svg.appendChild(defs);
+    var gs = N.map(function (n) {
+      var g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'ym-n ym-' + n.k); g.style.setProperty('--c', n.c); g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', n.t + (n.sub ? ', ' + n.sub : ''));
+      g.innerHTML = '<circle class="ym-glow" r="' + (n.r * 2.2) + '" fill="url(#ymglow)"/><circle class="ym-b" r="' + n.r + '"/><circle class="ym-h" r="' + n.r + '" fill="url(#ymg)"/>' +
+        '<text class="ym-t" y="' + (n === me ? 6 : n.r + 18) + '">' + esc(n.t) + '</text>' + (n.sub ? '<text class="ym-s" y="' + (n.r + 36) + '">' + esc(n.sub) + '</text>' : '');
+      svg.appendChild(g); return g;
+    });
+    // a small force layout: links pull to their length, everything pushes apart, you stay in the middle
+    var drag = null, moved = 0, alive = true, heat = 1;
+    function step() {
+      if (!alive) return;
+      for (var i = 0; i < N.length; i++) for (var j = i + 1; j < N.length; j++) { var a = N[i], b = N[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1, min = a.r + b.r + 34, f = d < min * 2.2 ? (min * 2.2 - d) / d * 0.04 : 0; a.vx -= dx * f; a.vy -= dy * f; b.vx += dx * f; b.vy += dy * f; }
+      L.forEach(function (l) { var dx = l.b.x - l.a.x, dy = l.b.y - l.a.y, d = Math.sqrt(dx * dx + dy * dy) || 1, f = (d - l.len) / d * 0.03; l.a.vx += dx * f; l.a.vy += dy * f; l.b.vx -= dx * f; l.b.vy -= dy * f; });
+      var t = performance.now() / 1000;
+      N.forEach(function (n, i) {
+        if (n === me) { n.x += (W / 2 - n.x) * 0.1; n.y += (H / 2 - n.y) * 0.1; n.vx = n.vy = 0; }
+        if (n === drag) return;
+        n.vx += Math.sin(t * 0.7 + i) * 0.02; n.vy += Math.cos(t * 0.6 + i * 1.3) * 0.02; // a slow drift so it breathes
+        n.vx *= 0.86; n.vy *= 0.86; n.x += n.vx * heat + n.vx * 0.2; n.y += n.vy * heat + n.vy * 0.2;
+        var mx = Math.max(n.r + 8, n.t.length * 4.3 + 6); n.x = Math.max(mx, Math.min(W - mx, n.x)); n.y = Math.max(n.r + 8, Math.min(H - n.r - 44, n.y));
+      });
+      heat = Math.max(0.15, heat * 0.995);
+      L.forEach(function (l, i) { lines[i].setAttribute('x1', l.a.x); lines[i].setAttribute('y1', l.a.y); lines[i].setAttribute('x2', l.b.x); lines[i].setAttribute('y2', l.b.y); });
+      N.forEach(function (n, i) { gs[i].setAttribute('transform', 'translate(' + n.x.toFixed(1) + ',' + n.y.toFixed(1) + ')'); });
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+    var close = function () { alive = false; dlg.classList.add('out'); document.body.classList.remove('mapopen'); setTimeout(function () { dlg.remove(); }, 350); };
+    dlg.querySelector('.ym-x').onclick = close;
+    var pt = function (e) { var r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
+    gs.forEach(function (g, i) {
+      var n = N[i];
+      g.addEventListener('pointerdown', function (e) { drag = n; moved = 0; g.setPointerCapture(e.pointerId); g.classList.add('held'); });
+      g.addEventListener('pointermove', function (e) { if (drag !== n) return; var p = pt(e); moved += Math.abs(p.x - n.x) + Math.abs(p.y - n.y); n.x = p.x; n.y = p.y; heat = 1; });
+      g.addEventListener('pointerup', function () { if (drag !== n) return; drag = null; g.classList.remove('held'); if (moved < 8 && n.q) { close(); leaveHome(); ask(n.q, n.q); } });
+      g.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && n.q) { e.preventDefault(); close(); leaveHome(); ask(n.q, n.q); } });
+    });
+    addEventListener('keydown', function esc1(e) { if (e.key === 'Escape') { close(); removeEventListener('keydown', esc1); } });
+  }
   function youCard(fresh) {
     var M = me(), C = chart(), lines = [];
     var t0 = M.top[0], t1 = M.top[1];
@@ -1480,6 +1554,7 @@
       $('menu').close(); var il = /iphone|ipad/i.test(navigator.userAgent) ? 'In Safari, tap the Share button, then “Add to Home Screen”. kismat opens like an app after that.' : 'In your browser’s menu, choose “Install app” or “Add to Home screen”.';
       kText(il, true); logMsg({ t: 'k', s: il }); toBottom(); return; }
     if (m === 'story') { $('menu').close(); story(true); return; }
+    if (m === 'map') { $('menu').close(); if (P.dob) youMap(); return; }
     if (m === 'theme') { var nx = { auto: 'dark', dark: 'light', light: 'auto' }[THEME] || 'auto'; setTheme(nx); return; }
     if (m === 'people') return startAddPerson();
     if (m === 'you') return ask('@you', 'Who am I, so far?');
