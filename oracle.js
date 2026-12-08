@@ -688,5 +688,44 @@
   }
   function cap0(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
 
-  window.PXOracle = { compose: compose, vedic: vedic, day: day, past: past, brief: brief, cached: cached, remember: remember, normalise: normalise, _fnv: fnv };
+  /* ================= you and them: two charts side by side ================= */
+  var GANA = 'DMRMDMDDRRMMDRDRDRRMMDRRMMD';
+  var GANA_IS = { D: 'gentle and giving', M: 'practical and human', R: 'fierce and independent' };
+  var ELEM = ['fire', 'earth', 'air', 'water'];
+  function lpOf(dob) { return red(String(dob).replace(/-/g, '').split('').reduce(function (a, c) { return a + +c; }, 0)); }
+  function sunOfDob(dob) { var q = String(dob).split('-').map(Number), m = q[1], d = q[2];
+    var T = [[1, 20, 'Capricorn'], [2, 19, 'Aquarius'], [3, 21, 'Pisces'], [4, 20, 'Aries'], [5, 21, 'Taurus'], [6, 21, 'Gemini'], [7, 23, 'Cancer'], [8, 23, 'Leo'], [9, 23, 'Virgo'], [10, 23, 'Libra'], [11, 22, 'Scorpio'], [12, 22, 'Sagittarius']];
+    for (var i = 0; i < T.length; i++) if (m < T[i][0] || (m === T[i][0] && d < T[i][1])) return T[i][2]; return 'Capricorn'; }
+  function pair(A, B, now, cardB) {
+    if (!SKY()) return null;
+    now = now || new Date();
+    var nm = String(B.name).split(' ')[0], sys = [], plus = [], minus = [];
+    var sa = SIGNS.indexOf(A.sun), sbN = sunOfDob(B.dob), sb = SIGNS.indexOf(sbN), rel = relation(sb, sa);
+    var REL = { conj: [1, 'You are both ' + sbN + ': you get each other fast, and you share the same blind spots.'], trine: [1.5, 'You are both ' + ELEM[sa % 4] + ' signs, ' + A.sun + ' and ' + sbN + ': it flows without trying.'],
+      sextile: [1, A.sun + ' and ' + sbN + ' feed each other: ' + ELEM[sa % 4] + ' and ' + ELEM[sb % 4] + '.'], opp: [0.5, A.sun + ' and ' + sbN + ' are opposites: a strong pull, and real tension.'],
+      square: [-1, A.sun + ' and ' + sbN + ' want different things at the same time; you’ll clash on pace.'], quiet: [-0.5, A.sun + ' and ' + sbN + ' speak different languages; it takes translating.'] };
+    sys.push({ name: 'Your signs', score: REL[rel][0], word: word(REL[rel][0]), line: REL[rel][1] });
+    var na = birthMoment(A), nb = birthMoment({ dob: B.dob, tob: B.tob || '' }), ka = Math.floor(sidMoon(na) / NSPAN) % 27, kb = Math.floor(sidMoon(nb) / NSPAN) % 27;
+    var ga = GANA[ka], gb = GANA[kb], gsc = ga === gb ? 1 : (ga + gb).indexOf('R') < 0 ? 0.5 : (ga + gb).indexOf('D') < 0 ? -0.5 : -1;
+    var t1 = ((kb - ka) % 27 + 27) % 27 % 9, t2 = ((ka - kb) % 27 + 27) % 27 % 9, good = function (t) { return TARA[t][2] > 0; };
+    var tsc = good(t1) && good(t2) ? 1 : good(t1) || good(t2) ? 0 : -1, vsc = gsc + tsc;
+    sys.push({ name: 'Vedic stars', score: vsc, word: word(vsc), line: 'Your birth star is ' + NAK[ka][0] + ', ' + nm + '’s is ' + NAK[kb][0] + '. ' +
+      (ga === gb ? 'You share a temperament: both ' + GANA_IS[ga] + '. ' : 'You are ' + GANA_IS[ga] + '; ' + nm + ' is ' + GANA_IS[gb] + '. ') +
+      (tsc > 0 ? 'Counted either way, each star is good for the other.' : tsc === 0 ? 'Counted one way your stars help each other; the other way, less so.' : 'Counted either way, your stars get in each other’s way.') });
+    var la = lpOf(A.dob), lb = lpOf(B.dob), g = function (x) { x = x === 11 ? 2 : x === 22 ? 4 : x; return [1, 5, 7].indexOf(x) >= 0 ? 0 : [2, 4, 8].indexOf(x) >= 0 ? 1 : 2; };
+    var pairS = [la, lb].sort().join('-'), nsc = /^(1-8|4-5|8-1|5-4)$/.test(pairS) ? -0.5 : g(la) === g(lb) ? 1 : 0;
+    var NUMW = { 0: 'free spirits who need room', 1: 'builders who need things settled', 2: 'feelers who need to be heard' };
+    sys.push({ name: 'Your numbers', score: nsc, word: word(nsc), line: 'Life paths ' + la + ' and ' + lb + '. ' + (nsc > 0 ? 'You are both ' + NUMW[g(la)] + '.' : nsc < 0 ? (pairS === '1-8' ? 'You both want to lead; take turns.' : 'One of you wants it steady, the other wants it new.') : 'Different needs; that can cover each other’s gaps.') });
+    if (cardB && window.PXTarot) { var tl = window.PXTarot.lean(cardB); sys.push({ name: 'Your card', score: tl, word: word(tl), line: window.PXTarot.title(cardB) + ': ' + String(window.PXTarot.meaning(cardB)).split(/[.;]/)[0].replace(/^Yes, /, '').toLowerCase() + '.' }); }
+    var go = sys.filter(function (x) { return x.word === 'Go'; }).length, wait = sys.filter(function (x) { return x.word === 'Wait'; }).length;
+    var verdict = go >= 3 || (go >= 2 && !wait) ? 'go' : wait >= 2 ? 'wait' : 'mixed';
+    // the next day both your stars are good: the day to talk
+    var best = null;
+    for (var i = 0; i < 14; i++) { var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 10), x1 = taraOf(ka, d), x2 = taraOf(kb, d), sc = TARA[x1][2] + TARA[x2][2] - i * 0.05;
+      if (TARA[x1][2] > 0 && TARA[x2][2] > 0 && (!best || sc > best.sc)) best = { sc: sc, date: d }; }
+    var when = best ? (best.date.toDateString() === now.toDateString() ? 'today' : best.date.toDateString() === addDays(now, 1).toDateString() ? 'tomorrow' : weekday(best.date) + ' ' + dayStr(best.date, now)) : '';
+    return { name: nm, sunB: sbN, verdict: verdict, agree: go + ' of ' + sys.length + ' say you fit' + (wait ? ', ' + wait + ' say it takes work' : ''), systems: sys, talk: when };
+  }
+
+  window.PXOracle = { compose: compose, vedic: vedic, day: day, past: past, pair: pair, brief: brief, cached: cached, remember: remember, normalise: normalise, _fnv: fnv };
 })();

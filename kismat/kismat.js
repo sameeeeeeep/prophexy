@@ -531,7 +531,8 @@
     if (ctx.kind === 'tarot' && ctx.topic) return [['When will it happen?', TOPICQ[ctx.topic] ? TOPICQ[ctx.topic][0][1] : 'When will things change for me?', 1], ['Which day to act?', 'Which day is best for ' + (TOPIC_NAME[ctx.topic] || 'it') + '?'], ['Three cards on love', '@spread:love'], ['Three cards on work', '@spread:career']];
     if (ctx.kind === 'tarot') return [['Three cards on love', '@spread:love', 1], ['Three cards on work', '@spread:career'], ['Three cards on money', '@spread:money'], ['Ask a question', '@focus']];
     if (ctx.kind === 'numbers') return [['What’s my year about?', 'What is this year about for me?', 1], ['When is my big year?', 'When is my next big money year?'], ['Who am I, really?', 'Who am I at my core?'], ['Draw a card', '@tarot']];
-    if (ctx.kind === 'people') return [['Add someone', '@addperson', 1]].concat((P.people || []).slice(0, 3).map(function (p) { return ['About ' + first(p.name), 'What should I know about ' + first(p.name) + ' right now?']; }));
+    if (ctx.kind === 'pair') return [['My week', '@week', 1], ['What does ' + ctx.person + ' feel?', 'What does ' + ctx.person + ' feel about me?'], ['Three cards on it', '@spread:love'], ['Add someone', '@addperson']];
+    if (ctx.kind === 'people') return [['Add someone', '@addperson', 1]].concat((P.people || []).slice(0, 3).map(function (p, i) { return ['You and ' + first(p.name), '@pair:' + i]; })).concat((P.people || []).slice(0, 3).map(function (p) { return ['About ' + first(p.name), 'What should I know about ' + first(p.name) + ' right now?']; }));
     if (ctx.kind === 'answer') {
       var base = (ctx.next || []).filter(function (c) { return !(c[1] === '@tob' && P.tob); })
         .concat((TOPICQ[ctx.topic] || TOPICQ.life).filter(function (c) { return !(ctx.qk === 'when' && /^When/.test(c[1])) && !(ctx.qk === 'day' && /^Which day/.test(c[1])); }).slice(0, 2));
@@ -589,6 +590,9 @@
         kText(rl, true); logMsg({ t: 'k', s: rl }); var gl = 'Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); done(); setChips(DEFAULTS, 'home'); }, 350); return; }
     if (v === '@skippast') { busy = false; LOG.pop(); thread.lastChild.remove(); var lbs = [].slice.call(document.querySelectorAll('.scene.past')).pop(); var f = lbs && lbs._after; if (lbs) lbs._after = null; if (f) f(); else ask('@today', 'What’s today like?'); return; }
     if (v === '@past') { setTimeout(function () { var l2 = lookBack(true); if (l2) logMsg({ t: 'past' }); else kText('I need a few more years of your life to look back on.', true); done(); }, 350); return; }
+    if (v.indexOf('@pair:') === 0) { var pi = +v.slice(6), pq = (P.people || [])[pi]; if (!pq) { busy = false; return; }
+      if (!pq.dob) { busy = false; pairIdx = pi; return goStep('pdob'); }
+      setTimeout(function () { pairCard(pi, true); logMsg({ t: 'pair', i: pi }); done(); }, 350); return; }
     if (v === '@week') { setTimeout(function () { weekCard(true); logMsg({ t: 'week', d: tk() }); done(); }, 350); return; }
     if (v.indexOf('@day:') === 0) { var dd5 = v.slice(5); setTimeout(function () { todayCard(true, new Date(dd5 + 'T12:00')); logMsg({ t: 'today', d: dd5, tomorrow: 1 }); done(); }, 350); return; }
     if (v === '@numbers') { setTimeout(function () { numbersCard(); logMsg({ t: 'numbers' }); done(); }, 350); return; }
@@ -601,6 +605,8 @@
     // typed shortcuts
     var n = O.normalise(v);
     if (/^(today|my day|how is today|whats today like|reading|todays reading)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@today', label || v); }
+    var pm = /\b(?:me and|you and|compatib\w* with|match with|fit with|how do i get on with|me n)\s+(\w+)/.exec(n) || /^(\w+) and me\b/.exec(n);
+    if (pm && personIdx(pm[1]) >= 0) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@pair:' + personIdx(pm[1]), label || v); }
     if (/\b(this week|my week|week ahead|next 7 days|best day this week)\b/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@week', label || v); }
     if (/^(tomorrow|how is tomorrow|whats tomorrow like)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@tomorrow', label || v); }
     if (/\b(draw|pull)\b.*\bcard\b|^tarot$|^(a )?card$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@tarot', label || v); }
@@ -630,6 +636,7 @@
     place: { pic: 'milky', ask: function () { return 'And where were you born?'; }, input: 'text', ph: 'City or town', chips: [['Skip', '']] },
     person: { pic: 'palm', ask: function () { return (P.people && P.people.length) ? 'Who else? Just a first name.' : 'Who matters most to you right now? Just a first name, and I’ll read them into your answers.'; }, input: 'text', ph: 'A first name', chips: [['Skip for now', '']] },
     role: { pic: 'palm', ask: function () { return 'Who is ' + pendingPerson + ' to you?'; }, input: 'text', ph: 'Or type it', chips: ROLES.map(function (r) { return [r, r.toLowerCase()]; }) },
+    pdob: { pic: 'palm', ask: function () { var pp = P.people[pairIdx]; return 'When was ' + first(pp.name) + ' born? The year matters most; a rough date still works.'; }, input: 'date', chips: [['I don’t know', '']] },
     more: { pic: 'incense', ask: function () { return 'Anyone else I should know about?'; }, input: 'none', chips: [['Add another', 'yes', 1], ['That’s everyone', 'no']] }
   };
   var step = null;
@@ -681,6 +688,12 @@
       if (!v) return; P.people = (P.people || []).concat([{ name: pendingPerson, role: v.toLowerCase().slice(0, 30) }]); pendingPerson = null; persist();
       meText(label || v); logMsg({ t: 'me', s: label || v });
       return P.onboarded ? doneAdding() : goStep('more');
+    }
+    if (k === 'pdob') {
+      var pp = P.people[pairIdx]; chipMode = 'chat'; step = null; P.step = null; setInput('text');
+      if (!v) { meText(label || 'I don’t know'); logMsg({ t: 'me', s: label || 'I don’t know' }); persist(); var nl = 'Then I can only read your side of it. Ask me anything about ' + first(pp.name) + ' and I’ll answer from your chart.'; kText(nl, true); logMsg({ t: 'k', s: nl }); setChips(DEFAULTS, 'home'); toBottom(); return; }
+      pp.dob = v; persist(); meText(label || v); logMsg({ t: 'me', s: label || v });
+      setTimeout(function () { pairCard(pairIdx, true); logMsg({ t: 'pair', i: pairIdx }); toBottom(); }, 350); return;
     }
     if (k === 'more') { meText(label); logMsg({ t: 'me', s: label }); return v === 'yes' ? goStep('person') : finish(); }
   }
@@ -739,6 +752,24 @@
     if (fresh) { stagger(d); chord([196, 246.94, 293.66], 0.04, 2); }
     toBottom(); return d;
   }
+  var pairIdx = 0;
+  // you and them: four systems read across two charts, ending in the day to talk
+  function pairCard(i, fresh) {
+    var pp = (P.people || [])[i]; if (!pp || !pp.dob) return null;
+    var C = chart(), ids = [C.pid, pp.name.toLowerCase(), pp.dob].join('|'), one = T.draw(O._fnv(ids + '|pair'), 1)[0];
+    var R = O.pair && O.pair(C, pp, new Date(), one); if (!R) return null;
+    var head = R.verdict === 'go' ? 'You and ' + R.name + ' fit.' : R.verdict === 'wait' ? 'You and ' + R.name + ': it takes work.' : 'You and ' + R.name + ': good, with effort.';
+    var html = '<div class="card"><div class="big">' + esc(head) + '</div>' +
+      '<div class="agree"><p><b>' + esc(R.agree) + '.</b></p><div class="sys">' + R.systems.map(function (x) { return '<div class="' + x.word.toLowerCase() + '"><span>' + esc(x.name) + '</span><b>' + (x.word === 'Wait' ? 'Work' : x.word === 'Go' ? 'Fit' : 'Mixed') + '</b></div>'; }).join('') + '</div></div>' +
+      R.systems.map(function (x) { return '<p><b>' + esc(x.name) + '.</b> ' + esc(x.line) + '</p>'; }).join('') +
+      (R.talk ? '<div class="move"><b>Talk ' + esc(R.talk) + ':</b> both your stars are good that day.</div>' : '') + '</div>';
+    var d = scene(T.img(one.card), html, { kind: 'pair', person: first(pp.name) }, 'tarot today' + (one.reversed ? ' rev' : '') + (fresh ? ' arrive' : ''));
+    if (fresh) { stagger(d); chord(R.verdict === 'wait' ? [220, 261.63, 329.63] : [261.63, 329.63, 392, 523.25], 0.045, 2.2); }
+    var said = head + ' ' + R.agree + '. ' + (R.talk ? 'Talk ' + R.talk + '.' : ''), hb = hearButton(d, said);
+    if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(said, hb); }, 900); }
+    return d;
+  }
+  function personIdx(name) { var n = String(name || '').toLowerCase(); return (P.people || []).findIndex(function (p) { return first(p.name).toLowerCase() === n; }); }
   function startAddPerson() { goStep('person'); }
   function doneAdding() {
     chipMode = 'chat'; step = null; P.step = null; persist(); setInput('text');
@@ -804,7 +835,7 @@
       say.type = keepType; say.value = ''; say.placeholder = keepType === 'text' && chipMode !== 'step' ? 'Ask anything…' : say.placeholder;
       if (!t) { if (chipMode === 'step') setInput(STEPS[step].input, STEPS[step].ph); return; }
       if (chipMode === 'step') {
-        if (step === 'dob') { var dv = spokenDate(t); if (!dv) { kText('I heard “' + t + '”. Say it like “21 July 1994”, or type it.', true); setInput('date'); return; } return answerStep(dv, dv); }
+        if (step === 'dob' || step === 'pdob') { var dv = spokenDate(t); if (!dv) { kText('I heard “' + t + '”. Say it like “21 July 1994”, or type it.', true); setInput('date'); return; } return answerStep(dv, dv); }
         if (step === 'tob') { var tv = spokenTime(t); return answerStep(tv, tv || 'I don’t know'); }
         if (STEPS[step].input === 'none') { var ch = (STEPS[step].chips || []).filter(function (c) { return t.toLowerCase().indexOf(c[0].toLowerCase().split(' ')[0]) >= 0; })[0]; if (ch) return answerStep(ch[1], ch[0]); return; }
         return answerStep(t, t);
@@ -913,6 +944,7 @@
       else if (m.t === 'today') todayCard(false, m.tomorrow ? new Date(m.d + 'T12:00') : (m.d === tk() ? undefined : new Date(m.d + 'T12:00')));
       else if (m.t === 'numbers') numbersCard();
       else if (m.t === 'past') lookBack(false);
+      else if (m.t === 'pair') pairCard(m.i, false);
       else if (m.t === 'week') { if (m.d === tk()) weekCard(false); }
       else if (m.t === 'people') peopleCard();
       else if (m.t === 'tarot') tarotCard(m.topic, m.d);
