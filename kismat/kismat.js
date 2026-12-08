@@ -32,7 +32,7 @@
   function first(n) { return String(n || '').trim().split(/\s+/)[0]; }
   function persist() { P.updated = Date.now(); save('kismat.profile', P); try { if (typeof syncSoon === 'function') syncSoon(); } catch (e) {} swProfile(); }
   // the morning notification is written by the service worker, which can't read localStorage: give it the chart
-  function swProfile() { try { if (window.caches && P.dob) caches.open('kismat-profile').then(function (c) { c.put('profile', new Response(JSON.stringify({ name: P.name, dob: P.dob, tob: P.tob || '', pid: pidOf(P) }))); }); } catch (e) {} }
+  function swProfile() { try { if (window.caches && P.dob) caches.open('kismat-profile').then(function (c) { c.put('profile', new Response(JSON.stringify({ name: P.name, dob: P.dob, tob: P.tob || '', pid: pidOf(P), rw: Object.keys(P.changes || {}).sort().slice(-40), goals: (P.goals || []).map(function (g) { var pl = PLAN[g.topic] || PLAN.life; return g.step < pl.length ? { topic: g.topic, next: pl[g.step] } : null; }).filter(Boolean) }))); }); } catch (e) {} }
   function logMsg(m) { LOG.push(m); if (LOG.length > 400) LOG = LOG.slice(-400); save('kismat.thread', LOG); }
 
   /* ================= the chart ================= */
@@ -162,6 +162,51 @@
     health: ['walk twenty minutes outside before dark', 'water before every coffee today', 'be in bed thirty minutes earlier tonight']
   };
   function changes() { return P.changes || (P.changes = {}); }
+  // the move is yours, not generic: your goal's next step, then one of your people, then the day's best hour
+  var AREA_TOPICS = { work: ['job', 'career', 'study', 'create', 'move'], money: ['money'], love: ['love', 'marriage', 'friends', 'family'], health: ['health'] };
+  var PERSON_MOVES = ['Tell {n} one specific thing you noticed about them this week', 'Ask {n} what is on their mind, and only listen', 'Make one plan with {n}, with a day on it'];
+  function personalMove(lo, R, C, key) {
+    var seed = O._fnv(C.pid + '|' + key + '|lift'), ts = AREA_TOPICS[lo.k] || [];
+    var g = (P.goals || []).filter(function (x) { var pl = PLAN[x.topic] || PLAN.life; return ts.indexOf(x.topic) > -1 && x.step < pl.length; })[0];
+    if (g) return { why: 'Step ' + (g.step + 1) + ' of your goal: ' + g.text.replace(/\.$/, '').replace(/^./, function (c) { return c.toLowerCase(); }) + '.', mv: goalStep(g), gid: g.id };
+    if (lo.k === 'love' && (P.people || []).length) { var pp = P.people[seed % P.people.length], n = first(pp.name); return { why: n + ' is where it moves.', mv: PERSON_MOVES[seed % 3].replace('{n}', n) }; }
+    return { why: 'Your best hour is ' + R.lucky.hour + ', the hour of ' + R.lucky.hourLord + '.', mv: (LIFT[lo.k] || LIFT.work)[seed % 3] + ', in that hour' };
+  }
+  // days in a row you changed your kismat, counting today if done, else up to yesterday
+  function rewriteStreak() { var c = changes(), d = new Date(), n = 0; if (!c[tk(d)]) d = new Date(d.getTime() - 864e5); while (c[tk(d)]) { n++; d = new Date(d.getTime() - 864e5); } return n; }
+  var WANT_CHANGE = /[?&]change=1/.test(location.search);
+  function doneLine(ch, stk) {
+    return '<b>You changed it.</b> <span>' + esc(ch.name) + ' ' + ch.from + ' → ' + ch.to + ' today. ' + (stk > 1 ? stk + ' days in a row.' : 'Your first rewrite.') + '</span>' +
+      '<button type="button" class="hear sharerw"><span>Share it</span></button>';
+  }
+  // the rewrite as a picture to send: your card, the area you lifted, the streak
+  function shareRewrite(Dr, btn) {
+    var ch = changes()[tk()]; if (!ch) return;
+    var W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'), stk = rewriteStreak();
+    var img = new Image(); img.src = T.img(Dr.one.card);
+    var lab = btn.querySelector('span'); lab.textContent = 'Making it…';
+    var draw = function () {
+      g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+      try { if (Dr.one.reversed) { g.save(); g.translate(230, 305); g.rotate(Math.PI); g.drawImage(img, -150, -225, 300, 450); g.restore(); } else g.drawImage(img, 80, 80, 300, 450); } catch (e) {}
+      g.fillStyle = '#8a8a8a'; g.font = '400 36px Geist, system-ui, sans-serif'; g.fillText(DAYS[Dr.dd.getDay()] + ' ' + Dr.dd.getDate() + ' ' + MONTHS[Dr.dd.getMonth()], 440, 130);
+      g.fillStyle = '#f4f1ea'; g.font = '700 76px Geist, system-ui, sans-serif'; g.fillText('I changed', 440, 250); g.fillText('my kismat.', 440, 340);
+      g.fillStyle = '#8a8a8a'; g.font = '400 40px Geist, system-ui, sans-serif'; g.fillText('The stars gave ' + ch.name.toLowerCase() + ' a ' + ch.from + '.', 440, 440);
+      g.fillStyle = '#f4f1ea'; g.font = '700 200px Geist, system-ui, sans-serif'; g.fillText(ch.name, 80, 720);
+      g.font = '700 240px Geist, system-ui, sans-serif'; g.fillStyle = '#8a8a8a'; g.fillText(String(ch.from), 80, 960);
+      g.fillStyle = '#f4f1ea'; g.fillText('→', 290, 960); g.fillStyle = '#d9a440'; g.fillText(String(ch.to), 620, 960);
+      g.font = '400 40px Geist, system-ui, sans-serif'; var y = 1060;
+      if (ch.mv) { g.fillStyle = '#8a8a8a'; var words = ('What I did: ' + ch.mv.replace(/^./, function (c) { return c.toLowerCase(); }).replace(/\byour\b/gi, 'my').replace(/\byou\b/gi, 'I') + '.').split(' '), line = ''; words.forEach(function (w) { var t = line ? line + ' ' + w : w; if (g.measureText(t).width > 920 && line) { g.fillText(line, 80, y); y += 50; line = w; } else line = t; }); g.fillText(line, 80, y); y += 50; }
+      g.fillStyle = '#f4f1ea'; g.font = '700 40px Geist, system-ui, sans-serif'; g.fillText(stk > 1 ? stk + ' days in a row.' : 'Day one.', 80, y + 10);
+      g.fillStyle = '#f4f1ea'; g.font = '700 44px Geist, system-ui, sans-serif'; g.fillText('kismat.chat', 80, H - 70);
+      cv.toBlob(function (blob) {
+        var f = new File([blob], 'kismat-rewrite-' + tk() + '.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], text: 'The stars said ' + ch.name.toLowerCase() + ' ' + ch.from + '. I made it ' + ch.to + '. kismat.chat' }).catch(function () {});
+        else { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = f.name; a.click(); }
+        lab.textContent = 'Share it';
+      }, 'image/png');
+    };
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () { if (img.complete && img.naturalWidth) draw(); else { img.onload = draw; img.onerror = draw; } });
+  }
   // today, in one screen: the line, what is weak, what to do and not do, and the move that changes it
   function todayCard(fresh, date) {
     var Dr = dayRead(date), C = Dr.C, dd = Dr.dd, one = Dr.one, R = Dr.R, head = Dr.head, key = tk(dd), isToday = key === tk();
@@ -177,11 +222,13 @@
         '<div class="m4">' + R.areas.map(function (x) { var v = ch && ch.k === x.k ? ch.to : x.score; return '<div data-k="' + x.k + '"><span>' + x.name + '</span><i style="--v:' + (v / 5) + ';--c:' + (AC[x.k] || 'var(--violet)') + '"></i><b>' + v + '</b></div>'; }).join('') + '</div>' +
         '<dl class="dd"><dt>Do</dt><dd>' + esc(cap(R.dos[0])) + '</dd><dt>Don’t</dt><dd>' + esc(cap(R.avoid[0])) + '</dd></dl>';
       if (isToday) {
-        var mv = (LIFT[lo.k] || LIFT.work)[O._fnv(C.pid + '|' + key + '|lift') % 3];
-        html += ch ? '<div class="change done"><b>You changed it.</b> <span>' + esc(ch.name) + ' ' + ch.from + ' → ' + ch.to + ' today.</span></div>' :
-          '<div class="change" data-k="' + lo.k + '" data-n="' + esc(lo.name) + '" data-s="' + lo.score + '"><button type="button" class="go">Change it: lift ' + esc(lo.name.toLowerCase()) + '</button>' +
-          '<div class="lift" hidden><p class="rule">' + esc(lo.name) + ' is at ' + lo.score + '. One move lifts it.</p><p class="mv">' + esc(cap(mv)) + ', today.</p>' +
-          '<div class="yn"><button type="button" data-v="1">I did it</button><button type="button" data-v="0">Not today</button></div></div></div>';
+        var pm = personalMove(lo, R, C, key), mv = pm.mv;
+        var stk = rewriteStreak();
+        html += ch ? '<div class="change done">' + doneLine(ch, stk) + '</div>' :
+          '<div class="change" data-k="' + lo.k + '" data-n="' + esc(lo.name) + '" data-s="' + lo.score + '" data-m="' + esc(mv) + '" data-g="' + (pm.gid || '') + '"><button type="button" class="go">Change it: lift ' + esc(lo.name.toLowerCase()) + '</button>' +
+          '<div class="lift" hidden><p class="rule">' + esc(lo.name) + ' is at ' + lo.score + '. ' + esc(pm.why) + '</p><p class="mv">' + esc(cap(mv)) + (/today|tonight|this week|every|days?\b/i.test(mv) ? '.' : ', today.') + '</p>' +
+          '<div class="yn"><button type="button" data-v="1">I did it</button><button type="button" data-v="0">Not today</button></div></div>' +
+          (stk ? '<p class="streak">Do it for day ' + (stk + 1) + ' in a row.</p>' : '') + '</div>';
       }
       var n = 0, bc = function (title, inner, cls) { return '<section class="bc' + (cls ? ' ' + cls : '') + '" style="--i:' + (n++) + '"><h3>' + title + '</h3>' + inner + '</section>'; };
       html += '<details class="whyall more"><summary>More about today</summary><div class="burst">' +
@@ -192,15 +239,18 @@
     html += '</div>';
     var dc = scene(T.img(one.card), html, { kind: 'today' }, 'tarot today' + (one.reversed ? ' rev' : '') + (fresh ? ' arrive' : ''));
     dc.classList.add('fold');
+    if (fresh && isToday && WANT_CHANGE) { WANT_CHANGE = false; setTimeout(function () { var g = dc.querySelector('.change .go'); if (g) g.click(); }, 900); }
     dc.addEventListener('click', function (ev) {
+      if (ev.target.closest('.sharerw')) { shareRewrite(Dr, ev.target.closest('.sharerw')); return; }
       var box = ev.target.closest('.change'); if (!box || box.classList.contains('done')) return;
       if (ev.target.closest('.go')) { box.querySelector('.lift').hidden = false; ev.target.closest('.go').hidden = true; tick(2); return; }
       var b = ev.target.closest('.yn button'); if (!b) return;
       if (b.getAttribute('data-v') !== '1') { box.innerHTML = '<div class="done"><span>Fine. It stays where the sky put it. Tomorrow is another go.</span></div>'; return; }
       var k = box.getAttribute('data-k'), from = +box.getAttribute('data-s'), to = Math.min(5, from + 1), name = box.getAttribute('data-n');
-      changes()[tk()] = { k: k, name: name, from: from, to: to }; P.changed = (P.changed || 0) + 1; persist();
+      changes()[tk()] = { k: k, name: name, from: from, to: to, mv: box.getAttribute('data-m') || '' };
+      var gg = goalById(box.getAttribute('data-g')); if (gg) { gg.step++; gg.done = (gg.done || []).concat([tk()]); gg.last = tk(); } P.changed = (P.changed || 0) + 1; persist();
       var m = dc.querySelector('.m4 [data-k="' + k + '"]'); if (m) { m.querySelector('i').style.setProperty('--v', to / 5); m.querySelector('b').textContent = to; m.classList.add('up'); }
-      box.classList.add('done'); box.innerHTML = '<b>You changed it.</b> <span>' + esc(name) + ' ' + from + ' → ' + to + ' today. ' + (P.changed > 1 ? 'That’s ' + P.changed + ' days you rewrote.' : 'Your first rewrite.') + '</span>';
+      box.classList.add('done'); box.innerHTML = doneLine(changes()[tk()], rewriteStreak()); swProfile();
       chord([261.63, 329.63, 392, 523.25], 0.05, 1.8); tick(4);
     });
     if (fresh) { stagger(dc); chord(R && R.verdict === 'wait' ? [220, 261.63, 329.63] : [293.66, 369.99, 440, 587.33], 0.035, 2); }
@@ -1326,7 +1376,7 @@
     } else showToday();
     // opened from the morning notification: show today even if it was seen already
     if (/[?&]today=1/.test(location.search)) { history.replaceState(null, '', location.pathname); if (todaySeen) setTimeout(function () { ask('@today', 'What’s today like?'); }, 600); }
-    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.kismat === 'today') ask('@today', 'What’s today like?'); });
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.kismat === 'today') { if (ev.data.change) WANT_CHANGE = true; ask('@today', 'What’s today like?'); } });
   } else {
     replay();
     var s0 = P.step && STEPS[P.step] ? P.step : 'name';

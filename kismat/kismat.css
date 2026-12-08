@@ -469,3 +469,7 @@ html{scroll-snap-type:y proximity;scroll-padding-top:calc(76px + env(safe-area-i
   .card .big.long{font-size:clamp(26px,7.4vw,34px)}
   .scene:has(.whys) .big{font-size:clamp(34px,10vw,44px)}
 }
+.change .streak{margin:4px 0 0;color:var(--mute);font-size:15px;text-align:center}
+.change.done{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.change.done .sharerw{margin-left:auto}
+.change .sharerw{background:var(--ink);color:var(--bg)}
