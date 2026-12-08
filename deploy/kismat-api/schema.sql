@@ -34,6 +34,10 @@ CREATE TABLE IF NOT EXISTS subs (
   tz_offset INTEGER,
   hour INTEGER,
   last_sent TEXT,
-  created INTEGER
+  created INTEGER,
+  ip TEXT
 );
 CREATE INDEX IF NOT EXISTS subs_hour ON subs(hour);
+
+-- added later; run once on databases made before the ip column existed:
+-- ALTER TABLE subs ADD COLUMN ip TEXT;

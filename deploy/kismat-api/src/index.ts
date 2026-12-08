@@ -15,6 +15,7 @@ const TRIES_PER_CODE = 5;
 // only the browsers' own push services: we never send requests to an address someone made up
 const PUSH_HOST = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)$/;
 const MAX_SUBS = 50_000;
+const SUBS_PER_IP_DAY = 5;
 const MAX_PROFILE = 512 * 1024;
 const enc = new TextEncoder();
 
@@ -196,13 +197,20 @@ async function subscribe(req: Request, env: Env): Promise<Response> {
   const tz = Number.isInteger(b.tzOffset) && Math.abs(b.tzOffset) <= 840 ? b.tzOffset : 0;
   const hour = b.hour === undefined ? 8 : Number(b.hour);
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw new HttpError(400, "bad-hour");
+  // new subscriptions: a few a day from any one address; when full, the oldest anonymous one makes room
+  const ipHash = await sha256Hex("ip|" + (req.headers.get("CF-Connecting-IP") || ""));
   const known = await env.DB.prepare("SELECT 1 FROM subs WHERE endpoint = ?").bind(endpoint.href).first();
-  if (!known) { const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM subs").first<{ n: number }>(); if ((n?.n ?? 0) >= MAX_SUBS) throw new HttpError(503, "full"); }
+  if (!known) {
+    const mine = await env.DB.prepare("SELECT COUNT(*) AS n FROM subs WHERE ip = ? AND created > ?").bind(ipHash, Date.now() - 864e5).first<{ n: number }>();
+    if ((mine?.n ?? 0) >= SUBS_PER_IP_DAY) throw new HttpError(429, "rate-limited");
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM subs").first<{ n: number }>();
+    if ((n?.n ?? 0) >= MAX_SUBS) await env.DB.prepare("DELETE FROM subs WHERE endpoint = (SELECT endpoint FROM subs WHERE user_id IS NULL ORDER BY created LIMIT 1)").run();
+  }
   const user = await sessionUser(req, env, false);
   await env.DB.prepare(
-    "INSERT INTO subs (endpoint, user_id, sub, tz_offset, hour, last_sent, created) VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6) " +
+    "INSERT INTO subs (endpoint, user_id, sub, tz_offset, hour, last_sent, created, ip) VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6, ?7) " +
     "ON CONFLICT(endpoint) DO UPDATE SET user_id = COALESCE(?2, subs.user_id), sub = ?3, tz_offset = ?4, hour = ?5",
-  ).bind(endpoint.href, user?.id ?? null, JSON.stringify(sub), tz, hour, Date.now()).run();
+  ).bind(endpoint.href, user?.id ?? null, JSON.stringify(sub), tz, hour, Date.now(), ipHash).run();
   return json({ ok: true });
 }
 
