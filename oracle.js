@@ -580,7 +580,19 @@
       line: 'The Moon is in ' + SIGNS[moonIdx] + (RELW[rel] ? ', ' + RELW[rel] + ' your ' + ctx.sun + ' Sun' : '') + (top ? '; ' + top[0] + ' is ' + RELW[top[1]] + ' it' : '') + '.' });
     // 2. vedic: the day's star counted from your birth star
     var vsc = V ? V.taraScore + (V.todayClass === 'sharp' || V.todayClass === 'fierce' ? -0.3 : 0) : 0;
-    if (V) sys.push({ k: 'vedic', name: 'Vedic stars', score: vsc, word: word(vsc), line: 'The Moon is in ' + V.todayName + '; from your birth star ' + V.birthName + ', that is ' + V.taraName + '.' });
+    // the minute the Moon leaves today's star, and what the next one is for you
+    var change = '';
+    if (V) {
+      var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 1), n0 = nakAt(t0), lo = t0, hi = null;
+      for (var m10 = 1; m10 <= 180 && !hi; m10++) { var tt = new Date(t0.getTime() + m10 * 6e5); if (nakAt(tt) !== n0) hi = tt; else lo = tt; }
+      if (hi) { while (hi - lo > 6e4) { var mid = new Date((lo.getTime() + hi.getTime()) / 2); if (nakAt(mid) === n0) lo = mid; else hi = mid; }
+        var nn = nakAt(hi), nt = ((nn - V.birthNak) % 27 + 27) % 27 % 9, same = hi.getDate() === now.getDate();
+        change = (hi.getHours() < 10 ? '0' : '') + hi.getHours() + ':' + (hi.getMinutes() < 10 ? '0' : '') + hi.getMinutes() + (same ? '' : ' tomorrow');
+        V.until = { at: change, nextName: NAK[nn][0], nextTara: TARA[nt][0], nextScore: TARA[nt][2], startNak: NAK[n0][0], startTara: TARA[((n0 - V.birthNak) % 27 + 27) % 27 % 9][0] }; }
+    }
+    var U = V && V.until;
+    if (V) sys.push({ k: 'vedic', name: 'Vedic stars', score: vsc, word: word(vsc), line: U && U.startNak !== V.todayName ? 'The Moon moved into ' + V.todayName + ' at ' + U.at + '; from your birth star ' + V.birthName + ', that is ' + V.taraName + '.' :
+      'The Moon is in ' + V.todayName + ' until ' + (U ? U.at : 'tonight') + '; from your birth star ' + V.birthName + ', that is ' + V.taraName + (U ? '. Then it moves into ' + U.nextName + ', ' + U.nextTara : '') + '.' });
     // 3. numbers: your personal day
     var pd = red(red(q[1]) + red(q[2]) + red(now.getFullYear()) + red(now.getMonth() + 1) + red(now.getDate())), nsc = PD_SCORE[pd] || 0;
     sys.push({ k: 'numbers', name: 'Your numbers', score: nsc, word: word(nsc), line: 'Personal day ' + pd + ', ' + PD_IS[pd] + '.' });
@@ -627,5 +639,54 @@
     return { date: now, verdict: verdict, total: total, agree: agree, systems: sys, areas: areas, lucky: lucky, dos: uniq(dos).slice(0, 3), avoid: uniq(avoid).slice(0, 4), pd: pd, vedic: V, phase: ph[0] };
   }
 
-  window.PXOracle = { compose: compose, vedic: vedic, day: day, brief: brief, cached: cached, remember: remember, normalise: normalise, _fnv: fnv };
+  /* ================= the look back: years that should have turned your life, so you can check us ================= */
+  var PAST_IS = {
+    'Saturn|0': ['Saturn came back to where it was when you were born', 'a reckoning. You had to grow up fast: more responsibility, a harder job, or something you had outgrown fell away'],
+    'Saturn|180': ['Saturn stood opposite its place at your birth', 'pushback from outside. Someone or something tested you hard, and you found out what you would stand for'],
+    'Saturn|90': ['Saturn squared its place at your birth', 'pressure. A wall at work or at home that you had to climb, slowly'],
+    'Jupiter|0': ['Jupiter came back to where it was when you were born', 'an opening. A new place, a new teacher, or an offer that made your life bigger'],
+    'Rahu|0': ['the Moon’s nodes came back to their place at your birth', 'a change of direction. You turned toward something that felt more like you'],
+    dasha: ['a new planetary period began for you', ''] };
+  function past(ctx, now) {
+    var S = SKY(); if (!S) return [];
+    now = now || new Date();
+    var b = birthMoment(ctx), by = b.getFullYear(), out = [];
+    var natal = { Saturn: S.lonOf('Saturn', b), Jupiter: S.lonOf('Jupiter', b), Rahu: S.lonOf('Rahu', b) };
+    var seen = {};
+    for (var t = new Date(by + 6, b.getMonth(), 1); t < now; t = new Date(t.getFullYear(), t.getMonth() + 1, 1)) {
+      ['Saturn', 'Jupiter', 'Rahu'].forEach(function (pl) {
+        var d = ((S.lonOf(pl, t) - natal[pl]) % 360 + 360) % 360;
+        [0, 90, 180, 270].forEach(function (ang) {
+          if (pl !== 'Saturn' && ang) return;
+          var off = Math.min(Math.abs(d - ang), 360 - Math.abs(d - ang)); if (off > 2.5) return;
+          var key = pl + '|' + (ang === 270 ? 90 : ang), last = seen[key];
+          if (last && t.getFullYear() - last < 4) return;
+          seen[key] = t.getFullYear();
+          out.push({ key: key, year: t.getFullYear(), w: pl === 'Saturn' ? (ang === 0 ? 5 : ang === 180 ? 4 : 3) : pl === 'Rahu' ? 3.5 : 2.5 });
+        });
+      });
+    }
+    if (/^\d{1,2}:\d{2}/.test(ctx.tob || '')) {
+      var lon = sidMoon(b), bn = Math.floor(lon / NSPAN) % 27, k = bn % 9, frac = (lon % NSPAN) / NSPAN;
+      var st = new Date(b.getTime() - frac * DASHA[k][1] * 365.25 * 864e5);
+      for (var i = 0; i < 9; i++) { st = new Date(st.getTime() + DASHA[k][1] * 365.25 * 864e5); k = (k + 1) % 9; if (st > now) break;
+        if (st.getFullYear() - by >= 6) out.push({ key: 'dasha', year: st.getFullYear(), w: 4.5, lord: DASHA[k][0], is: DASHA[k][2] }); }
+    }
+    var q = String(ctx.dob).split('-').map(Number);
+    var pyOf = function (y) { return red(red(q[1]) + red(q[2]) + red(y)); };
+    out.forEach(function (e) { var age = e.year - by; e.age = age; e.sc = e.w + Math.max(0, 15 - (now.getFullYear() - e.year)) * 0.15 - (age < 16 ? 3 : 0) - (e.year >= now.getFullYear() ? 4 : 0); });
+    out.sort(function (a, c) { return c.sc - a.sc; });
+    var pick = [], years = {};
+    out.forEach(function (e) { if (pick.length < 3 && !years[e.year] && !years[e.year - 1] && !years[e.year + 1] && e.age >= 12 && e.year < now.getFullYear()) { pick.push(e); years[e.year] = 1; } });
+    return pick.sort(function (a, c) { return a.year - c.year; }).map(function (e) {
+      var P0 = PAST_IS[e.key], py = pyOf(e.year);
+      var why = e.key === 'dasha' ? 'Your ' + e.lord + ' period began, years of ' + e.is : cap0(P0[0]);
+      var felt = e.key === 'dasha' ? 'life started asking different things of you' : P0[1];
+      var num = py === 1 ? ' It was also a 1 year for you, a year of beginnings.' : py === 9 ? ' It was also a 9 year for you, a year of endings.' : '';
+      return { id: e.key + '|' + e.year, year: e.year, age: e.age, why: why + '.', felt: cap0(felt) + '.', num: num };
+    });
+  }
+  function cap0(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
+
+  window.PXOracle = { compose: compose, vedic: vedic, day: day, past: past, brief: brief, cached: cached, remember: remember, normalise: normalise, _fnv: fnv };
 })();

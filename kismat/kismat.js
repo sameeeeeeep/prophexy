@@ -120,7 +120,7 @@
     var r = 16, il = (1 - Math.cos(fr * 2 * Math.PI)) / 2, waxing = fr < 0.5, k = Math.abs(1 - 2 * il) * r, sweep = il > 0.5 ? 1 : 0;
     var right = waxing ? 1 : 0;
     var d = 'M17,1 A16,16 0 0,' + right + ' 17,33 A' + k.toFixed(1) + ',16 0 0,' + (right ^ (sweep ? 0 : 1) ? 1 : 0) + ' 17,1';
-    return '<svg class="moon" viewBox="0 0 34 34"><circle cx="17" cy="17" r="16" fill="#e8e8e8"/><path d="' + d + '" fill="#0a0a0a"/></svg>';
+    return '<svg class="moon" viewBox="0 0 34 34"><circle cx="17" cy="17" r="16" fill="var(--moonlit)"/><path d="' + d + '" fill="var(--moondark)"/></svg>';
   }
 
   var HEAD = {
@@ -139,16 +139,22 @@
   var DAYDO = { 1: 'start the thing you keep postponing', 2: 'reply instead of pushing', 3: 'post, call, or say it', 4: 'clear the boring task first', 5: 'take the unplanned option', 6: 'check on the person who never asks', 7: 'take an hour with no screen', 8: 'send the invoice or ask for the raise', 9: 'finish or end one thing', 11: 'act on the first instinct', 22: 'plan one size bigger' };
   var MOONSAYS = { Aries: 'tempers run quick', Taurus: 'comfort and money pull at you', Gemini: 'messages fly', Cancer: 'home and family pull you in', Leo: 'you want to be seen', Virgo: 'details and health ask for care', Libra: 'partners take the spotlight', Scorpio: 'feelings run deep and private', Sagittarius: 'you want space and a plan', Capricorn: 'work feels heavy but pays', Aquarius: 'friends and ideas lead', Pisces: 'you feel everything' };
 
-  // today, read by every system at once: your signs, the Vedic stars, your numbers, the Moon, your card
-  function todayCard(fresh, date) {
+  function dayRead(date) {
     var C = chart(date), seed = O._fnv(C.pid + '|' + C.day), dd = date || new Date();
     var one = (savedDraw(null, C.day) || T.draw(O._fnv(C.pid + '|' + C.day + '|tarot'), 1))[0];
     var R = O.day ? O.day(C, dd, one) : null;
     var h = HEAD[C.pd] || HEAD[5], head = R && R.verdict === 'wait' ? ['Hold back today.', 'Keep today small.', 'Not today. Soon.'][seed % 3] : h[seed % h.length];
+    return { C: C, dd: dd, one: one, R: R, head: head };
+  }
+  function record() { var r = P.record || {}, ks = Object.keys(r), right = ks.filter(function (k) { return r[k] >= 1; }).length; return { n: ks.length, right: right }; }
+  // today, read by every system at once: your signs, the Vedic stars, your numbers, the Moon, your card
+  function todayCard(fresh, date) {
+    var Dr = dayRead(date), C = Dr.C, dd = Dr.dd, one = Dr.one, R = Dr.R, head = Dr.head;
     var html = '<div class="card"><div class="dayhead">' + moonSVG(C.fr) + '<span>' + (date ? 'Tomorrow, ' : '') + DAYS[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()] + '</span></div>' +
       '<div class="big">' + esc(head) + '</div>';
     if (R) {
-      html += '<div class="agree"><p><b>' + esc(R.agree) + '.</b></p><div class="sys">' + R.systems.map(function (x) {
+      var rc = record();
+      html += '<div class="agree"><p><b>' + esc(R.agree) + '.</b>' + (rc.n >= 2 ? ' <span class="mute">Right or close on ' + rc.right + ' of your last ' + rc.n + ' days.</span>' : '') + '</p><div class="sys">' + R.systems.map(function (x) {
         return '<div class="' + x.word.toLowerCase() + '"><span>' + esc(x.name) + '</span><b>' + x.word + '</b></div>'; }).join('') + '</div></div>' +
         '<div class="why">' + R.systems.map(function (x) { return '<p><b>' + esc(x.name) + '.</b> ' + esc(x.line) + '</p>'; }).join('') + '</div>' +
         '<div class="areas">' + R.areas.map(function (a) { var pips = ''; for (var i = 1; i <= 5; i++) pips += '<i' + (i <= a.score ? ' class="on"' : '') + '></i>'; return '<div><span>' + a.name + '</span><span class="pips" aria-label="' + a.score + ' of 5">' + pips + '</span></div>'; }).join('') + '</div>' +
@@ -460,9 +466,11 @@
     study: [['When are results good?', 'When will I get good results?'], ['Which path?', 'Which field should I study?']],
     life: [['What’s my year about?', 'What is this year about for me?'], ['When is my big year?', 'When is my next big year?']]
   };
-  var DEFAULTS = [['What’s today like?', '@today', 1], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['My numbers', '@numbers'], ['Will this year be good?', 'Will this year be good for me?']];
+  var DEFAULTS = [['What’s today like?', '@today', 1], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['Will this year be good?', 'Will this year be good for me?'], ['Look back at my years', '@past'], ['My numbers', '@numbers']];
   function chipsFor(ctx) {
     if (!ctx) return DEFAULTS;
+    if (ctx.kind === 'past') return [['Show me today', '@skippast', 1]].concat(DEFAULTS.slice(1));
+    if (ctx.kind === 'check') return [['Spot on', '@rec:2', 1], ['Partly', '@rec:1'], ['Not really', '@rec:0']];
     if (ctx.kind === 'today') return [['Tomorrow?', '@tomorrow', 1], ['What to avoid today?', 'What should I avoid today?'], ['Draw a card', '@tarot'], ['Will today go well?', 'Will today go well?'], ['My numbers', '@numbers']];
     if (ctx.kind === 'tarot' && ctx.topic) return [['When will it happen?', TOPICQ[ctx.topic] ? TOPICQ[ctx.topic][0][1] : 'When will things change for me?', 1], ['Which day to act?', 'Which day is best for ' + (TOPIC_NAME[ctx.topic] || 'it') + '?'], ['Three cards on love', '@spread:love'], ['Three cards on work', '@spread:career']];
     if (ctx.kind === 'tarot') return [['Three cards on love', '@spread:love', 1], ['Three cards on work', '@spread:career'], ['Three cards on money', '@spread:money'], ['Ask a question', '@focus']];
@@ -520,6 +528,11 @@
     var done = function () { busy = false; toBottom(); if (queue.length) { var nx = queue.shift(); setTimeout(function () { ask(nx[0], nx[1]); }, 250); } };
     if (v === '@today') { setTimeout(function () { todayCard(true); logMsg({ t: 'today', d: tk() }); done(); }, 350); return; }
     if (v === '@tomorrow') { var tm = new Date(Date.now() + 864e5); setTimeout(function () { todayCard(true, tm); logMsg({ t: 'today', d: tk(tm), tomorrow: 1 }); done(); }, 350); return; }
+    if (v.indexOf('@rec:') === 0) { var sc = +v.slice(5); P.record = P.record || {}; P.record[P.checking || tk(new Date(Date.now() - 864e5))] = sc; P.checking = null; persist(); tick(sc + 1);
+      setTimeout(function () { var rc = record(), rl = (sc === 2 ? 'Good. ' : sc === 1 ? 'Close, then. ' : 'Noted; I’ll weigh that. ') + (rc.n > 1 ? 'Right or close on ' + rc.right + ' of ' + rc.n + ' days so far.' : 'I’ll keep count, so you can see how often your sky gets it right.');
+        kText(rl, true); logMsg({ t: 'k', s: rl }); var gl = 'Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); done(); setChips(DEFAULTS, 'home'); }, 350); return; }
+    if (v === '@skippast') { busy = false; LOG.pop(); thread.lastChild.remove(); var lbs = [].slice.call(document.querySelectorAll('.scene.past')).pop(); var f = lbs && lbs._after; if (lbs) lbs._after = null; if (f) f(); else ask('@today', 'What’s today like?'); return; }
+    if (v === '@past') { setTimeout(function () { var l2 = lookBack(true); if (l2) logMsg({ t: 'past' }); else kText('I need a few more years of your life to look back on.', true); done(); }, 350); return; }
     if (v === '@numbers') { setTimeout(function () { numbersCard(); logMsg({ t: 'numbers' }); done(); }, 350); return; }
     if (v.indexOf('@tarot') === 0 || v.indexOf('@spread') === 0) { var tp = v.split(':')[1] || ''; if (tp === 'work') tp = 'career';
       if (savedDraw(tp)) { setTimeout(function () { tarotCard(tp); var again = tp ? 'You drew these this week. The cards hold until next week.' : 'You already drew today’s card. It holds until tomorrow.'; kText(again, true); logMsg({ t: 'tarot', topic: tp, d: tk() }); logMsg({ t: 'k', s: again }); done(); }, 350); return; }
@@ -616,11 +629,12 @@
     P.onboarded = 1; P.step = null; step = null; persist();
     chipMode = 'chat'; setInput('text'); renderWho();
     var line = 'Here is your day, ' + first(P.name) + '. Then ask me anything: love, work, money, a person, a date.';
-    setTimeout(function () {
+    var showDay = function () {
       todayCard(true); logMsg({ t: 'today', d: tk() });
       setTimeout(function () { kText(line, true, { kind: 'home' }); logMsg({ t: 'k', s: line, ctx: { kind: 'home' } }); setChips(DEFAULTS, 'home'); toBottom(); }, 900);
       toBottom();
-    }, 400);
+    };
+    setTimeout(function () { var lb = lookBack(true); if (!lb) return showDay(); logMsg({ t: 'past' }); P.pastAsked = 1; persist(); lb._after = showDay; setChips([['Skip, show me today', '@skippast']], 'past'); }, 400);
   }
   var SIGN_N = { Aries: '01', Taurus: '02', Gemini: '03', Cancer: '04', Leo: '05', Virgo: '06', Libra: '07', Scorpio: '08', Sagittarius: '09', Capricorn: '10', Aquarius: '11', Pisces: '12' };
   function birthReveal(sg, lp, fresh) {
@@ -629,6 +643,41 @@
     var d = scene('art/zodiac/' + SIGN_N[sg] + '.jpg', html, { kind: 'home' }, 'tarot sign' + (fresh ? ' arrive' : ''));
     var im = d.querySelector('.pic img'); im.onerror = function () { im.onerror = null; im.src = picSrc('milky'); };
     if (fresh) { stagger(d); chord([196, 246.94, 293.66, 392], 0.05, 2.6); }
+    toBottom(); return d;
+  }
+  // the look back: three years from real cycles, for you to confirm. Belief is earned on the past first.
+  var SIGN_OF = function () { return chart().sun; };
+  function lookBack(fresh) {
+    var items = O.past ? O.past(chart(), new Date()) : []; if (!items.length) return null;
+    P.past = P.past || {};
+    var html = '<div class="card"><div class="big">Three years that shaped you.</div><p>Before I read your future, check me on your past.</p>' +
+      items.map(function (e) { var a = P.past[e.id];
+        return '<div class="yr' + (a != null ? ' done' : '') + '" data-id="' + esc(e.id) + '"><div class="y">' + e.year + '<span>you were ' + e.age + '</span></div>' +
+          '<p><b>' + esc(e.felt) + '</b> ' + esc(e.why) + esc(e.num) + '</p>' +
+          '<div class="yn"><button type="button" data-v="1"' + (a === 1 ? ' class="on"' : '') + '>Yes, that happened</button><button type="button" data-v="0"' + (a === 0 ? ' class="on"' : '') + '>Not really</button></div></div>'; }).join('') +
+      '<div class="tally"></div></div>';
+    var d = scene('art/zodiac/' + SIGN_N[SIGN_OF()] + '.jpg', html, { kind: 'past' }, 'tarot sign past' + (fresh ? ' arrive' : ''));
+    var im = d.querySelector('.pic img'); im.onerror = function () { im.onerror = null; im.src = picSrc('milky'); };
+    function tally(play) {
+      var got = items.filter(function (e) { return P.past[e.id] != null; }), yes = got.filter(function (e) { return P.past[e.id] === 1; }).length;
+      if (got.length < items.length) return false;
+      var line = yes === items.length ? 'All ' + items.length + '. Your chart reads you closely, so I’ll trust it with what comes next.' :
+        yes >= 2 ? yes + ' of ' + items.length + '. Your chart reads you well. I’ll lean on it.' :
+        yes === 1 ? 'One of ' + items.length + '. Some of what the sky pushed, you didn’t feel. I’ll weigh the timing more lightly for you.' :
+        'None of them. Then you’re steadier than your sky, and I’ll say less about timing and more about choices.';
+      d.querySelector('.tally').innerHTML = '<div class="move"><b>' + esc(line) + '</b></div>';
+      if (play) chord(yes >= 2 ? [261.63, 329.63, 392, 523.25] : [220, 261.63, 329.63], 0.05, 2.2);
+      return true;
+    }
+    d.addEventListener('click', function (ev) {
+      var b = ev.target.closest('.yn button'); if (!b) return;
+      var row = b.closest('.yr'), id = row.getAttribute('data-id'), v = +b.getAttribute('data-v');
+      P.past[id] = v; persist(); tick(v ? 4 : 1);
+      row.classList.add('done'); [].forEach.call(row.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
+      var was = d.dataset.done; if (tally(!was) && !was) { d.dataset.done = 1; if (d._after) { var f = d._after; d._after = null; setTimeout(f, 1400); } }
+    });
+    if (tally(false)) d.dataset.done = 1;
+    if (fresh) { stagger(d); chord([196, 246.94, 293.66], 0.04, 2); }
     toBottom(); return d;
   }
   function startAddPerson() { goStep('person'); }
@@ -757,11 +806,22 @@
 
   /* ================= menu ================= */
   function renderWho() { var w = $('who'); if (!P.onboarded) { w.hidden = true; return; } w.hidden = false; w.textContent = first(P.name); }
+  var THEME = localStorage.getItem('kismat.theme') || 'auto';
+  function setTheme(t) {
+    THEME = t; localStorage.setItem('kismat.theme', t);
+    if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
+    var b = document.querySelector('[data-m=theme]'); if (b) b.textContent = 'Look: ' + { auto: 'match my phone', dark: 'dark', light: 'light' }[t];
+  }
+  setTheme(THEME);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { setTheme(THEME); });
   $('menuBtn').onclick = $('who').onclick = function () { $('menuWho').textContent = P.onboarded ? first(P.name) : 'kismat'; $('menu').showModal(); };
   $('brand').onclick = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('menu').addEventListener('click', function (e) {
     var m = e.target && e.target.dataset && e.target.dataset.m; if (!m) { if (e.target === $('menu')) $('menu').close(); return; }
     $('menu').close();
+    if (m === 'theme') { var nx = { auto: 'dark', dark: 'light', light: 'auto' }[THEME] || 'auto'; setTheme(nx); return; }
     if (m === 'people') return startAddPerson();
     if (m === 'clear') { LOG = []; save('kismat.thread', LOG); location.reload(); return; }
     if (m === 'reset') { if (!confirm('Start over? This forgets who you are on this device.')) return; localStorage.removeItem('kismat.profile'); localStorage.removeItem('kismat.thread'); location.reload(); return; }
@@ -785,6 +845,7 @@
       else if (m.t === 'ask') scene(m.pic || 'trails', '<div class="big">' + esc(m.s) + '</div>');
       else if (m.t === 'today') todayCard(false, m.tomorrow ? new Date(m.d + 'T12:00') : (m.d === tk() ? undefined : new Date(m.d + 'T12:00')));
       else if (m.t === 'numbers') numbersCard();
+      else if (m.t === 'past') lookBack(false);
       else if (m.t === 'people') peopleCard();
       else if (m.t === 'tarot') tarotCard(m.topic, m.d);
       else if (m.t === 'ans') { var res = O.compose(chart(), m.q); var hit = res && O.cached(chart().pid, res.key); if (res) answerCard(res, hit && hit.text, hit && hit.src, false); }
@@ -802,8 +863,14 @@
     var last = LOG.length ? LOG[LOG.length - 1] : null;
     var todaySeen = LOG.some(function (m) { return m.t === 'today' && m.d === tk() && !m.tomorrow; });
     if (P.fromProphexy && !LOG.length) { var wl = 'Welcome to kismat, ' + first(P.name) + '. I brought over what you told Prophexy' + (P.people.length ? ', including ' + P.people.map(function (x) { return first(x.name); }).slice(0, 3).join(', ') : '') + '.'; kText(wl, true); logMsg({ t: 'k', s: wl }); delete P.fromProphexy; persist(); }
-    if (!todaySeen) { var gl = 'Good to see you, ' + first(P.name) + '. Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); }
-    setChips(DEFAULTS, 'home'); toBottom(false);
+    var yk = tk(new Date(Date.now() - 864e5)), sawY = LOG.some(function (m) { return m.t === 'today' && m.d === yk && !m.tomorrow; });
+    var showToday = function () { if (!todaySeen) { var gl = 'Good to see you, ' + first(P.name) + '. Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); } setChips(DEFAULTS, 'home'); toBottom(false); };
+    if (!P.pastAsked) { P.pastAsked = 1; persist(); var lb = lookBack(true); if (lb) { logMsg({ t: 'past' }); lb._after = showToday; setChips([['Skip, show me today', '@skippast']], 'past'); toBottom(false); } else showToday(); }
+    else if (!todaySeen && sawY && !(P.record && P.record[yk] != null)) {
+      var Y = dayRead(new Date(Date.now() - 864e5)), yl = 'Yesterday I said “' + Y.head.replace(/\.$/, '') + '”' + (Y.R ? ', and to avoid ' + Y.R.avoid[0].replace(/ \(Rahu Kaal\)$/, '') : '') + '. Did it go that way?';
+      kText(yl, true, { kind: 'check' }); logMsg({ t: 'k', s: yl, ctx: { kind: 'check' } }); P.checking = yk; persist();
+      setChips([['Spot on', '@rec:2'], ['Partly', '@rec:1'], ['Not really', '@rec:0']], 'check'); toBottom(false);
+    } else showToday();
   } else {
     replay();
     var s0 = P.step && STEPS[P.step] ? P.step : 'name';
