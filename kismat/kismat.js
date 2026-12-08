@@ -605,16 +605,35 @@
     if (cardBig) {
       var full = String(T.meaning(F.card)), restS = full.slice(full.indexOf(big.replace(/\.$/, '')) + big.replace(/\.$/, '').length).replace(/^[.;]\s*/, '').trim();
       var SW = { Cups: 'A Cups card, so this is about feelings', Wands: 'A Wands card, so this is about drive and work', Swords: 'A Swords card, so this is about words and choices', Pentacles: 'A Pentacles card, so this is about money and the body', Major: 'A major card, so this is bigger than one day' };
+      if (/love|marriage|breakup|friends|family|conflict|children/.test(rq.topic) || F.person) SW = { Cups: 'A Cups card: the feelings are real', Wands: 'A Wands card: there is spark and want here', Swords: 'A Swords card: thoughts and doubts are in the way', Pentacles: 'A Pentacles card: it shows in what they do, slowly, more than in words', Major: 'A major card: this matters more than it looks' };
       why = [(SW[F.card.card.suit] || 'Your card') + (F.card.reversed ? '. Reversed: it is there, but blocked.' : '.')];
       var ln = T.lean(F.card); cmove = restS || (ln > 0 ? 'Say yes to it' : ln < 0 ? 'Not now. Ask again in a week' : 'Give it a week before you decide');
     }
-    var html = '<div class="card">' + (rule ? '<p class="rule">' + esc(rule) + '</p>' : '') + '<div class="big' + (big.length > 40 ? ' long' : '') + '">' + esc(big) + '</div>' +
+    // question and answer in one picture: a block in the topic's colour with what you asked, the answer, and how often you have asked
+    var area = TOPIC_AREA[rq.topic] || 'self', col = AREA_COL[area] || 'sky';
+    var meEl = thread.lastElementChild; while (meEl && !meEl.classList.contains('me')) meEl = meEl.previousElementSibling;
+    var qText = meEl ? meEl.textContent : '';
+    if (meEl && !meEl.classList.contains('folded')) meEl.classList.add('folded');
+    if (fresh && res.memo == null) {
+      var prior = LOG.filter(function (m) { return m.t === 'me' && m.s && m.s.charAt(0) !== '@' && m.s !== qText && TOPIC_AREA[O.topicOf(m.s, P.people)] === area; }).length;
+      var pn = F.person && new RegExp('\\b' + first(F.person.name) + '\\b', 'i').test(qText) ? first(F.person.name) : '', pc = pn ? LOG.filter(function (m) { return m.t === 'me' && m.s && m.s !== qText && new RegExp('\\b' + pn + '\\b', 'i').test(m.s); }).length : 0;
+      var ORD = function (n) { return n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'); };
+      res.memo = pc ? 'Your ' + ORD(pc + 1) + ' question about ' + pn + '.' : prior ? 'Your ' + ORD(prior + 1) + ' question about ' + (AREA_NAME[area] || 'this').toLowerCase() + '.' : '';
+    }
+    // the move: your own goal in this area comes before a stock move (a drawn card keeps its own advice)
+    var goalMv = '';
+    if (!cmove && !text) { var gl = (P.goals || []).filter(function (g) { return !g.archived && (AREA_TOPICS[area] || []).indexOf(g.topic) >= 0; })[0];
+      if (gl) goalMv = goalStep(gl).replace(/\.$/, '') + '. Step ' + (gl.step + 1) + ' of your goal.'; }
+    var mvText = cmove || goalMv || res.move;
+    var pic = res.card && /^Your card/.test(rule) ? res.card.img : lord ? 'art/sky/' + lord.toLowerCase() + '.jpg?a=2' : res.card ? res.card.img : whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails');
+    var html = '<div class="card"><div class="qa c-' + col + '">' + (qText ? '<p class="qa-q">' + esc(qText) + '</p>' : '') +
+      '<img class="qa-pic' + (res.card && res.card.reversed && pic === res.card.img ? ' rev' : '') + '" src="' + picSrc(pic) + '" alt="">' +
+      '<div class="big' + (big.length > 40 ? ' long' : '') + '">' + esc(big) + '</div>' +
+      (rule ? '<p class="qa-rule">' + esc(rule) + '</p>' : '') + (res.memo ? '<p class="qa-memo">' + esc(res.memo) + '</p>' : '') + '</div>' +
       (whenish ? timeline(F) : '') + '<div class="whys">' + why.map(function (p) { return '<p class="why">' + esc(p) + '</p>'; }).join('') + '</div>' +
-      (!text && (cmove || res.move) ? '<div class="move"><b>' + esc(cap((cmove || res.move).replace(/\.$/, ''))) + '.</b></div>' : '') +
+      (!text && mvText ? '<div class="move"><b>' + esc(cap(mvText.replace(/\.$/, ''))) + '.</b></div>' : '') +
       (src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : '') + '</div>';
-    // the answer keeps the plate of the planet that rules the question (a drawn card keeps the card)
-    var pic = res.card ? res.card.img : lord ? 'art/sky/' + lord.toLowerCase() + '.jpg?a=2' : whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails');
-    var d = scene(pic, html, { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] }, (res.card ? 'tarot' + (res.card.reversed ? ' rev' : '') : lord ? 'plate' : '') + (fresh ? ' arrive' : ''));
+    var d = node('<div class="body">' + html + '</div>', 'scene qaS' + (fresh ? ' arrive' : ''), { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] });
     if (fresh) { stagger(d); verdictSound(res.tone); }
     var say1 = spoken(res, text), hb = hearButton(d, say1);
     if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(say1, hb); }, 900); }
@@ -835,13 +854,13 @@
     var res = O.compose(chart(), v);
     if (!res) { busy = false; return; }
     var hit = O.cached(chart().pid, res.key);
-    if (hit) { var c0 = consult(res, false, true); c0.done.then(function () { c0.remove(); answerCard(res, hit.text, hit.src, true); logMsg({ t: 'ans', q: v, key: res.key }); done(); }); return; }
+    if (hit) { var c0 = consult(res, false, true); c0.done.then(function () { c0.remove(); answerCard(res, hit.text, hit.src, true); logMsg({ t: 'ans', q: v, key: res.key, memo: res.memo || '' }); done(); }); return; }
     var cons = null;
     aiAvailable().then(function (ok) { cons = consult(res, ok); return Promise.all([ok ? aiWord(res) : null, cons.done]); }).then(function (both) {
       var t = both[0]; cons.remove();
       var entry = t ? { text: t, src: 'ai' } : { text: null, src: 'chart' };
       O.remember(chart().pid, res.key, entry);
-      answerCard(res, entry.text, entry.src, true); logMsg({ t: 'ans', q: v, key: res.key }); done();
+      answerCard(res, entry.text, entry.src, true); logMsg({ t: 'ans', q: v, key: res.key, memo: res.memo || '' }); done();
       if (!(P.people || []).length && !P.askedPeople && LOG.filter(function (m) { return m.t === 'ans'; }).length >= 2) { P.askedPeople = 1; persist(); setTimeout(function () { var pq = 'Can I ask you something? Is there someone this is really about? A first name is enough, and it stays between us.'; kText(pq, true); logMsg({ t: 'k', s: pq }); setChips([['Tell you about someone', '@addperson', 1], ['Not now', '@nopeople']], 'pq'); toBottom(); }, 2200); }
     });
   }
@@ -1459,7 +1478,7 @@
       else if (m.t === 'week') { if (m.d === tk()) weekCard(false); }
       else if (m.t === 'people') peopleBoard();
       else if (m.t === 'tarot') tarotCard(m.topic, m.d);
-      else if (m.t === 'ans') { var res = O.compose(chart(), m.q); var hit = res && O.cached(chart().pid, res.key); if (res) answerCard(res, hit && hit.text, hit && hit.src, false); }
+      else if (m.t === 'ans') { var res = O.compose(chart(), m.q); var hit = res && O.cached(chart().pid, res.key); if (res) { res.memo = m.memo || ''; answerCard(res, hit && hit.text, hit && hit.src, false); } }
     });
       }
   function hero() {

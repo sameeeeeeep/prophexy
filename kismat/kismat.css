@@ -520,3 +520,17 @@ body.home .composer{box-shadow:0 0 0 2px var(--ink)}
 body.home .systems{display:flex}
 .systems span{padding:8px 14px;border-radius:99px;font-weight:700;font-size:15px;color:#fff}
 .systems span{background:none!important;color:var(--ink)!important;box-shadow:inset 0 0 0 2px var(--c)}.systems .c-violet{--c:var(--violet)}.systems .c-gold{--c:var(--gold)}.systems .c-rose{--c:var(--rose)}
+
+/* an answer is one picture: your question, the answer, the plate, in the topic's colour */
+.scene.qaS{display:block;min-height:0}
+.qa{display:grid;grid-template-columns:1fr auto;column-gap:16px;align-items:start;padding:22px;border-radius:28px;color:#fff;margin-bottom:20px}
+.qa.c-gold{color:#0a0a0a}
+.qa-q{grid-column:1;font-size:18px;font-weight:700;opacity:.85;margin:0 0 14px}
+.qa-pic{grid-column:2;grid-row:1 / span 4;width:88px;height:132px;object-fit:cover;border-radius:12px;background:#000}
+.qa-pic.rev{transform:rotate(180deg)}
+.qa .big{grid-column:1;color:inherit;margin:0}
+.qa-rule{grid-column:1;margin:12px 0 0;opacity:.8;font-size:16px}
+.qa-memo{grid-column:1 / -1;margin:14px 0 0;padding-top:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.3);font-weight:700;font-size:15px}
+.qa.c-gold .qa-memo{box-shadow:inset 0 1px 0 rgba(0,0,0,.2)}
+.msg.me.folded{display:none}
+@media (max-width:760px){.qa{padding:18px;border-radius:24px}.qa-pic{width:72px;height:108px}.qa .big{font-size:clamp(30px,8.5vw,44px)}}
