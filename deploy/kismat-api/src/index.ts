@@ -197,14 +197,14 @@ async function subscribe(req: Request, env: Env): Promise<Response> {
   const tz = Number.isInteger(b.tzOffset) && Math.abs(b.tzOffset) <= 840 ? b.tzOffset : 0;
   const hour = b.hour === undefined ? 8 : Number(b.hour);
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw new HttpError(400, "bad-hour");
-  // new subscriptions: a few a day from any one address; when full, the oldest anonymous one makes room
-  const ipHash = await sha256Hex("ip|" + (req.headers.get("CF-Connecting-IP") || ""));
+  // new subscriptions: a few a day from any one network; past the cap, none
+  const ipHash = await ipKey(req, env);
   const known = await env.DB.prepare("SELECT 1 FROM subs WHERE endpoint = ?").bind(endpoint.href).first();
   if (!known) {
     const mine = await env.DB.prepare("SELECT COUNT(*) AS n FROM subs WHERE ip = ? AND created > ?").bind(ipHash, Date.now() - 864e5).first<{ n: number }>();
     if ((mine?.n ?? 0) >= SUBS_PER_IP_DAY) throw new HttpError(429, "rate-limited");
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM subs").first<{ n: number }>();
-    if ((n?.n ?? 0) >= MAX_SUBS) await env.DB.prepare("DELETE FROM subs WHERE endpoint = (SELECT endpoint FROM subs WHERE user_id IS NULL ORDER BY created LIMIT 1)").run();
+    if ((n?.n ?? 0) >= MAX_SUBS) throw new HttpError(503, "full");
   }
   const user = await sessionUser(req, env, false);
   await env.DB.prepare(
@@ -238,7 +238,16 @@ async function route(req: Request, env: Env): Promise<Response> {
   return json({ error: "not-found" }, 404);
 }
 
+// who is asking, for rate limits only: the network (IPv6 /64, IPv4 /24), keyed with a server secret and today's date,
+// so the stored value can't be turned back into an address and means nothing after a day
+async function ipKey(req: Request, env: Env): Promise<string> {
+  const ip = req.headers.get("CF-Connecting-IP") || "";
+  const net = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip.split(".").slice(0, 3).join(".");
+  return sha256Hex(env.VAPID_PRIVATE_JWK + "|" + new Date().toISOString().slice(0, 10) + "|" + net);
+}
+
 export async function runPushes(env: Env, nowMs = Date.now()): Promise<{ due: number; sent: number; removed: number; failed: number }> {
+  await env.DB.prepare("UPDATE subs SET ip = NULL WHERE ip IS NOT NULL AND created < ?").bind(nowMs - 864e5).run();
   const { results } = await env.DB.prepare("SELECT endpoint, tz_offset, hour, last_sent FROM subs")
     .all<{ endpoint: string; tz_offset: number; hour: number; last_sent: string | null }>();
   const stats = { due: 0, sent: 0, removed: 0, failed: 0 };
