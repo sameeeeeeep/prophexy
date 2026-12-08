@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900&family=Fragment+Mono&display=swap">
 <link rel="stylesheet" href="vision.css">
 <link rel="stylesheet" href="journey.css?v=1">
-<script>window.PX_GUIDED=true;document.documentElement.classList.add("guided");</script>
+<script>/* the full page (cards, deck, life) is the default; the guided journey is opt-in with ?guided=1 */
+window.PX_GUIDED=/[?&]guided=1\b/.test(location.search);if(window.PX_GUIDED)document.documentElement.classList.add("guided");</script>
 <style>
   :root{
     --void:#000; --ink:#f5f5fc; --dust:#dcdce4; --faint:#9c9ca8;
@@ -1989,7 +1990,7 @@
 </script>
 <script src="life.js?v=guided1"></script>
 <script src="journey-core.js?v=1"></script>
-<script src="journey.js?v=1" onerror="document.documentElement.classList.remove('guided')"></script>
+<script src="journey.js?v=2" onerror="document.documentElement.classList.remove('guided')"></script>
 <script type="module" src="vision.js?v=2"></script>
 <script src="deck.js"></script>
 <script>

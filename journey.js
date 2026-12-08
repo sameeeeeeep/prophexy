@@ -3,6 +3,7 @@
 'use strict';
 const PX=window.__PX,C=window.PXJourneyCore,bridge=window.__lifeGuide;
 const host=document.getElementById('journey');
+if(!window.PX_GUIDED){if(host)host.hidden=true;return;}
 if(!PX||!C||!host){document.documentElement.classList.remove('guided');return;}
 if(!PX.pid){host.hidden=true;return;}
 const key='prophexy.journey.v1::'+PX.pid, day=PX.tk();
@@ -103,7 +104,7 @@ function action(a){
   if(a==='review'){if(!draft.focus)return message('Choose a focus for this reading.');if(!C.timing(draft))return message('Choose a future time, or leave the time open.');return goto('review');}
   if(a==='generate')return generate();
   if(a==='fallback'){request++;busy=false;const r=C.fallback(draft);bridge?.apply(draft);state.result=r;state.input=JSON.parse(JSON.stringify(draft));state.day=day;state.revision=C.revision(draft);state.chat=[];state.commitment=null;legacy(r);goto('reading');message('A guided reflection is ready. It uses your answers without an AI connection.');return;}
-  if(a==='connect'||a==='local'){const btn=document.getElementById(a==='connect'?'srcSB':'srcDev');if(!btn||btn.disabled)return message(a==='connect'?'Switchboard is not available in this browser. Your guided reflection still works.':'An on-device assistant is not available in this browser.');btn.click();return message('Follow the connection prompt. When it is ready, choose Refresh from my answers.');}
+  if(a==='connect'||a==='local'){const sb=document.getElementById('srcSB'),btn=a==='connect'?(sb&&!sb.disabled?sb:document.getElementById('srcPL')):document.getElementById('srcDev');if(!btn||btn.disabled)return message(a==='connect'?'Switchboard is not available in this browser. Your guided reflection still works.':'An on-device assistant is not available in this browser.');btn.click();return message('Follow the connection prompt. When it is ready, choose Refresh from my answers.');}
   if(a==='smaller'){document.getElementById('jg-step').value='Spend two minutes writing one sentence about what I need next'+(draft.concern?' regarding: '+draft.concern:'.');return;}
   if(a==='commit'){
     const text=document.getElementById('jg-step').value.trim(),when=document.getElementById('jg-plan-time').value;
