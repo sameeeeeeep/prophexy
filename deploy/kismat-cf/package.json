@@ -1,0 +1,11 @@
+{
+  "name": "kismat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "sh build.sh && cf deploy ./dist"
+  },
+  "devDependencies": {
+    "cf": "^1.0.0-rc.9"
+  }
+}

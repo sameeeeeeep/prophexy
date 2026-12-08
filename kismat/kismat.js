@@ -1,0 +1,881 @@
+/* kismat.chat — one conversation with your chart.
+ * Everything happens in the thread: you sign up one question at a time from the same box, answers arrive as cards
+ * that fit the question (a verdict, a window on a timeline, today, your numbers, a drawn card, your people), and the
+ * suggestions above the box follow whatever part of the conversation you are looking at.
+ * Answers come from oracle.js (computed, stable: same question, same answer). Your Claude, if connected, only words
+ * the computed answer; the answer is cached either way, so asking again never changes it. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var load = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  var save = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full or private */ } };
+  var O = window.PXOracle, SKY = window.PXSky;
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var thread = $('thread'), chipsEl = $('chips'), say = $('say'), form = $('composer');
+
+  /* ================= who ================= */
+  var P = load('kismat.profile', null) || fromProphexy() || { step: 0, people: [] };
+  function fromProphexy() {
+    try {
+      var ppl = JSON.parse(localStorage.getItem('prophexy.people')) || [], id = localStorage.getItem('prophexy.activeId');
+      var me = ppl.find(function (x) { return x.id === id; }) || ppl[ppl.length - 1];
+      if (!me || !me.name || !/^\d{4}-\d{2}-\d{2}$/.test(me.dob || '')) return null;
+      var life = JSON.parse(localStorage.getItem('prophexy.life::' + me.id)) || {};
+      var people = (life.people || []).filter(function (x) { return x && x.name && !/^my /i.test(x.name); }).map(function (x) { return { name: x.name, role: x.role || '', vibe: x.vibe || '' }; });
+      return { name: me.name, dob: me.dob, tob: me.tob || '', place: me.place || '', people: people, onboarded: 1, fromProphexy: 1 };
+    } catch (e) { return null; }
+  }
+  var LOG = load('kismat.thread', []);
+  function pidOf(p) { return ((p.name || '') + '|' + (p.dob || '')).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28) || 'anon'; }
+  function first(n) { return String(n || '').trim().split(/\s+/)[0]; }
+  function persist() { save('kismat.profile', P); }
+  function logMsg(m) { LOG.push(m); if (LOG.length > 400) LOG = LOG.slice(-400); save('kismat.thread', LOG); }
+
+  /* ================= the chart ================= */
+  function red(n) { while (n > 9 && n !== 11 && n !== 22) n = String(n).split('').reduce(function (a, c) { return a + +c; }, 0); return n; }
+  var SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
+  var GLYPH = { Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋', Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏', Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓' };
+  function sunSign(m, d) { var T = [[1, 20, 'Capricorn'], [2, 19, 'Aquarius'], [3, 21, 'Pisces'], [4, 20, 'Aries'], [5, 21, 'Taurus'], [6, 21, 'Gemini'], [7, 23, 'Cancer'], [8, 23, 'Leo'], [9, 23, 'Virgo'], [10, 23, 'Libra'], [11, 22, 'Scorpio'], [12, 22, 'Sagittarius']];
+    for (var i = 0; i < T.length; i++) if (m < T[i][0] || (m === T[i][0] && d < T[i][1])) return T[i][2]; return 'Capricorn'; }
+  function tk(d) { d = d || new Date(); var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function chart(date) {
+    date = date || new Date();
+    var q = P.dob.split('-').map(Number);
+    var pd = red(red(q[1]) + red(q[2]) + red(date.getFullYear()) + red(date.getMonth() + 1) + red(date.getDate()));
+    var lifePath = red(String(P.dob.replace(/-/g, '')).split('').reduce(function (a, c) { return a + +c; }, 0));
+    var py = red(red(q[1]) + red(q[2]) + red(date.getFullYear())), pm = red(py + red(date.getMonth() + 1));
+    var pos = SKY ? SKY.positions(date) : { Moon: 0, Sun: 0 };
+    var el = ((pos.Moon - pos.Sun) % 360 + 360) % 360, fr = el / 360, age = fr * 29.53;
+    var illum = Math.round((1 - Math.cos(el * Math.PI / 180)) / 2 * 100);
+    var phase = age < 1.85 ? 'New moon' : age < 5.54 ? 'Waxing crescent' : age < 9.23 ? 'First quarter' : age < 12.91 ? 'Waxing gibbous' : age < 16.61 ? 'Full moon' : age < 20.3 ? 'Waning gibbous' : age < 23.99 ? 'Last quarter' : age < 27.68 ? 'Waning crescent' : 'New moon';
+    var by = q[0] - ((q[1] < 2 || (q[1] === 2 && q[2] < 4)) ? 1 : 0);
+    var ANI = ['Rat', 'Ox', 'Tiger', 'Rabbit', 'Dragon', 'Snake', 'Horse', 'Goat', 'Monkey', 'Rooster', 'Dog', 'Pig'];
+    return { pid: pidOf(P), dob: P.dob, tob: P.tob || '', day: tk(date), now: date, pd: pd, lifePath: lifePath, py: py, pm: pm,
+      msign: SIGNS[Math.floor(pos.Moon / 30) % 12], phase: phase, illum: illum, waxing: fr < 0.5, fr: fr,
+      ruler: ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'][date.getDay()],
+      sun: sunSign(q[1], q[2]), animal: ANI[((by - 4) % 12 + 12) % 12], people: P.people || [] };
+  }
+
+  /* ================= the opening: a ring of real pictures around the headline (after Cosmos) ================= */
+  var PICS = [];
+  ['00', '01', '02', '06', '09', '10', '13', '16', '17', '18', '19', '21', '40', '63'].forEach(function (n) { PICS.push({ src: 'art/cards/' + n + '.jpg', ar: 360 / 241 }); });
+  for (var pi = 1; pi <= 14; pi++) PICS.push({ src: 'art/photos/' + (pi < 10 ? '0' : '') + pi + '.jpg', ar: 4 / 3 });
+  // interleave cards and photos
+  PICS = PICS.slice(0, 14).reduce(function (acc, c, i) { acc.push(c); if (PICS[14 + i]) acc.push(PICS[14 + i]); return acc; }, []);
+  function ring(host) {
+    var orbit = document.createElement('div'); orbit.className = 'orbit'; host.appendChild(orbit);
+    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var items = [];
+    PICS.forEach(function (p, i) {
+      var im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = p.src;
+      im.onerror = function () { im.remove(); items = items.filter(function (x) { return x.el !== im; }); };
+      orbit.appendChild(im);
+      items.push({ el: im, ar: p.ar, th: (i / PICS.length) * Math.PI * 2, y: ((i * 37) % 11 - 5) / 5 * 0.05, w: 0.8 + ((i * 53) % 7) / 14 });
+    });
+    var mx = 0, tx = 0, W, H;
+    function size() { W = host.clientWidth; H = host.clientHeight; }
+    size(); addEventListener('resize', size);
+    addEventListener('pointermove', function (e) { tx = e.clientX / innerWidth - 0.5; });
+    function frame(t) {
+      if (window.scrollY < H) {
+        mx += (tx - mx) * 0.04;
+        var rot = (still ? 0.4 : t * 0.00006) + window.scrollY * 0.0016 + mx * 0.5;
+        var R = W < 700 ? W * 1.02 : Math.max(Math.min(W * 0.74, 1200), 560), base = W < 700 ? 84 : 140, tilt = 1.0, sb = Math.sin(tilt), cb = Math.cos(tilt);
+        items.forEach(function (it) {
+          var a = it.th + rot, x = Math.cos(a), z = Math.sin(a), y = it.y;
+          var y2 = y * cb - z * sb, z2 = y * sb + z * cb, k = 1.7 / (2.5 - z2);
+          var w = base * it.w * k, h = w * it.ar;
+          it.el.style.width = w.toFixed(1) + 'px'; it.el.style.height = h.toFixed(1) + 'px';
+          it.el.style.transform = 'translate(' + (x * R * k - w / 2).toFixed(1) + 'px,' + (-y2 * (H * 0.46) * k - h / 2).toFixed(1) + 'px)';
+          it.el.style.zIndex = Math.round(z2 * 100) + 200;
+          
+        });
+      }
+      if (!still) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ================= rendering the thread ================= */
+  function node(html, cls, ctx) { var d = document.createElement('div'); d.className = 'msg ' + (cls || ''); d.innerHTML = html; if (ctx) d.dataset.ctx = JSON.stringify(ctx); thread.appendChild(d); watch(d); return d; }
+  function toBottom(smooth) { requestAnimationFrame(function () { window.scrollTo({ top: document.body.scrollHeight, behavior: smooth === false ? 'auto' : 'smooth' }); }); }
+
+  // a scene fills the screen: a picture on one side, the answer large on the other
+  var PH = { moon: '01', crescent: '02', palm: '03', candle: '04', astrolabe: '05', crystal: '06', light: '07', incense: '08', draw: '09', milky: '10', marigold: '11', diya: '12', hourglass: '13', trails: '14' };
+  var TOPIC_PIC = { love: 'marigold', marriage: 'marigold', breakup: 'candle', job: 'astrolabe', career: 'astrolabe', money: 'diya', move: 'milky', health: 'crystal', family: 'incense', study: 'light', life: 'trails' };
+  // each paragraph of a fresh card comes in one after another
+  function stagger(d) { [].forEach.call(d.querySelectorAll('.body p, .body .move, .body .months, .body .mlabels'), function (el, i) { el.style.setProperty('--i', i); }); }
+  function picSrc(k) { return k.indexOf('/') > -1 ? k : 'art/photos/' + (PH[k] || PH.trails) + '.jpg'; }
+  function scene(pic, inner, ctx, cls) {
+    return node('<figure class="pic"><img src="' + picSrc(pic) + '" alt="" decoding="async"></figure><div class="body">' + inner + '</div>', 'scene ' + (cls || ''), ctx);
+  }
+  function kText(text, fresh, ctx, lead) { return node(esc(text), 'k' + (lead ? ' lead' : ''), ctx); }
+  function meText(text) { return node(esc(text), 'me'); }
+  function typing() { return node('<span class="dots"><i></i><i></i><i></i></span>', 'k'); }
+
+  function moonSVG(fr) {
+    // lit fraction drawn as two arcs; fr 0..1 through the cycle
+    var r = 16, il = (1 - Math.cos(fr * 2 * Math.PI)) / 2, waxing = fr < 0.5, k = Math.abs(1 - 2 * il) * r, sweep = il > 0.5 ? 1 : 0;
+    var right = waxing ? 1 : 0;
+    var d = 'M17,1 A16,16 0 0,' + right + ' 17,33 A' + k.toFixed(1) + ',16 0 0,' + (right ^ (sweep ? 0 : 1) ? 1 : 0) + ' 17,1';
+    return '<svg class="moon" viewBox="0 0 34 34"><circle cx="17" cy="17" r="16" fill="var(--moonlit)"/><path d="' + d + '" fill="var(--moondark)"/></svg>';
+  }
+
+  var HEAD = {
+    1: ['Start the thing.', 'Today goes first.', 'Begin before you’re ready.'],
+    2: ['Let them come to you.', 'Today is a duet.', 'Wait one beat longer.'],
+    3: ['Say it out loud.', 'Today wants your voice.', 'Be seen a little.'],
+    4: ['Do the boring part.', 'Build one brick.', 'Today rewards the list.'],
+    5: ['Take the detour.', 'Something moves today.', 'Say yes to the change.'],
+    6: ['Someone needs you.', 'Home first today.', 'Love is the errand.'],
+    7: ['Go quiet and listen.', 'An hour alone fixes it.', 'Today is inward.'],
+    8: ['Ask for the money.', 'Today has power in it.', 'Name your price.'],
+    9: ['Finish something.', 'Let one thing go.', 'Close the loop.'],
+    11: ['Trust the first instinct.', 'You already know.', 'The hunch is right.'],
+    22: ['Think one size bigger.', 'Build for the decade.', 'Today lays a foundation.']
+  };
+  var DAYDO = { 1: 'start the thing you keep postponing', 2: 'reply instead of pushing', 3: 'post, call, or say it', 4: 'clear the boring task first', 5: 'take the unplanned option', 6: 'check on the person who never asks', 7: 'take an hour with no screen', 8: 'send the invoice or ask for the raise', 9: 'finish or end one thing', 11: 'act on the first instinct', 22: 'plan one size bigger' };
+  var MOONSAYS = { Aries: 'tempers run quick', Taurus: 'comfort and money pull at you', Gemini: 'messages fly', Cancer: 'home and family pull you in', Leo: 'you want to be seen', Virgo: 'details and health ask for care', Libra: 'partners take the spotlight', Scorpio: 'feelings run deep and private', Sagittarius: 'you want space and a plan', Capricorn: 'work feels heavy but pays', Aquarius: 'friends and ideas lead', Pisces: 'you feel everything' };
+
+  function dayRead(date) {
+    var C = chart(date), seed = O._fnv(C.pid + '|' + C.day), dd = date || new Date();
+    var one = (savedDraw(null, C.day) || T.draw(O._fnv(C.pid + '|' + C.day + '|tarot'), 1))[0];
+    var R = O.day ? O.day(C, dd, one) : null;
+    var h = HEAD[C.pd] || HEAD[5], head = R && R.verdict === 'wait' ? ['Hold back today.', 'Keep today small.', 'Not today. Soon.'][seed % 3] : h[seed % h.length];
+    return { C: C, dd: dd, one: one, R: R, head: head };
+  }
+  function record() { var r = P.record || {}, ks = Object.keys(r), right = ks.filter(function (k) { return r[k] >= 1; }).length; return { n: ks.length, right: right }; }
+  // today, read by every system at once: your signs, the Vedic stars, your numbers, the Moon, your card
+  function todayCard(fresh, date) {
+    var Dr = dayRead(date), C = Dr.C, dd = Dr.dd, one = Dr.one, R = Dr.R, head = Dr.head;
+    var html = '<div class="card"><div class="dayhead">' + moonSVG(C.fr) + '<span>' + (date ? 'Tomorrow, ' : '') + DAYS[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()] + '</span></div>' +
+      '<div class="big">' + esc(head) + '</div>';
+    if (R) {
+      var rc = record();
+      html += '<div class="agree"><p><b>' + esc(R.agree) + '.</b>' + (rc.n >= 2 ? ' <span class="mute">Right or close on ' + rc.right + ' of your last ' + rc.n + ' days.</span>' : '') + '</p><div class="sys">' + R.systems.map(function (x) {
+        return '<div class="' + x.word.toLowerCase() + '"><span>' + esc(x.name) + '</span><b>' + x.word + '</b></div>'; }).join('') + '</div></div>' +
+        '<div class="why">' + R.systems.map(function (x) { return '<p><b>' + esc(x.name) + '.</b> ' + esc(x.line) + '</p>'; }).join('') + '</div>' +
+        '<div class="areas">' + R.areas.map(function (a) { var pips = ''; for (var i = 1; i <= 5; i++) pips += '<i' + (i <= a.score ? ' class="on"' : '') + '></i>'; return '<div><span>' + a.name + '</span><span class="pips" aria-label="' + a.score + ' of 5">' + pips + '</span></div>'; }).join('') + '</div>' +
+        '<div class="lucky">' +
+          '<div><span>Wear</span><b><i class="sw" style="background:' + R.lucky.hex + '"></i>' + esc(R.lucky.colour) + '</b></div>' +
+          '<div><span>Number</span><b>' + R.lucky.number + '</b></div>' +
+          '<div><span>Best hour</span><b>' + esc(R.lucky.hour) + '</b></div>' +
+          '<div><span>Your stone</span><b>' + esc(cap(R.lucky.stone)) + '</b></div>' +
+          '<div><span>Rahu Kaal</span><b>' + esc(R.lucky.rahu) + '</b></div>' +
+          '<div><span>Don’t travel</span><b>' + esc(cap(R.lucky.noTravel)) + '</b></div>' +
+        '</div>' +
+        '<div class="todo"><div><b>Do</b><ul>' + R.dos.map(function (x) { return '<li>' + esc(cap(x)) + '</li>'; }).join('') + '</ul></div>' +
+        '<div><b>Avoid</b><ul>' + R.avoid.map(function (x) { return '<li>' + esc(cap(x)) + '</li>'; }).join('') + '</ul></div></div>';
+    } else html += '<p>The Moon is a ' + esc(C.phase.toLowerCase()) + ' in ' + esc(C.msign) + ', so ' + esc(MOONSAYS[C.msign] || 'the day turns inward') + '.</p>';
+    html += '<div class="move"><b>Best hour:</b> ' + (R ? esc(R.lucky.hour) + ', the hour of ' + R.lucky.hourLord + ', for ' + esc(R.lucky.hourFor) : esc(DAYDO[C.pd] || 'keep it simple')) + '.</div></div>';
+    var dc = scene(T.img(one.card), html, { kind: 'today' }, 'tarot today' + (one.reversed ? ' rev' : '') + (fresh ? ' arrive' : ''));
+    if (fresh) { stagger(dc); chord(R && R.verdict === 'wait' ? [220, 261.63, 329.63] : [293.66, 369.99, 440, 587.33], 0.035, 2); }
+    var tdText = R ? [head, R.agree + '.', 'Do: ' + R.dos.slice(0, 2).join(', and ') + '.', 'Avoid ' + R.avoid[0] + '.', 'Wear ' + R.lucky.colour.toLowerCase() + '. Your number is ' + R.lucky.number + '.'].join(' ') : head;
+    var hb3 = hearButton(dc, tdText);
+    if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(tdText, hb3); }, 900); }
+    return dc;
+  }
+  function cap(x) { return String(x).charAt(0).toUpperCase() + String(x).slice(1); }
+
+  var NUMS = { 1: ['The starter', 'You go first; waiting drains you.'], 2: ['The partner', 'You see both sides and hold people together.'], 3: ['The voice', 'You are meant to be heard; silence costs you.'], 4: ['The builder', 'You make things that last, slowly.'], 5: ['The mover', 'You need change the way others need rest.'], 6: ['The carer', 'Love and home are your work.'], 7: ['The seeker', 'You need quiet to know what you know.'], 8: ['The power', 'Money and authority come to you; use them.'], 9: ['The finisher', 'You end things so better ones can start.'], 11: ['The intuitive', 'Your hunches are data.'], 22: ['The master builder', 'You are here to build something big.'] };
+  function numbersCard() {
+    var C = chart();
+    function cell(n, h) { var x = NUMS[n] || ['', '']; return '<div class="num"><div class="big">' + n + '</div><div><b>' + h + '</b>, ' + esc(x[0].toLowerCase()) + '.</div><div class="mute">' + esc(x[1]) + '</div></div>'; }
+    return scene('light', '<div class="card"><div class="big">Your numbers</div><div class="nums">' + cell(C.lifePath, 'Life path') + cell(C.py, String(new Date().getFullYear())) + cell(C.pm, MONTHS[new Date().getMonth()]) + cell(C.pd, 'Today') + '</div></div>', { kind: 'numbers' });
+  }
+
+  var T = window.PXTarot;
+  var SPREAD_AT = ['What is going on', 'What is in the way', 'What to do'];
+  var TOPIC_NAME = { love: 'love', marriage: 'marriage', breakup: 'the ending', job: 'the job', career: 'your work', work: 'your work', money: 'money', move: 'the move', home: 'home', health: 'your health', study: 'your studies', family: 'family', friends: 'friends', conflict: 'the fight', self: 'you', life: 'your life' };
+  // draws you made are kept: a card of the day for the day, a spread for the week, so asking again shows the same cards
+  function drawKey(topic, day) { var C = chart(), d0 = day || C.day; return C.pid + '|' + (topic ? d0.slice(0, 8) + Math.ceil(+d0.slice(8, 10) / 7) + '|' + topic : d0); }
+  function savedDraw(topic, day) { var all = load('kismat.draws', {}); var x = all[drawKey(topic, day)]; return x ? x.map(function (y) { return { card: T.CARDS[y.n], reversed: !!y.r }; }) : null; }
+  function keepDraw(topic, draws) { var all = load('kismat.draws', {}); all[drawKey(topic)] = draws.map(function (x) { return { n: x.card.n, r: x.reversed ? 1 : 0 }; }); var ks = Object.keys(all); if (ks.length > 200) delete all[ks[0]]; save('kismat.draws', all); }
+
+  function tarotCard(topic, day, draws) {
+    draws = draws || savedDraw(topic, day);
+    if (!draws) { var C = chart(); draws = topic ? T.draw(O._fnv(drawKey(topic, day) + '|spread'), 3) : T.draw(O._fnv(C.pid + '|' + (day || C.day) + '|tarot'), 1); }
+    if (!topic) {
+      var one = draws[0];
+      var html = '<div class="card"><div class="big">' + esc(T.title(one)) + '</div><p>' + esc(T.meaning(one)) + '</p><p>Your card for today. Ask it something specific and I’ll lay out three.</p></div>';
+      return scene(T.img(one.card), html, { kind: 'tarot' }, 'tarot' + (one.reversed ? ' rev' : ''));
+    }
+    var three = draws;
+    var lean = three.reduce(function (a, x) { return a + T.lean(x); }, 0);
+    var sum = lean >= 1.5 ? 'The cards lean yes on ' : lean <= -1 ? 'The cards say not like this, not yet, on ' : 'The cards say it can go either way on ';
+    var html2 = '<div class="card"><div class="big">Three cards on ' + esc(TOPIC_NAME[topic] || topic) + '</div>' +
+      three.map(function (x, i) { return '<p><b>' + SPREAD_AT[i] + ': ' + esc(T.title(x)) + '.</b> ' + esc(T.meaning(x)) + '</p>'; }).join('') +
+      '<div class="move">' + esc(sum + (TOPIC_NAME[topic] || topic) + '. The last card is your move.') + '</div></div>';
+    var fig = '<figure class="pic spread">' + three.map(function (x) { return '<img class="' + (x.reversed ? 'rev' : '') + '" src="' + T.img(x.card) + '" alt="' + esc(T.title(x)) + '" decoding="async">'; }).join('') + '</figure>';
+    return node(fig + '<div class="body">' + html2 + '</div>', 'scene tarot', { kind: 'tarot', topic: topic });
+  }
+
+  /* ================= the draw: shuffle the whole deck, fan it out, pick your cards ================= */
+  var AC = null;
+  function audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; } return AC; }
+  // a riffle: a short run of filtered clicks, like cards falling into each other
+  function riffle() {
+    var ac = audio(); if (!ac) return;
+    var len = Math.floor(ac.sampleRate * 0.32), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) { var t = i / len, tick = Math.random() < 0.012 ? 1 : 0; d[i] = (Math.random() * 2 - 1) * (0.25 + tick * 2) * Math.pow(1 - t, 1.5); }
+    var src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.8; g.gain.value = 0.22;
+    src.buffer = buf; src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+  }
+  function flipSnd() {
+    var ac = audio(); if (!ac) return;
+    var o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(520, ac.currentTime); o.frequency.exponentialRampToValueAtTime(880, ac.currentTime + 0.12);
+    g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.06, ac.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.4);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.45);
+  }
+
+  function chord(freqs, vol, dur) {
+    var ac = audio(); if (!ac) return;
+    freqs.forEach(function (f, i) { var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.05; o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.05); });
+  }
+  function whoosh() {
+    var ac = audio(); if (!ac) return;
+    var len = Math.floor(ac.sampleRate * 0.7), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) { var t = i / len; d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t) * 0.5; }
+    var src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(400, ac.currentTime); f.frequency.exponentialRampToValueAtTime(3200, ac.currentTime + 0.6); g.gain.value = 0.25;
+    src.buffer = buf; src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+  }
+
+  var RIT = null;
+  function ritual(topic) {
+    var k = topic ? 3 : 1;
+    var order = T.draw(O._fnv(drawKey(topic) + '|deck|' + Date.now()), 78);
+    var slots = ''; for (var i = 0; i < k; i++) slots += '<div class="slot"><span>' + (topic ? SPREAD_AT[i] : 'Today') + '</span></div>';
+    var ask = topic ? 'Hold your question about ' + (TOPIC_NAME[topic] || topic) + ' in mind.' : 'Hold today in mind.';
+    var html = '<div class="card"><div class="big">' + esc(ask) + '</div><p class="hint">Shuffling the deck…</p>' +
+      (topic ? '<div class="picks">' + SPREAD_AT.map(function (t) { return '<p class="pk"><b>' + t + ':</b> <span>not picked yet</span></p>'; }).join('') + '</div>' : '') + '</div>';
+    var d = node('<figure class="pic deck"><div class="slots k' + k + '">' + slots + '</div><div class="wheel"></div><div class="reveal"><b></b></div></figure><div class="body">' + html + '</div>', 'scene ritual', null);
+    var wheel = d.querySelector('.wheel'), cards = [];
+    for (var j = 0; j < 78; j++) { var c = document.createElement('button'); c.type = 'button'; c.className = 'dcard'; c.setAttribute('aria-label', 'Card ' + (j + 1)); c.dataset.i = j; wheel.appendChild(c); cards.push({ el: c, th: j / 78 * Math.PI * 2, gone: false }); }
+    RIT = { topic: topic, k: k, el: d, order: order, cards: cards, picked: [], ready: false, busy: false, mode: 'pile', rot: 0, vel: 0, spread: 0 };
+    // drag the wheel to spin it; a tap on a card picks it
+    var down = null;
+    wheel.addEventListener('pointerdown', function (e) { if (!RIT || RIT.mode !== 'ring') return; down = { x: e.clientX, t: e.target, moved: 0, last: e.clientX }; });
+    addEventListener('pointermove', function (e) { if (!down || !RIT) return; var dx = e.clientX - down.last; down.last = e.clientX; down.moved += Math.abs(dx); RIT.vel = dx * 0.004; RIT.rot += dx * 0.004; });
+    addEventListener('pointerup', function () { if (!down || !RIT) return; var c = down.t.closest && down.t.closest('.dcard'); if (down.moved < 8 && c) pickCard(+c.dataset.i); down = null; });
+    chipMode = 'ritual'; setChips([['Shuffle again', '@shuffle']], 'ritual');
+    toBottom();
+    requestAnimationFrame(spin);
+    setTimeout(shuffle, 600);
+  }
+  // the wheel: every card on a tilted ring, nearer cards bigger and on top
+  function spin() {
+    var R = RIT; if (!R) return;
+    var fig = R.el.querySelector('.pic'), W = fig.clientWidth, H = fig.clientHeight, cw = W < 500 ? 46 : 70;
+    if (R.mode === 'ring') {
+      R.rot += R.vel; R.vel *= 0.96; if (Math.abs(R.vel) < 0.0025) R.vel = R.vel < 0 ? -0.0025 : 0.0025;
+      R.spread += (1 - R.spread) * 0.07;
+      var Rx = W * 0.42 * R.spread, cy = H * 0.7;
+      R.cards.forEach(function (c) {
+        if (c.gone) return;
+        var a = c.th + R.rot, x = Math.cos(a), z = Math.sin(a), sc = 0.62 + 0.38 * (z + 1) / 2;
+        c.el.style.transform = 'translate(' + (W / 2 + x * Rx - cw / 2).toFixed(1) + 'px,' + (cy + z * H * 0.13 * R.spread - cw * 0.75).toFixed(1) + 'px) scale(' + sc.toFixed(3) + ') rotate(' + (x * 12 * R.spread).toFixed(1) + 'deg)';
+        c.el.style.zIndex = Math.round(z * 100) + 100; c.el.style.opacity = (0.35 + 0.65 * (z + 1) / 2).toFixed(2);
+      });
+    }
+    requestAnimationFrame(spin);
+  }
+  function shuffle() {
+    var R = RIT; if (!R || R.busy || R.picked.length) return;
+    R.busy = true; R.ready = false; R.mode = 'pile'; R.spread = 0;
+    var fig = R.el.querySelector('.pic'), W = fig.clientWidth, H = fig.clientHeight, cw = W < 500 ? 46 : 70, n = R.cards.length;
+    var cx = W / 2 - cw / 2, cy = H * 0.7 - cw * 0.75;
+    R.el.querySelector('.hint').textContent = 'Shuffling the deck…';
+    function put(c, x, y, r, ms, ease) { c.el.style.transition = 'transform ' + ms + 'ms ' + (ease || 'cubic-bezier(.3,1,.4,1)') + ', opacity .3s'; c.el.style.opacity = 1; c.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + r.toFixed(1) + 'deg)'; }
+    // gather into one pile
+    R.cards.forEach(function (c, i) { put(c, cx + (i - n / 2) * 0.15, cy - i * 0.25, (i % 7 - 3) * 0.6, 450); c.el.style.zIndex = i; });
+    // cut into two halves, riffle them back together, three times
+    [600, 1350, 2100].forEach(function (t0, round) {
+      setTimeout(function () { R.cards.forEach(function (c, i) { var left = i % 2 === 0; put(c, cx + (left ? -1 : 1) * (W * 0.2 + Math.random() * 10), cy - i * 0.25 - 10, left ? -10 : 10, 280); }); }, t0);
+      setTimeout(function () { riffle(); R.cards.forEach(function (c, i) { setTimeout(function () { put(c, cx + (Math.random() - 0.5) * 6, cy - i * 0.25, (Math.random() - 0.5) * 8, 220, 'ease-in'); }, (i * 4) % 260); }); }, t0 + 330);
+    });
+    // and burst out into the wheel
+    setTimeout(function () {
+      whoosh();
+      R.cards.forEach(function (c) { c.el.style.transition = 'opacity .3s'; });
+      R.mode = 'ring'; R.vel = 0.09; R.rot = 0;
+      R.el.querySelector('.hint').textContent = R.k === 1 ? 'Spin the wheel if you like, then tap one card.' : 'Spin the wheel if you like, then tap three cards.';
+      R.busy = false; R.ready = true;
+    }, 3000);
+  }
+  function pickCard(i) {
+    var R = RIT; if (!R || !R.ready || R.picked.length >= R.k || R.flying) return;
+    var c = R.cards[i]; if (c.gone) return;
+    var draw = R.order[i], slot = R.el.querySelectorAll('.slot')[R.picked.length], fig = R.el.querySelector('.pic');
+    R.picked.push(draw); R.flying = true; if (R.picked.length === 1) setChips([], 'ritual3');
+    var fr = fig.getBoundingClientRect(), cr = c.el.getBoundingClientRect(), sr = slot.getBoundingClientRect();
+    var fly = document.createElement('div'); fly.className = 'fly';
+    fly.innerHTML = '<div class="in"><div class="bk"></div><div class="fc"><img src="' + T.img(draw.card) + '" alt="" class="' + (draw.reversed ? 'rev' : '') + '"></div></div>';
+    fly.style.cssText = 'left:' + (cr.left - fr.left) + 'px;top:' + (cr.top - fr.top) + 'px;width:' + cr.width + 'px;height:' + cr.height + 'px';
+    fig.appendChild(fly); c.gone = true; c.el.classList.add('gone'); R.vel += 0.05;
+    var bw = Math.min(fr.width * 0.46, (fr.height * 0.62) * 241 / 360), bh = bw * 360 / 241;
+    var rv = R.el.querySelector('.reveal'), rb = rv.querySelector('b');
+    function to(x, y, w, h) { fly.style.left = x + 'px'; fly.style.top = y + 'px'; fly.style.width = w + 'px'; fly.style.height = h + 'px'; }
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      // up to the middle, big
+      fly.classList.add('lift'); to((fr.width - bw) / 2, (fr.height - bh) / 2 - fr.height * 0.04, bw, bh); fig.classList.add('dim');
+      setTimeout(function () { fly.classList.add('open'); flipSnd(); chord(draw.reversed ? [220, 261.6, 329.6] : [261.6, 329.6, 392], 0.05, 1.6); rb.textContent = T.title(draw); rv.classList.add('on'); }, 650);
+      // then down into its place
+      setTimeout(function () { rv.classList.remove('on'); fig.classList.remove('dim'); fly.classList.remove('lift'); to(sr.left - fr.left, sr.top - fr.top, sr.width, sr.height); R.flying = false;
+        var pk = R.el.querySelectorAll('.pk')[R.picked.length - 1]; if (pk) pk.querySelector('span').textContent = T.title(draw) + '.';
+        if (R.picked.length === R.k) { R.ready = false; setTimeout(function () { chord([196, 293.7, 392, 493.9], 0.045, 2.4); finishRitual(); }, 1100); }
+      }, 2300);
+    }); });
+  }
+  function finishRitual() {
+    var R = RIT; RIT = null; if (!R) return;
+    keepDraw(R.topic, R.picked);
+    chipMode = 'chat';
+    R.el.remove();
+    var sp = tarotCard(R.topic, null, R.picked); sp.classList.add('arrive'); stagger(sp);
+    var spText = sp.querySelector('.body').innerText.replace(/\n+/g, '. ').replace(/\.\./g, '.');
+    var hb2 = hearButton(sp, spText); if (voiceTurn) { voiceTurn = false; setTimeout(function () { talk(spText, hb2); }, 800); }
+    logMsg({ t: 'tarot', topic: R.topic, d: tk() });
+    lastChipKey = ''; syncChips(); toBottom();
+  }
+
+  function peopleCard() {
+    var ppl = P.people || [];
+    if (!ppl.length) return kText('You haven’t told me about anyone yet. Tap “Add someone” and I’ll read them into your answers.', true, { kind: 'people' });
+    var html = '<div class="card"><div class="ppl">' + ppl.map(function (p) { return '<div class="pp"><i>' + esc(first(p.name).charAt(0).toUpperCase()) + '</i><div><b>' + esc(p.name) + '</b><span>' + esc(p.role || 'in my life') + '</span></div></div>'; }).join('') + '</div></div>';
+    return scene('palm', '<div class="big">Your people</div>' + html, { kind: 'people' });
+  }
+
+  // the months searched, each bar its real score for this question; the chosen one is black
+  function timeline(F) {
+    var w = F.window; if (!w || !w.months || !w.months.length) return '';
+    var ms = w.months, lo = Math.min.apply(null, ms.map(function (x) { return x.sc; })), hi = Math.max.apply(null, ms.map(function (x) { return x.sc; })), span = hi - lo || 1;
+    var bars = ms.map(function (x, i) { var hit = x.year === w.year && x.month === w.month; return '<i class="' + (hit ? 'hit' : '') + '" style="--i:' + i + ';height:' + Math.round(14 + (x.sc - lo) / span * 86) + '%" title="' + MONTHS[x.month] + ' ' + x.year + '"></i>'; }).join('');
+    var a0 = ms[0], a1 = ms[ms.length - 1];
+    return '<div class="months" style="grid-template-columns:repeat(' + ms.length + ',1fr)">' + bars + '</div><div class="mlabels"><span>' + MONTHS[a0.month].slice(0, 3) + ' ' + a0.year + '</span><span>' + MONTHS[a1.month].slice(0, 3) + ' ' + a1.year + '</span></div>';
+  }
+
+  function answerCard(res, text, src, fresh) {
+    var F = res.facts, rq = res.q, html = '<div class="card">';
+    var whenish = rq.kind === 'when' && F.when;
+    if (whenish) html += '<div class="big">' + esc(F.when.replace(/^this month, /, '').replace(/^./, function (c) { return c.toUpperCase(); })) + '</div>' + timeline(F);
+    else if (res.tone) html += '<div class="big">' + esc(res.head) + '</div>';
+    if (!whenish && !res.tone) html += res.head.length < 90 ? '<div class="big">' + esc(res.head) + '</div>' : '<p>' + esc(res.head) + '</p>';
+    if (text) html += '<p>' + esc(text) + '</p>';
+    else html += (res.paras || [res.body]).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    if (!text) html += '<div class="move"><b>Do this:</b> ' + esc(res.move) + '</div>';
+    if (src === 'ai') html += '<p class="mute">Worded by your Claude, from your chart.</p>';
+    html += '</div>';
+    var pic = res.card ? res.card.img : whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails');
+    var d = scene(pic, html, { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] }, (res.card ? 'tarot' + (res.card.reversed ? ' rev' : '') : '') + (fresh ? ' arrive' : ''));
+    if (fresh) { stagger(d); verdictSound(res.tone); }
+    var say1 = spoken(res, text), hb = hearButton(d, say1);
+    if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(say1, hb); }, 900); }
+        return d;
+  }
+
+  /* ================= working it out, in front of you: the real sky in 3D and each step as it is computed ================= */
+  function tick(i) { var ac = audio(); if (!ac) return; var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'sine'; o.frequency.value = [523.25, 587.33, 659.25, 783.99, 880, 987.77, 1046.5][i % 7];
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.4); }
+  function stepsFor(res, ai) {
+    var F = res.facts, V = F.V, out = [];
+    if (F.pSign && F.planet !== 'Moon') out.push(['Finding ' + F.planet, 'in ' + F.pSign + ' tonight', F.planet]);
+    if (V) out.push(['Your birth star', V.birthName]);
+    if (V) out.push(['Tonight’s Moon', V.todayName + ', ' + V.taraName, 'Moon']);
+    out.push(['Your ' + F.focusYear, 'a ' + F.fy + ' year']);
+    if (F.window) out.push(['Searching ' + (F.window.months ? F.window.months.length : 15) + ' months', F.when]);
+    if (F.V && F.V.dasha) out.push(['Your planetary period', F.V.dasha.lord + ', then ' + F.V.dasha.sub]);
+    if (F.card) out.push(['Drawing a card', window.PXTarot.title(F.card)]);
+    out.push([ai ? 'Your Claude is wording it' : 'Writing it down', '']);
+    return out;
+  }
+  function consult(res, ai, quick) {
+    var d = node('<figure class="pic sky3d"><img src="' + picSrc('milky') + '" alt=""></figure><div class="body"><div class="card"><div class="big">Reading your sky</div><div class="steps"></div></div></div>', 'scene consult', null);
+    toBottom();
+    var steps = stepsFor(res, ai), box = d.querySelector('.steps'), sky = null, gap = quick ? 260 : 520;
+    if (window.KSky && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      window.KSky.mount(d.querySelector('.pic'), { sun: res.facts.sun, date: new Date() }).then(function (k) { sky = k; var im = d.querySelector('.pic img'); if (im) im.remove(); if (dead) k.stop(); }).catch(function () { /* the photo stays */ });
+    }
+    var dead = false;
+    var doneP = new Promise(function (ok) {
+      steps.forEach(function (st, i) {
+        setTimeout(function () {
+          if (dead) return;
+          var prev = box.querySelector('p.now'); if (prev) prev.classList.remove('now');
+          var p = document.createElement('p'); p.className = 'now'; p.innerHTML = '<b>' + esc(st[0]) + '</b>' + (st[1] ? ' <span>' + esc(st[1]) + '</span>' : '');
+          box.appendChild(p); requestAnimationFrame(function () { p.classList.add('on'); }); tick(i);
+          if (st[2] && sky) sky.focus(st[2]);
+          if (i === steps.length - 1) setTimeout(ok, gap);
+        }, 500 + i * gap);
+      });
+    });
+    return { done: doneP, remove: function () { dead = true; if (sky) sky.stop(); d.remove(); } };
+  }
+  function verdictSound(tone) {
+    if (tone === 'yes') chord([261.63, 329.63, 392, 523.25], 0.045, 2.2);
+    else if (tone === 'no') chord([220, 261.63, 329.63, 440], 0.04, 2.2);
+    else chord([261.63, 349.23, 392, 523.25], 0.04, 2.2);
+  }
+
+  /* ================= your Claude (optional): words the computed answer, never changes it ================= */
+  var PL_KEY = 'phoneline:https://phoneline.dev:line', plLine = null;
+  function sbReady() {
+    if (!(window.claude && window.claude.isRelay)) return Promise.resolve(false);
+    return window.claude.request({ method: 'claude_permissions', params: {} }).then(function (p) { return !!(p && p.models && p.models.length); }, function () { return false; });
+  }
+  function plHas() { try { return !!localStorage.getItem(PL_KEY); } catch (e) { return false; } }
+  function plKit() {
+    if (window.PhoneLine) return Promise.resolve(window.PhoneLine);
+    return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = 'https://phoneline.dev/kit.js'; s.onload = function () { window.PhoneLine ? ok(window.PhoneLine) : bad(new Error('kit')); }; s.onerror = function () { bad(new Error('kit')); }; document.head.appendChild(s); });
+  }
+  function plGet() { return plKit().then(function (K) { if (!plLine) plLine = new K({ name: 'kismat', app: 'prophexy' }); return plLine; }); }
+  function systemFor() {
+    var C = chart();
+    return 'You are kismat, a warm, plain-spoken oracle. You are talking with ' + first(P.name) + ', born ' + P.dob + (P.tob ? ' at ' + P.tob : '') + (P.place ? ' in ' + P.place : '') +
+      '. Sun ' + C.sun + ', life path ' + C.lifePath + ', Chinese ' + C.animal + '.' + (P.people && P.people.length ? ' Their people: ' + P.people.map(function (p) { return p.name + ' (' + (p.role || '') + ')'; }).join(', ') + '. Use they/them for anyone unless told otherwise.' : '') +
+      ' Never change a computed verdict, window or move you are given; only word it.';
+  }
+  function aiWord(res) {
+    var prompt = O.brief(res), sys = systemFor(), timeout = new Promise(function (r) { setTimeout(function () { r(null); }, 45000); });
+    var job = sbReady().then(function (sb) {
+      if (sb) return window.claude.request({ method: 'claude_complete', params: { model: 'claude-sonnet-5', maxTokens: 300, max_tokens: 300, messages: [{ role: 'user', content: sys + '\n\n' + prompt }] } })
+        .then(function (o) { return o && (o.text || (o.content && o.content.map && o.content.map(function (b) { return b.text || ''; }).join(''))) || null; });
+      if (plHas()) return plGet().then(function (l) { return l.connect().then(function () { return l.run({ app: 'prophexy', system: sys, prompt: prompt, timeoutMs: 40000 }); }); }).then(function (r) { return r && r.text; });
+      return null;
+    }).catch(function () { return null; });
+    return Promise.race([job, timeout]).then(function (t) { t = t && String(t).trim(); return t && t.length > 20 ? t : null; });
+  }
+  function aiAvailable() { return sbReady().then(function (sb) { return sb || plHas(); }); }
+
+  /* ================= suggestions that follow the conversation ================= */
+  var TOPICQ = {
+    love: [['When will it happen?', 'When will I find love?'], ['What’s in the way?', 'What is blocking love for me?'], ['Will it last?', 'Will my next relationship last?']],
+    marriage: [['Who will it be?', 'Who will I marry?'], ['What’s in the way?', 'What is delaying my marriage?'], ['Will we be happy?', 'Will my marriage be happy?']],
+    breakup: [['Will they come back?', 'Will my ex come back?'], ['When does it stop hurting?', 'When will I move on?'], ['Should I reach out?', 'Should I contact my ex?']],
+    job: [['When does it change?', 'When will I get a new job?'], ['Ask for a raise?', 'Should I ask for a raise?'], ['Is this the right job?', 'Is my current job right for me?']],
+    career: [['When does it take off?', 'When will my career take off?'], ['Is this my path?', 'Is my current work my real path?'], ['Should I start my own?', 'Should I start my own business?']],
+    money: [['When does money come?', 'When will money come in?'], ['Should I invest now?', 'Should I invest this year?'], ['What drains my money?', 'Why does money leave me?']],
+    move: [['When should I move?', 'When should I move?'], ['Will I like it there?', 'Will I be happy after the move?']],
+    health: [['What should I watch?', 'What should I watch with my health?'], ['When do I feel better?', 'When will my health improve?']],
+    family: [['How do I fix it?', 'How do I fix things with my family?'], ['When does it ease?', 'When will things ease with my family?']],
+    study: [['When are results good?', 'When will I get good results?'], ['Which path?', 'Which field should I study?']],
+    life: [['What’s my year about?', 'What is this year about for me?'], ['When is my big year?', 'When is my next big year?']]
+  };
+  var DEFAULTS = [['What’s today like?', '@today', 1], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['Will this year be good?', 'Will this year be good for me?'], ['Look back at my years', '@past'], ['My numbers', '@numbers']];
+  function chipsFor(ctx) {
+    if (!ctx) return DEFAULTS;
+    if (ctx.kind === 'past') return [['Show me today', '@skippast', 1]].concat(DEFAULTS.slice(1));
+    if (ctx.kind === 'check') return [['Spot on', '@rec:2', 1], ['Partly', '@rec:1'], ['Not really', '@rec:0']];
+    if (ctx.kind === 'today') return [['Tomorrow?', '@tomorrow', 1], ['What to avoid today?', 'What should I avoid today?'], ['Draw a card', '@tarot'], ['Will today go well?', 'Will today go well?'], ['My numbers', '@numbers']];
+    if (ctx.kind === 'tarot' && ctx.topic) return [['When will it happen?', TOPICQ[ctx.topic] ? TOPICQ[ctx.topic][0][1] : 'When will things change for me?', 1], ['Which day to act?', 'Which day is best for ' + (TOPIC_NAME[ctx.topic] || 'it') + '?'], ['Three cards on love', '@spread:love'], ['Three cards on work', '@spread:career']];
+    if (ctx.kind === 'tarot') return [['Three cards on love', '@spread:love', 1], ['Three cards on work', '@spread:career'], ['Three cards on money', '@spread:money'], ['Ask a question', '@focus']];
+    if (ctx.kind === 'numbers') return [['What’s my year about?', 'What is this year about for me?', 1], ['When is my big year?', 'When is my next big money year?'], ['Who am I, really?', 'Who am I at my core?'], ['Draw a card', '@tarot']];
+    if (ctx.kind === 'people') return [['Add someone', '@addperson', 1]].concat((P.people || []).slice(0, 3).map(function (p) { return ['About ' + first(p.name), 'What should I know about ' + first(p.name) + ' right now?']; }));
+    if (ctx.kind === 'answer') {
+      var base = (ctx.next || []).filter(function (c) { return !(c[1] === '@tob' && P.tob); })
+        .concat((TOPICQ[ctx.topic] || TOPICQ.life).filter(function (c) { return !(ctx.qk === 'when' && /^When/.test(c[1])) && !(ctx.qk === 'day' && /^Which day/.test(c[1])); }).slice(0, 2));
+      if (!base.length && ctx.person) base.unshift(['What about ' + ctx.person + '?', 'What should I know about ' + ctx.person + ' right now?']);
+      return base.map(function (c, i) { return i === 0 ? [c[0], c[1], 1] : c; });
+    }
+    return DEFAULTS;
+  }
+  var chipMode = 'chat', lastChipKey = '';
+  function setChips(list, key) {
+    key = key || JSON.stringify(list);
+    if (key === lastChipKey) return; lastChipKey = key;
+    chipsEl.innerHTML = '';
+    list.forEach(function (c, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (c[2] ? ' prime' : ''); b.textContent = c[0];
+      b.onclick = function () { onChip(c); }; chipsEl.appendChild(b);
+    });
+  }
+  // the part of the thread you are looking at decides the suggestions: the last card whose top is above the middle
+  // of the screen (or the newest one, at the bottom)
+  var syncT = 0;
+  function syncChips() {
+    if (chipMode !== 'chat') return;
+    var els = thread.querySelectorAll('.msg[data-ctx]'); if (!els.length) return;
+    var mid = innerHeight * 0.55, best = null;
+    var atEnd = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 60;
+    if (atEnd) best = els[els.length - 1];
+    else for (var i = 0; i < els.length; i++) { if (els[i].getBoundingClientRect().top < mid) best = els[i]; else break; }
+    if (!best) return setChips(DEFAULTS, 'home');
+    try { setChips(chipsFor(JSON.parse(best.dataset.ctx))); } catch (x) { /* none */ }
+  }
+  addEventListener('scroll', function () { clearTimeout(syncT); syncT = setTimeout(syncChips, 90); }, { passive: true });
+  function watch() { clearTimeout(syncT); syncT = setTimeout(syncChips, 400); }
+
+  /* ================= talking ================= */
+  var busy = false;
+  function onChip(c) {
+    var v = c[1];
+    if (v === '@shuffle') return shuffle();
+    if (chipMode === 'ritual') return;
+    if (chipMode !== 'chat') return answerStep(c[1], c[0]);
+    if (v === '@focus') { say.focus(); return; }
+    ask(v, c[0]);
+  }
+  var queue = [];
+  function ask(v, label) {
+    if (busy) { queue.push([v, label]); return; }
+    busy = true;
+    meText(label || v); logMsg({ t: 'me', s: label || v });
+    var done = function () { busy = false; toBottom(); if (queue.length) { var nx = queue.shift(); setTimeout(function () { ask(nx[0], nx[1]); }, 250); } };
+    if (v === '@today') { setTimeout(function () { todayCard(true); logMsg({ t: 'today', d: tk() }); done(); }, 350); return; }
+    if (v === '@tomorrow') { var tm = new Date(Date.now() + 864e5); setTimeout(function () { todayCard(true, tm); logMsg({ t: 'today', d: tk(tm), tomorrow: 1 }); done(); }, 350); return; }
+    if (v.indexOf('@rec:') === 0) { var sc = +v.slice(5); P.record = P.record || {}; P.record[P.checking || tk(new Date(Date.now() - 864e5))] = sc; P.checking = null; persist(); tick(sc + 1);
+      setTimeout(function () { var rc = record(), rl = (sc === 2 ? 'Good. ' : sc === 1 ? 'Close, then. ' : 'Noted; I’ll weigh that. ') + (rc.n > 1 ? 'Right or close on ' + rc.right + ' of ' + rc.n + ' days so far.' : 'I’ll keep count, so you can see how often your sky gets it right.');
+        kText(rl, true); logMsg({ t: 'k', s: rl }); var gl = 'Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); done(); setChips(DEFAULTS, 'home'); }, 350); return; }
+    if (v === '@skippast') { busy = false; LOG.pop(); thread.lastChild.remove(); var lbs = [].slice.call(document.querySelectorAll('.scene.past')).pop(); var f = lbs && lbs._after; if (lbs) lbs._after = null; if (f) f(); else ask('@today', 'What’s today like?'); return; }
+    if (v === '@past') { setTimeout(function () { var l2 = lookBack(true); if (l2) logMsg({ t: 'past' }); else kText('I need a few more years of your life to look back on.', true); done(); }, 350); return; }
+    if (v === '@numbers') { setTimeout(function () { numbersCard(); logMsg({ t: 'numbers' }); done(); }, 350); return; }
+    if (v.indexOf('@tarot') === 0 || v.indexOf('@spread') === 0) { var tp = v.split(':')[1] || ''; if (tp === 'work') tp = 'career';
+      if (savedDraw(tp)) { setTimeout(function () { tarotCard(tp); var again = tp ? 'You drew these this week. The cards hold until next week.' : 'You already drew today’s card. It holds until tomorrow.'; kText(again, true); logMsg({ t: 'tarot', topic: tp, d: tk() }); logMsg({ t: 'k', s: again }); done(); }, 350); return; }
+      setTimeout(function () { ritual(tp); done(); }, 300); return; }
+    if (v === '@tob') { busy = false; P.later = 'tob'; return goStep('tob'); }
+    if (v === '@people') { setTimeout(function () { peopleCard(); logMsg({ t: 'people' }); done(); }, 300); return; }
+    if (v === '@addperson') { busy = false; return startAddPerson(); }
+    // typed shortcuts
+    var n = O.normalise(v);
+    if (/^(today|my day|how is today|whats today like|reading|todays reading)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@today', label || v); }
+    if (/^(tomorrow|how is tomorrow|whats tomorrow like)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@tomorrow', label || v); }
+    if (/\b(draw|pull)\b.*\bcard\b|^tarot$|^(a )?card$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@tarot', label || v); }
+    if (/\b(my numbers|numerology|life path)\b/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@numbers', label || v); }
+    if (/^(my people|people|who do you know)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@people', label || v); }
+    if (/^(add (someone|a person)|add person)/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@addperson', label || v); }
+    var res = O.compose(chart(), v);
+    if (!res) { busy = false; return; }
+    var hit = O.cached(chart().pid, res.key);
+    if (hit) { var c0 = consult(res, false, true); c0.done.then(function () { c0.remove(); answerCard(res, hit.text, hit.src, true); logMsg({ t: 'ans', q: v, key: res.key }); done(); }); return; }
+    var cons = null;
+    aiAvailable().then(function (ok) { cons = consult(res, ok); return Promise.all([ok ? aiWord(res) : null, cons.done]); }).then(function (both) {
+      var t = both[0]; cons.remove();
+      var entry = t ? { text: t, src: 'ai' } : { text: null, src: 'chart' };
+      O.remember(chart().pid, res.key, entry);
+      answerCard(res, entry.text, entry.src, true); logMsg({ t: 'ans', q: v, key: res.key }); done();
+    });
+  }
+
+  /* ================= getting to know you: one question at a time, in the same box ================= */
+  var ROLES = ['Partner', 'Crush', 'Ex', 'Friend', 'Mother', 'Father', 'Sibling', 'Boss', 'Co-founder', 'Colleague'];
+  var pendingPerson = null;
+  var STEPS = {
+    name: { pic: 'draw', ask: function () { return 'First, what should I call you?'; }, input: 'text', ph: 'Your name' },
+    dob: { pic: 'crescent', ask: function () { return 'Hi ' + first(P.name) + '. When were you born?'; }, input: 'date' },
+    tob: { pic: 'hourglass', ask: function () { return 'Do you know the time? It sharpens the Moon.'; }, input: 'time', chips: [['I don’t know', '']] },
+    place: { pic: 'milky', ask: function () { return 'And where were you born?'; }, input: 'text', ph: 'City or town', chips: [['Skip', '']] },
+    person: { pic: 'palm', ask: function () { return (P.people && P.people.length) ? 'Who else? Just a first name.' : 'Who matters most to you right now? Just a first name, and I’ll read them into your answers.'; }, input: 'text', ph: 'A first name', chips: [['Skip for now', '']] },
+    role: { pic: 'palm', ask: function () { return 'Who is ' + pendingPerson + ' to you?'; }, input: 'text', ph: 'Or type it', chips: ROLES.map(function (r) { return [r, r.toLowerCase()]; }) },
+    more: { pic: 'incense', ask: function () { return 'Anyone else I should know about?'; }, input: 'none', chips: [['Add another', 'yes', 1], ['That’s everyone', 'no']] }
+  };
+  var step = null;
+  function setInput(kind, ph) {
+    say.type = kind === 'date' ? 'date' : kind === 'time' ? 'time' : 'text';
+    say.placeholder = ph || (kind === 'none' ? 'Pick one above' : 'Ask anything…');
+    say.value = ''; say.disabled = kind === 'none';
+    if (kind === 'date') { say.max = tk(); say.min = '1900-01-01'; } else { say.removeAttribute('max'); say.removeAttribute('min'); }
+    $('send').disabled = kind === 'none';
+  }
+  function goStep(k, fresh) {
+    step = k; P.step = k; persist();
+    chipMode = 'step';
+    var s = STEPS[k];
+    if (fresh !== false) { scene(s.pic, '<div class="big">' + esc(s.ask()) + '</div>'); logMsg({ t: 'ask', s: s.ask(), pic: s.pic }); }
+    setInput(s.input, s.ph);
+    setChips(s.chips || [], 'step:' + k);
+    if (s.input !== 'none') setTimeout(function () { say.focus(); }, 300);
+    toBottom();
+  }
+  function answerStep(val, label) {
+    var k = step, v = String(val == null ? '' : val).trim();
+    if (k === 'name') { if (!v) return; P.name = v.replace(/\s+/g, ' ').slice(0, 60); meText(P.name); logMsg({ t: 'me', s: P.name }); return goStep('dob'); }
+    if (k === 'dob') {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || new Date(v) > new Date() || +v.slice(0, 4) < 1900) { kText('I need the full date, in the past.', true); return; }
+      P.dob = v; var dd = new Date(v + 'T12:00'); var shown = dd.getDate() + ' ' + MONTHS[dd.getMonth()] + ' ' + dd.getFullYear();
+      meText(shown); logMsg({ t: 'me', s: shown });
+      var q = v.split('-').map(Number), sg = sunSign(q[1], q[2]);
+      var lp = red(String(v.replace(/-/g, '')).split('').reduce(function (a, c) { return a + +c; }, 0));
+      var line = 'A ' + sg + ', life path ' + lp + '. I can already see a lot.';
+      logMsg({ t: 'k', s: line });
+      birthReveal(sg, lp, true);
+      return setTimeout(function () { goStep('tob'); }, 3200);
+    }
+    if (k === 'tob') {
+      P.tob = /^\d{2}:\d{2}$/.test(v) ? v : ''; meText(P.tob || label || 'I don’t know'); logMsg({ t: 'me', s: P.tob || 'I don’t know' });
+      if (P.later === 'tob') { P.later = null; P.step = null; step = null; persist(); chipMode = 'chat'; setInput('text');
+        var V = O.vedic && O.vedic(chart(), new Date(), 'life'), msg = P.tob && V ? 'Got it. That places your birth star exactly (' + V.birthName + ')' + (V.dasha ? ' and your planetary period: ' + V.dasha.lord + ', until ' + V.dasha.end.getFullYear() : '') + '. Ask again and the timing answers will use it.' : 'No problem. Answers still work from the day you were born.';
+        kText(msg, true, { kind: 'home' }); logMsg({ t: 'k', s: msg, ctx: { kind: 'home' } }); setChips(DEFAULTS, 'home'); toBottom(); return; }
+      return goStep('place');
+    }
+    if (k === 'place') { P.place = v.slice(0, 80); meText(P.place || 'Skip'); logMsg({ t: 'me', s: P.place || 'Skip' }); return goStep('person'); }
+    if (k === 'person') {
+      if (!v) { meText(label || 'Skip for now'); logMsg({ t: 'me', s: 'Skip for now' }); return finish(); }
+      pendingPerson = first(v).slice(0, 30); pendingPerson = pendingPerson.charAt(0).toUpperCase() + pendingPerson.slice(1);
+      meText(pendingPerson); logMsg({ t: 'me', s: pendingPerson }); return goStep('role');
+    }
+    if (k === 'role') {
+      if (!v) return; P.people = (P.people || []).concat([{ name: pendingPerson, role: v.toLowerCase().slice(0, 30) }]); pendingPerson = null; persist();
+      meText(label || v); logMsg({ t: 'me', s: label || v });
+      return P.onboarded ? doneAdding() : goStep('more');
+    }
+    if (k === 'more') { meText(label); logMsg({ t: 'me', s: label }); return v === 'yes' ? goStep('person') : finish(); }
+  }
+  function finish() {
+    P.onboarded = 1; P.step = null; step = null; persist();
+    chipMode = 'chat'; setInput('text'); renderWho();
+    var line = 'Here is your day, ' + first(P.name) + '. Then ask me anything: love, work, money, a person, a date.';
+    var showDay = function () {
+      todayCard(true); logMsg({ t: 'today', d: tk() });
+      setTimeout(function () { kText(line, true, { kind: 'home' }); logMsg({ t: 'k', s: line, ctx: { kind: 'home' } }); setChips(DEFAULTS, 'home'); toBottom(); }, 900);
+      toBottom();
+    };
+    setTimeout(function () { var lb = lookBack(true); if (!lb) return showDay(); logMsg({ t: 'past' }); P.pastAsked = 1; persist(); lb._after = showDay; setChips([['Skip, show me today', '@skippast']], 'past'); }, 400);
+  }
+  var SIGN_N = { Aries: '01', Taurus: '02', Gemini: '03', Cancer: '04', Leo: '05', Virgo: '06', Libra: '07', Scorpio: '08', Sagittarius: '09', Capricorn: '10', Aquarius: '11', Pisces: '12' };
+  function birthReveal(sg, lp, fresh) {
+    var V = O.vedic && O.vedic(chart(), new Date(), 'life');
+    var html = '<div class="card"><div class="big">' + esc(sg) + ' Sun.</div>' + (V ? '<p>Your birth star is <b>' + esc(V.birthName) + '</b>: ' + esc(V.birthIs) + '.</p>' : '') + '<p>Life path ' + lp + '. I can already see a lot.</p></div>';
+    var d = scene('art/zodiac/' + SIGN_N[sg] + '.jpg', html, { kind: 'home' }, 'tarot sign' + (fresh ? ' arrive' : ''));
+    var im = d.querySelector('.pic img'); im.onerror = function () { im.onerror = null; im.src = picSrc('milky'); };
+    if (fresh) { stagger(d); chord([196, 246.94, 293.66, 392], 0.05, 2.6); }
+    toBottom(); return d;
+  }
+  // the look back: three years from real cycles, for you to confirm. Belief is earned on the past first.
+  var SIGN_OF = function () { return chart().sun; };
+  function lookBack(fresh) {
+    var items = O.past ? O.past(chart(), new Date()) : []; if (!items.length) return null;
+    P.past = P.past || {};
+    var html = '<div class="card"><div class="big">Three years that shaped you.</div><p>Before I read your future, check me on your past.</p>' +
+      items.map(function (e) { var a = P.past[e.id];
+        return '<div class="yr' + (a != null ? ' done' : '') + '" data-id="' + esc(e.id) + '"><div class="y">' + e.year + '<span>you were ' + e.age + '</span></div>' +
+          '<p><b>' + esc(e.felt) + '</b> ' + esc(e.why) + esc(e.num) + '</p>' +
+          '<div class="yn"><button type="button" data-v="1"' + (a === 1 ? ' class="on"' : '') + '>Yes, that happened</button><button type="button" data-v="0"' + (a === 0 ? ' class="on"' : '') + '>Not really</button></div></div>'; }).join('') +
+      '<div class="tally"></div></div>';
+    var d = scene('art/zodiac/' + SIGN_N[SIGN_OF()] + '.jpg', html, { kind: 'past' }, 'tarot sign past' + (fresh ? ' arrive' : ''));
+    var im = d.querySelector('.pic img'); im.onerror = function () { im.onerror = null; im.src = picSrc('milky'); };
+    function tally(play) {
+      var got = items.filter(function (e) { return P.past[e.id] != null; }), yes = got.filter(function (e) { return P.past[e.id] === 1; }).length;
+      if (got.length < items.length) return false;
+      var line = yes === items.length ? 'All ' + items.length + '. Your chart reads you closely, so I’ll trust it with what comes next.' :
+        yes >= 2 ? yes + ' of ' + items.length + '. Your chart reads you well. I’ll lean on it.' :
+        yes === 1 ? 'One of ' + items.length + '. Some of what the sky pushed, you didn’t feel. I’ll weigh the timing more lightly for you.' :
+        'None of them. Then you’re steadier than your sky, and I’ll say less about timing and more about choices.';
+      d.querySelector('.tally').innerHTML = '<div class="move"><b>' + esc(line) + '</b></div>';
+      if (play) chord(yes >= 2 ? [261.63, 329.63, 392, 523.25] : [220, 261.63, 329.63], 0.05, 2.2);
+      return true;
+    }
+    d.addEventListener('click', function (ev) {
+      var b = ev.target.closest('.yn button'); if (!b) return;
+      var row = b.closest('.yr'), id = row.getAttribute('data-id'), v = +b.getAttribute('data-v');
+      P.past[id] = v; persist(); tick(v ? 4 : 1);
+      row.classList.add('done'); [].forEach.call(row.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
+      var was = d.dataset.done; if (tally(!was) && !was) { d.dataset.done = 1; if (d._after) { var f = d._after; d._after = null; setTimeout(f, 1400); } }
+    });
+    if (tally(false)) d.dataset.done = 1;
+    if (fresh) { stagger(d); chord([196, 246.94, 293.66], 0.04, 2); }
+    toBottom(); return d;
+  }
+  function startAddPerson() { goStep('person'); }
+  function doneAdding() {
+    chipMode = 'chat'; step = null; P.step = null; persist(); setInput('text');
+    var p = P.people[P.people.length - 1], line = 'Got it. ' + p.name + ' is in your answers now.';
+    kText(line, true, { kind: 'people' }); logMsg({ t: 'k', s: line, ctx: { kind: 'people' } });
+    setChips(chipsFor({ kind: 'people' })); toBottom();
+  }
+
+  /* ================= the box ================= */
+  // the phone keyboard: iOS Safari doesn't resize the page for it, so lift the composer by the covered height
+  (function () {
+    var vv = window.visualViewport, touch = matchMedia('(pointer: coarse)').matches;
+    function fit() {
+      var kb = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+      document.documentElement.style.setProperty('--kb', (kb > 60 ? kb : 0) + 'px');
+      document.body.classList.toggle('kb', touch && (kb > 60 || document.activeElement === say));
+    }
+    if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+    say.addEventListener('focus', function () { fit(); setTimeout(function () { fit(); toBottom(false); }, 320); });
+    say.addEventListener('blur', function () { setTimeout(fit, 80); });
+  })();
+  /* ================= voice: say your question, hear the answer ================= */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, heard = false, voiceTurn = false;
+  var NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+  // spoken dates: "21st July 1994", "July 21 1994", "21 7 1994", "21/07/1994"
+  function spokenDate(t) {
+    t = String(t).toLowerCase().replace(/(\d+)(st|nd|rd|th)\b/g, '$1').replace(/\bof\b|,/g, ' ');
+    var mi = -1, MS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    MS.forEach(function (m, i) { if (new RegExp('\\b' + m).test(t)) mi = i; });
+    var nums = (t.match(/\d+/g) || []).map(Number), y = nums.filter(function (n) { return n > 1900 && n < 2100; })[0], d, m;
+    if (mi >= 0) { m = mi + 1; d = nums.filter(function (n) { return n >= 1 && n <= 31; })[0]; }
+    else if (nums.length >= 3) { d = nums[0]; m = nums[1]; y = nums[2] < 100 ? (nums[2] > 30 ? 1900 : 2000) + nums[2] : nums[2]; }
+    if (!y || !m || !d) return '';
+    var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    return y + '-' + p2(m) + '-' + p2(d);
+  }
+  // spoken times: "6:30 a.m.", "six thirty pm", "18 30", "half past six"
+  function spokenTime(t) {
+    t = String(t).toLowerCase().replace(/\./g, '');
+    Object.keys(NUMW).forEach(function (w) { t = t.replace(new RegExp('\\b' + w + '\\b', 'g'), NUMW[w]); });
+    t = t.replace(/\bthirty\b/, '30').replace(/\bfifteen\b/, '15').replace(/\bforty five\b/, '45').replace(/\bo ?clock\b/, '');
+    var half = /half past (\d+)/.exec(t), q = /quarter past (\d+)/.exec(t), m = /(\d{1,2})(?:[:\s](\d{2}))?\s*(am|pm|in the morning|in the evening|at night)?/.exec(t);
+    var h, mn = 0, ap = '';
+    if (half) { h = +half[1]; mn = 30; } else if (q) { h = +q[1]; mn = 15; } else if (m) { h = +m[1]; mn = m[2] ? +m[2] : 0; }
+    ap = /pm|evening|night/.test(t) ? 'pm' : /am|morning/.test(t) ? 'am' : '';
+    if (h == null || h > 23 || mn > 59) return '';
+    if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+    return (h < 10 ? '0' : '') + h + ':' + (mn < 10 ? '0' : '') + mn;
+  }
+  function listen() {
+    if (!SR) return;
+    if (rec) { rec.stop(); return; }
+    stopTalking(); audio();
+    rec = new SR(); rec.lang = 'en-IN'; rec.interimResults = true; rec.maxAlternatives = 1; heard = false;
+    var kind = say.type, keepType = kind; if (kind !== 'text') say.type = 'text';
+    form.classList.add('listening'); say.value = ''; say.placeholder = step === 'dob' ? 'Say your birthday…' : step === 'tob' ? 'Say the time…' : 'Listening…';
+    var finalText = '';
+    rec.onresult = function (e) { var s0 = ''; for (var i = 0; i < e.results.length; i++) { s0 += e.results[i][0].transcript; if (e.results[i].isFinal) finalText = s0; } say.value = s0; heard = true; };
+    rec.onerror = function () { /* ended below */ };
+    rec.onend = function () {
+      rec = null; form.classList.remove('listening');
+      var t = (finalText || say.value || '').trim();
+      say.type = keepType; say.value = ''; say.placeholder = keepType === 'text' && chipMode !== 'step' ? 'Ask anything…' : say.placeholder;
+      if (!t) { if (chipMode === 'step') setInput(STEPS[step].input, STEPS[step].ph); return; }
+      if (chipMode === 'step') {
+        if (step === 'dob') { var dv = spokenDate(t); if (!dv) { kText('I heard “' + t + '”. Say it like “21 July 1994”, or type it.', true); setInput('date'); return; } return answerStep(dv, dv); }
+        if (step === 'tob') { var tv = spokenTime(t); return answerStep(tv, tv || 'I don’t know'); }
+        if (STEPS[step].input === 'none') { var ch = (STEPS[step].chips || []).filter(function (c) { return t.toLowerCase().indexOf(c[0].toLowerCase().split(' ')[0]) >= 0; })[0]; if (ch) return answerStep(ch[1], ch[0]); return; }
+        return answerStep(t, t);
+      }
+      if (RIT) { RIT.el.remove(); RIT = null; chipMode = 'chat'; }
+      voiceTurn = true; ask(t);
+    };
+    try { rec.start(); } catch (e) { rec = null; form.classList.remove('listening'); }
+  }
+  // the voice: the most natural one the device has, Indian English first
+  var VOICE = null;
+  function pickVoice() {
+    var vs = (window.speechSynthesis && speechSynthesis.getVoices()) || []; if (!vs.length) return null;
+    var score = function (v) { var n = v.name.toLowerCase(), l = v.lang.toLowerCase(), s0 = 0;
+      if (/en-in/.test(l)) s0 += 6; else if (/en-gb/.test(l)) s0 += 3; else if (/^en/.test(l)) s0 += 2; else return -99;
+      if (/premium|enhanced|natural|neural/.test(n)) s0 += 5; if (/google/.test(n)) s0 += 3; if (/rishi|veena|isha|samantha|daniel|serena/.test(n)) s0 += 2;
+      if (/compact|espeak|zarvox|whisper|bad news|bells|boing|bubbles|cellos|trinoids|jester|organ|superstar|wobble|albert|fred|junior|kathy|ralph/.test(n)) s0 -= 20; return s0; };
+    return vs.slice().sort(function (a, b) { return score(b) - score(a); })[0];
+  }
+  if (window.speechSynthesis) { speechSynthesis.onvoiceschanged = function () { VOICE = pickVoice(); }; VOICE = pickVoice(); }
+  var talkingBtn = null;
+  function stopTalking() { if (window.speechSynthesis) speechSynthesis.cancel(); if (talkingBtn) { talkingBtn.classList.remove('on'); talkingBtn.lastChild.textContent = 'Hear it'; talkingBtn = null; } }
+  function talk(text, btn) {
+    if (!window.speechSynthesis || !text) return;
+    stopTalking(); VOICE = VOICE || pickVoice();
+    // whole sentences in one go sound less robotic than line by line
+    var u = new SpeechSynthesisUtterance(text.replace(/:/g, ',').replace(/\s+/g, ' '));
+    if (VOICE) { u.voice = VOICE; u.lang = VOICE.lang; } else u.lang = 'en-IN';
+    u.rate = 0.96; u.pitch = 1;
+    if (btn) { talkingBtn = btn; btn.classList.add('on'); btn.lastChild.textContent = 'Stop'; }
+    u.onend = function () { if (btn && talkingBtn === btn) { btn.classList.remove('on'); btn.lastChild.textContent = 'Hear it'; talkingBtn = null; } };
+    speechSynthesis.speak(u);
+  }
+  // what to say out loud: the verdict, the main reason, the move. Not every paragraph.
+  function spoken(res, text) {
+    if (text) return text;
+    var F = res.facts, head = res.q.kind === 'when' && F.when ? cap1(F.when.replace(/^this month, /, '')) + '.' : res.head;
+    return [head, (res.paras || [])[0] || '', 'Do this: ' + res.move].join(' ');
+  }
+  function cap1(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
+  function hearButton(d, text) {
+    if (!window.speechSynthesis) return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'hear';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><span>Hear it</span>';
+    b.onclick = function () { if (talkingBtn === b) stopTalking(); else talk(text, b); };
+    var card = d.querySelector('.card') || d.querySelector('.body'); card.appendChild(b); return b;
+  }
+  if (SR) { $('mic').hidden = false; $('mic').addEventListener('click', listen); }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = say.value; if (!String(v).trim()) return;
+    say.value = '';
+    if (chipMode === 'step') return answerStep(v, v);
+    if (RIT) { RIT.el.remove(); RIT = null; chipMode = 'chat'; }
+    ask(v.trim());
+  });
+
+  /* ================= menu ================= */
+  function renderWho() { var w = $('who'); if (!P.onboarded) { w.hidden = true; return; } w.hidden = false; w.textContent = first(P.name); }
+  var THEME = localStorage.getItem('kismat.theme') || 'auto';
+  function setTheme(t) {
+    THEME = t; localStorage.setItem('kismat.theme', t);
+    if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
+    var b = document.querySelector('[data-m=theme]'); if (b) b.textContent = 'Look: ' + { auto: 'match my phone', dark: 'dark', light: 'light' }[t];
+  }
+  setTheme(THEME);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { setTheme(THEME); });
+  $('menuBtn').onclick = $('who').onclick = function () { $('menuWho').textContent = P.onboarded ? first(P.name) : 'kismat'; $('menu').showModal(); };
+  $('brand').onclick = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  $('menu').addEventListener('click', function (e) {
+    var m = e.target && e.target.dataset && e.target.dataset.m; if (!m) { if (e.target === $('menu')) $('menu').close(); return; }
+    $('menu').close();
+    if (m === 'theme') { var nx = { auto: 'dark', dark: 'light', light: 'auto' }[THEME] || 'auto'; setTheme(nx); return; }
+    if (m === 'people') return startAddPerson();
+    if (m === 'clear') { LOG = []; save('kismat.thread', LOG); location.reload(); return; }
+    if (m === 'reset') { if (!confirm('Start over? This forgets who you are on this device.')) return; localStorage.removeItem('kismat.profile'); localStorage.removeItem('kismat.thread'); location.reload(); return; }
+    if (m === 'claude') {
+      sbReady().then(function (sb) {
+        if (sb) { kText('Your Claude is already connected. New answers will be worded by it.', true); return; }
+        if (window.claude && window.claude.isRelay) return window.claude.request({ method: 'claude_connect', params: { models: ['claude-sonnet-5', 'claude-haiku-4-5'], reason: 'Word your kismat answers' } }).then(function () { kText('Connected. New answers will be worded by your Claude.', true); });
+        kText('Tell your Claude “call” and the number that appears at the bottom, then type the code it gives you.', true);
+        return plGet().then(function (l) { return l.connect(); }).then(function () { kText('Connected through Phone Line. New answers will be worded by your Claude.', true); toBottom(); })
+          .catch(function (er) { kText('That didn’t connect (' + String(er && er.message || er).slice(0, 80) + '). Answers still come from your chart.', true); });
+      });
+    }
+  });
+
+  /* ================= start ================= */
+  function replay() {
+    LOG.forEach(function (m) {
+      if (m.t === 'me') meText(m.s);
+      else if (m.t === 'k' && /^A (\w+), life path (\d+)\. I can already see a lot\.$/.test(m.s)) { var mm = /^A (\w+), life path (\d+)/.exec(m.s); birthReveal(mm[1], mm[2], false); }
+      else if (m.t === 'k') kText(m.s, false, m.ctx, m.lead);
+      else if (m.t === 'ask') scene(m.pic || 'trails', '<div class="big">' + esc(m.s) + '</div>');
+      else if (m.t === 'today') todayCard(false, m.tomorrow ? new Date(m.d + 'T12:00') : (m.d === tk() ? undefined : new Date(m.d + 'T12:00')));
+      else if (m.t === 'numbers') numbersCard();
+      else if (m.t === 'past') lookBack(false);
+      else if (m.t === 'people') peopleCard();
+      else if (m.t === 'tarot') tarotCard(m.topic, m.d);
+      else if (m.t === 'ans') { var res = O.compose(chart(), m.q); var hit = res && O.cached(chart().pid, res.key); if (res) answerCard(res, hit && hit.text, hit && hit.src, false); }
+    });
+      }
+  function hero() {
+    var h = document.createElement('section'); h.className = 'hero';
+    h.innerHTML = '<div class="ring" aria-hidden="true"></div><div class="say"><h1 class="big">Ask your stars anything.</h1><p>Love, work, money, the people in your life. Ask the way you’d ask a friend.</p></div>';
+    thread.appendChild(h); ring(h.querySelector('.ring'));
+  }
+
+  hero();
+  if (P.onboarded && P.dob) {
+    replay(); renderWho(); chipMode = 'chat'; setInput('text');
+    var last = LOG.length ? LOG[LOG.length - 1] : null;
+    var todaySeen = LOG.some(function (m) { return m.t === 'today' && m.d === tk() && !m.tomorrow; });
+    if (P.fromProphexy && !LOG.length) { var wl = 'Welcome to kismat, ' + first(P.name) + '. I brought over what you told Prophexy' + (P.people.length ? ', including ' + P.people.map(function (x) { return first(x.name); }).slice(0, 3).join(', ') : '') + '.'; kText(wl, true); logMsg({ t: 'k', s: wl }); delete P.fromProphexy; persist(); }
+    var yk = tk(new Date(Date.now() - 864e5)), sawY = LOG.some(function (m) { return m.t === 'today' && m.d === yk && !m.tomorrow; });
+    var showToday = function () { if (!todaySeen) { var gl = 'Good to see you, ' + first(P.name) + '. Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); } setChips(DEFAULTS, 'home'); toBottom(false); };
+    if (!P.pastAsked) { P.pastAsked = 1; persist(); var lb = lookBack(true); if (lb) { logMsg({ t: 'past' }); lb._after = showToday; setChips([['Skip, show me today', '@skippast']], 'past'); toBottom(false); } else showToday(); }
+    else if (!todaySeen && sawY && !(P.record && P.record[yk] != null)) {
+      var Y = dayRead(new Date(Date.now() - 864e5)), yl = 'Yesterday I said “' + Y.head.replace(/\.$/, '') + '”' + (Y.R ? ', and to avoid ' + Y.R.avoid[0].replace(/ \(Rahu Kaal\)$/, '') : '') + '. Did it go that way?';
+      kText(yl, true, { kind: 'check' }); logMsg({ t: 'k', s: yl, ctx: { kind: 'check' } }); P.checking = yk; persist();
+      setChips([['Spot on', '@rec:2'], ['Partly', '@rec:1'], ['Not really', '@rec:0']], 'check'); toBottom(false);
+    } else showToday();
+  } else {
+    replay();
+    var s0 = P.step && STEPS[P.step] ? P.step : 'name';
+    if (s0 === 'role' && !pendingPerson) s0 = 'person';
+    var lastK = LOG.length && LOG[LOG.length - 1];
+    goStep(s0, !(lastK && lastK.t === 'ask'));
+  }
+})();
