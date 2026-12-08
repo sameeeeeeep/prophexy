@@ -12,6 +12,9 @@ const ORIGINS = new Set(["https://kismat.chat", "https://www.kismat.chat", "http
 const CODE_TTL = 10 * 60_000;
 const CODES_PER_HOUR = 5;
 const TRIES_PER_CODE = 5;
+// only the browsers' own push services: we never send requests to an address someone made up
+const PUSH_HOST = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)$/;
+const MAX_SUBS = 50_000;
 const MAX_PROFILE = 512 * 1024;
 const enc = new TextEncoder();
 
@@ -131,15 +134,28 @@ async function authVerify(req: Request, env: Env): Promise<Response> {
   const email = normEmail(b.email);
   const code = typeof b.code === "string" || typeof b.code === "number" ? String(b.code).trim() : "";
   const now = Date.now();
-  const row = await env.DB.prepare("SELECT code_hash, expires, tries FROM codes WHERE email = ?").bind(email)
-    .first<{ code_hash: string | null; expires: number; tries: number }>();
-  if (!row || !row.code_hash) throw new HttpError(400, "invalid-code");
-  if (row.expires < now) throw new HttpError(400, "code-expired");
-  if (row.tries >= TRIES_PER_CODE) throw new HttpError(429, "too-many-tries");
-  await env.DB.prepare("UPDATE codes SET tries = tries + 1 WHERE email = ?").bind(email).run();
-  if (!/^\d{6}$/.test(code) || !safeEqual(await sha256Hex(code + email), row.code_hash)) throw new HttpError(400, "invalid-code");
-
-  await env.DB.prepare("UPDATE codes SET code_hash = NULL WHERE email = ?").bind(email).run();
+  // take a try atomically: parallel guesses can't share one, and a spent or expired code gives none
+  const row = await env.DB.prepare(
+    "UPDATE codes SET tries = tries + 1 WHERE email = ?1 AND code_hash IS NOT NULL AND expires >= ?2 AND tries < ?3 RETURNING code_hash, tries",
+  ).bind(email, now, TRIES_PER_CODE).first<{ code_hash: string; tries: number }>();
+  if (!row) {
+    const why = await env.DB.prepare("SELECT code_hash, expires, tries FROM codes WHERE email = ?").bind(email)
+      .first<{ code_hash: string | null; expires: number; tries: number }>();
+    if (why?.code_hash && why.expires < now) throw new HttpError(400, "code-expired");
+    if (why?.code_hash && why.tries >= TRIES_PER_CODE) {
+      await env.DB.prepare("UPDATE codes SET code_hash = NULL WHERE email = ?").bind(email).run();
+      throw new HttpError(429, "too-many-tries");
+    }
+    throw new HttpError(400, "invalid-code");
+  }
+  if (!/^\d{6}$/.test(code) || !safeEqual(await sha256Hex(code + email), row.code_hash)) {
+    if (row.tries >= TRIES_PER_CODE) await env.DB.prepare("UPDATE codes SET code_hash = NULL WHERE email = ?").bind(email).run();
+    throw new HttpError(400, "invalid-code");
+  }
+  // spend the code; only one request can win it
+  const spent = await env.DB.prepare("UPDATE codes SET code_hash = NULL WHERE email = ?1 AND code_hash = ?2 RETURNING email")
+    .bind(email, row.code_hash).first();
+  if (!spent) throw new HttpError(400, "invalid-code");
   await env.DB.prepare("INSERT INTO users (id, email, created) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING").bind(crypto.randomUUID(), email, now).run();
   const user = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first<{ id: string }>();
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -176,10 +192,12 @@ async function subscribe(req: Request, env: Env): Promise<Response> {
   const sub = b.subscription;
   let endpoint: URL;
   try { endpoint = new URL(sub?.endpoint); } catch { throw new HttpError(400, "bad-subscription"); }
-  if (endpoint.protocol !== "https:") throw new HttpError(400, "bad-subscription");
+  if (endpoint.protocol !== "https:" || !PUSH_HOST.test(endpoint.hostname)) throw new HttpError(400, "bad-subscription");
   const tz = Number.isInteger(b.tzOffset) && Math.abs(b.tzOffset) <= 840 ? b.tzOffset : 0;
   const hour = b.hour === undefined ? 8 : Number(b.hour);
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw new HttpError(400, "bad-hour");
+  const known = await env.DB.prepare("SELECT 1 FROM subs WHERE endpoint = ?").bind(endpoint.href).first();
+  if (!known) { const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM subs").first<{ n: number }>(); if ((n?.n ?? 0) >= MAX_SUBS) throw new HttpError(503, "full"); }
   const user = await sessionUser(req, env, false);
   await env.DB.prepare(
     "INSERT INTO subs (endpoint, user_id, sub, tz_offset, hour, last_sent, created) VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6) " +
