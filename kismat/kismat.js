@@ -631,7 +631,7 @@
       var prior = LOG.filter(function (m) { return m.t === 'me' && m.s && m.s.charAt(0) !== '@' && m.s !== qText && TOPIC_AREA[O.topicOf(m.s, P.people)] === area; }).length;
       var pn = F.person && new RegExp('\\b' + first(F.person.name) + '\\b', 'i').test(qText) ? first(F.person.name) : '', pc = pn ? LOG.filter(function (m) { return m.t === 'me' && m.s && m.s !== qText && new RegExp('\\b' + pn + '\\b', 'i').test(m.s); }).length : 0;
       var ORD = function (n) { return n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'); };
-      res.memo = pc ? 'Your ' + ORD(pc + 1) + ' question about ' + pn + '.' : prior ? 'Your ' + ORD(prior + 1) + ' question about ' + (AREA_NAME[area] || 'this').toLowerCase() + '.' : '';
+      res.memo = pc ? 'Your ' + ORD(pc + 1) + ' question about ' + pn + '.' : prior ? 'Your ' + ORD(prior + 1) + ' question about ' + (rq.topic === 'today' || rq.scope === 'day' ? 'your days' : (AREA_NAME[area] || 'this').toLowerCase()) + '.' : '';
     }
     // the move: your own goal in this area comes before a stock move (a drawn card keeps its own advice)
     var goalMv = '';
@@ -639,14 +639,16 @@
       if (gl) goalMv = goalStep(gl).replace(/\.$/, '') + '. Step ' + (gl.step + 1) + ' of your goal.'; }
     var mvText = cmove || goalMv || res.move;
     var pic = res.card && /^Your card/.test(rule) ? res.card.img : lord ? 'art/sky/' + lord.toLowerCase() + '.jpg?a=2' : res.card ? res.card.img : whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails');
-    var html = '<div class="card"><div class="qa c-' + col + '">' + (qText ? '<p class="qa-q">' + esc(qText) + '</p>' : '') +
-      '<img class="qa-pic' + (res.card && res.card.reversed && pic === res.card.img ? ' rev' : '') + '" src="' + picSrc(pic) + '" alt="">' +
+    // a reel: the plate fills the frame, darkened at the foot, and the question, answer and move sit over it
+    var html = '<img class="qa-bg' + (res.card && res.card.reversed && pic === res.card.img ? ' rev' : '') + '" src="' + picSrc(pic) + '" alt="">' +
+      '<div class="card"><div class="qa" style="--c:var(--' + col + ')">' + (qText ? '<p class="qa-q"><i></i>' + esc(qText) + '</p>' : '') +
       '<div class="big' + (big.length > 40 ? ' long' : '') + '">' + esc(big) + '</div>' +
       (rule ? '<p class="qa-rule">' + esc(rule) + '</p>' : '') + (res.memo ? '<p class="qa-memo">' + esc(res.memo) + '</p>' : '') + '</div>' +
       (whenish ? timeline(F) : '') + '<div class="whys">' + why.map(function (p) { return '<p class="why">' + esc(p) + '</p>'; }).join('') + '</div>' +
       (!text && mvText ? '<div class="move"><b>' + esc(cap(mvText.replace(/\.$/, ''))) + '.</b></div>' : '') +
       (src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : '') + '</div>';
     var d = node('<div class="body">' + html + '</div>', 'scene qaS' + (fresh ? ' arrive' : ''), { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] });
+    d.style.setProperty('--qc', 'var(--' + col + ')');
     if (fresh) { stagger(d); verdictSound(res.tone); deblur(d.querySelector('.qa .big')); }
     var say1 = spoken(res, text), hb = hearButton(d, say1);
     if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(say1, hb); }, 900); }
