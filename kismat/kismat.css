@@ -1,13 +1,14 @@
 /* kismat.chat, on Cosmos's system: white page, near-black ink, one grotesk in two weights (400, 700),
-   two sizes (the 72px tight headline and 17px text), flat fills, no borders, shadows, blur or glow. */
+   two sizes per screen (a huge tight headline and 20px text), flat fills, no borders, shadows, blur or glow.
+   Every answer is a scene that fills the screen: a picture on one side, the answer large on the other. */
 :root{
   --bg:#fff; --ink:#0a0a0a; --mute:#737373; --fill:#f2f2f2; --fill2:#e8e8e8;
-  --big:clamp(40px,6.6vw,72px); --txt:17px; --dockh:150px;
+  --big:clamp(40px,5.4vw,88px); --hero:clamp(52px,7.2vw,120px); --txt:20px; --dockh:150px; --wide:1320px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
 html,body{background:var(--bg);color:var(--ink)}
-body{font-family:Geist,system-ui,sans-serif;font-size:var(--txt);line-height:1.5;font-weight:400;
+body{font-family:Geist,system-ui,sans-serif;font-size:var(--txt);line-height:1.45;font-weight:400;
   -webkit-font-smoothing:antialiased;overflow-x:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
@@ -28,20 +29,31 @@ b,strong{font-weight:700}
 .ring .orbit{position:absolute;left:50%;top:50%;transform-style:preserve-3d}
 .ring img{position:absolute;left:0;top:0;border-radius:10px;object-fit:cover;backface-visibility:hidden;
   will-change:transform,opacity;user-select:none}
+.hero h1{font-size:var(--hero);letter-spacing:-.05em;line-height:.92}
 .hero .say{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:20px;padding:0 24px;max-width:900px}
-.hero .say p{color:var(--mute);max-width:34ch}
+.hero .say p{color:var(--mute);max-width:30ch}
 
 /* the conversation */
-#thread{position:relative;z-index:1;max-width:720px;margin:0 auto;
-  padding:0 20px calc(var(--dockh) + 40px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:28px}
-.me{align-self:flex-end;max-width:84%;background:var(--fill);padding:12px 20px;border-radius:24px}
+#thread{position:relative;z-index:1;max-width:var(--wide);margin:0 auto;
+  padding:0 clamp(16px,3vw,40px) calc(var(--dockh) + 24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:24px}
+
+/* a scene: fills the screen between the top bar and the box */
+.scene{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4.5vw,80px);align-items:center;
+  min-height:calc(100svh - var(--dockh) - 64px);padding:16px 0}
+.scene .pic{height:calc(100svh - var(--dockh) - 104px);min-height:420px;max-height:900px;border-radius:28px;overflow:hidden;background:var(--ink)}
+.scene .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.scene .body{display:flex;flex-direction:column;gap:24px;max-width:620px}
+.scene.tarot .pic{background:none;display:grid;place-items:center}
+.scene.tarot .pic img{object-fit:contain;width:auto;max-width:100%;border-radius:20px}
+.scene.rev .pic img{transform:rotate(180deg)}
+.me{align-self:flex-end;max-width:min(84%,560px);background:var(--fill);padding:12px 20px;border-radius:24px}
 .k{max-width:600px}
 .k.lead{font-size:var(--big);font-weight:700;line-height:1;letter-spacing:-.04em;max-width:none}
 
 /* answers: flat, a big line, then plain text */
-.card{display:flex;flex-direction:column;gap:16px}
+.card{display:flex;flex-direction:column;gap:24px}
 .card .mute{color:var(--mute)}
-.card .move{padding:16px 20px;border-radius:20px;background:var(--fill)}
+.card .move{padding:20px 24px;border-radius:24px;background:var(--fill)}
 .months{display:grid;grid-template-columns:repeat(18,1fr);gap:4px;align-items:end;height:96px}
 .months i{display:block;border-radius:4px;background:var(--fill2)}
 .months i.hit{background:var(--ink);height:100%!important}
@@ -53,10 +65,6 @@ b,strong{font-weight:700}
 .nums{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .num{background:var(--fill);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:6px}
 
-.tarot{display:grid;grid-template-columns:minmax(140px,220px) 1fr;gap:24px;align-items:start}
-.tarot img{width:100%;aspect-ratio:241/360;border-radius:12px;display:block;background:var(--ink)}
-.tarot img.rev{transform:rotate(180deg)}
-.tarot .t{display:flex;flex-direction:column;gap:12px}
 
 .ppl{display:flex;flex-direction:column;gap:8px}
 .pp{display:flex;align-items:center;gap:14px;background:var(--fill);border-radius:20px;padding:12px 16px}
@@ -70,12 +78,12 @@ b,strong{font-weight:700}
 
 /* the dock: suggestions that follow what you're looking at, and the one box */
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:12px 16px calc(16px + env(safe-area-inset-bottom));background:var(--bg)}
-.chips{max-width:720px;margin:0 auto 10px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.chips{max-width:860px;margin:0 auto 10px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;height:44px;padding:0 18px;border-radius:99px;background:var(--fill);font-weight:400;white-space:nowrap}
 .chip:hover{background:var(--fill2)}
 .chip.prime{background:var(--ink);color:var(--bg);font-weight:700}
-.composer{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:8px;height:64px;padding:8px 8px 8px 24px;border-radius:99px;background:var(--fill)}
+.composer{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:8px;height:64px;padding:8px 8px 8px 24px;border-radius:99px;background:var(--fill)}
 .composer input{flex:1;min-width:0;height:100%;border:0;background:none;font:inherit;color:var(--ink);outline:none}
 .composer input::placeholder{color:var(--mute)}
 .send{flex:none;width:48px;height:48px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center}
@@ -90,8 +98,10 @@ b,strong{font-weight:700}
 .menu-note{color:var(--mute);margin:12px 18px}
 .menu-in .menu-close{text-align:center;margin-top:8px;background:var(--ink);color:var(--bg);font-weight:700}
 
-@media (max-width:620px){
-  .tarot{grid-template-columns:1fr} .tarot img{max-width:220px}
-  .nums{grid-template-columns:1fr}
+@media (max-width:760px){
+  :root{--txt:18px}
+  .scene{grid-template-columns:1fr;min-height:0;gap:20px;padding:8px 0 16px}
+  .scene .pic{height:48svh;min-height:280px;border-radius:24px}
+  .scene.tarot .pic{height:52svh}
 }
 .who-slot{justify-self:end}

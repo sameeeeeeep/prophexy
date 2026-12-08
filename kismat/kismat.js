@@ -82,7 +82,7 @@
       if (window.scrollY < H) {
         mx += (tx - mx) * 0.04;
         var rot = (still ? 0.4 : t * 0.00006) + window.scrollY * 0.0016 + mx * 0.5;
-        var R = W < 700 ? W * 0.78 : Math.max(Math.min(W * 0.62, 900), 560), base = W < 700 ? 84 : 140, tilt = 1.0, sb = Math.sin(tilt), cb = Math.cos(tilt);
+        var R = W < 700 ? W * 1.02 : Math.max(Math.min(W * 0.74, 1200), 560), base = W < 700 ? 84 : 140, tilt = 1.0, sb = Math.sin(tilt), cb = Math.cos(tilt);
         items.forEach(function (it) {
           var a = it.th + rot, x = Math.cos(a), z = Math.sin(a), y = it.y;
           var y2 = y * cb - z * sb, z2 = y * sb + z * cb, k = 1.7 / (2.5 - z2);
@@ -102,6 +102,13 @@
   function node(html, cls, ctx) { var d = document.createElement('div'); d.className = 'msg ' + (cls || ''); d.innerHTML = html; if (ctx) d.dataset.ctx = JSON.stringify(ctx); thread.appendChild(d); watch(d); return d; }
   function toBottom(smooth) { requestAnimationFrame(function () { window.scrollTo({ top: document.body.scrollHeight, behavior: smooth === false ? 'auto' : 'smooth' }); }); }
 
+  // a scene fills the screen: a picture on one side, the answer large on the other
+  var PH = { moon: '01', crescent: '02', palm: '03', candle: '04', astrolabe: '05', crystal: '06', light: '07', incense: '08', draw: '09', milky: '10', marigold: '11', diya: '12', hourglass: '13', trails: '14' };
+  var TOPIC_PIC = { love: 'marigold', marriage: 'marigold', breakup: 'candle', job: 'astrolabe', career: 'astrolabe', money: 'diya', move: 'milky', health: 'crystal', family: 'incense', study: 'light', life: 'trails' };
+  function picSrc(k) { return k.indexOf('/') > -1 ? k : 'art/photos/' + (PH[k] || PH.trails) + '.jpg'; }
+  function scene(pic, inner, ctx, cls) {
+    return node('<figure class="pic"><img src="' + picSrc(pic) + '" alt="" decoding="async"></figure><div class="body">' + inner + '</div>', 'scene ' + (cls || ''), ctx);
+  }
   function kText(text, fresh, ctx, lead) { return node(esc(text), 'k' + (lead ? ' lead' : ''), ctx); }
   function meText(text) { return node(esc(text), 'me'); }
   function typing() { return node('<span class="dots"><i></i><i></i><i></i></span>', 'k'); }
@@ -134,18 +141,18 @@
     var C = chart(date), seed = O._fnv(C.pid + '|' + C.day);
     var h = HEAD[C.pd] || HEAD[5], head = h[seed % h.length];
     var dd = date || new Date();
-    var html = '<div class="card today"><div class="dayhead">' + moonSVG(C.fr) + '<span>' + (date ? 'Tomorrow, ' : '') + DAYS[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()] + '</span></div>' +
+    var html = '<div class="card"><div class="dayhead">' + moonSVG(C.fr) + '<span>' + (date ? 'Tomorrow, ' : '') + DAYS[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()] + '</span></div>' +
       '<div class="big">' + esc(head) + '</div>' +
       '<p>The Moon is a ' + esc(C.phase.toLowerCase()) + ' in ' + esc(C.msign) + ', so ' + esc(MOONSAYS[C.msign] || 'the day turns inward') + '. Your day number is ' + C.pd + ', and ' + esc(C.ruler) + ' rules ' + DAYS[dd.getDay()] + '.</p>' +
       '<div class="move"><b>One move today:</b> ' + esc(DAYDO[C.pd] || 'keep it simple') + '.</div></div>';
-    return node(html, '', { kind: 'today' });
+    return scene(date ? 'crescent' : 'moon', html, { kind: 'today' });
   }
 
   var NUMS = { 1: ['The starter', 'You go first; waiting drains you.'], 2: ['The partner', 'You see both sides and hold people together.'], 3: ['The voice', 'You are meant to be heard; silence costs you.'], 4: ['The builder', 'You make things that last, slowly.'], 5: ['The mover', 'You need change the way others need rest.'], 6: ['The carer', 'Love and home are your work.'], 7: ['The seeker', 'You need quiet to know what you know.'], 8: ['The power', 'Money and authority come to you; use them.'], 9: ['The finisher', 'You end things so better ones can start.'], 11: ['The intuitive', 'Your hunches are data.'], 22: ['The master builder', 'You are here to build something big.'] };
   function numbersCard() {
     var C = chart();
     function cell(n, h) { var x = NUMS[n] || ['', '']; return '<div class="num"><div class="big">' + n + '</div><div><b>' + h + '</b>, ' + esc(x[0].toLowerCase()) + '.</div><div class="mute">' + esc(x[1]) + '</div></div>'; }
-    return node('<div class="card"><div class="nums">' + cell(C.lifePath, 'Life path') + cell(C.py, String(new Date().getFullYear())) + cell(C.pm, MONTHS[new Date().getMonth()]) + cell(C.pd, 'Today') + '</div></div>', '', { kind: 'numbers' });
+    return scene('light', '<div class="card"><div class="big">Your numbers</div><div class="nums">' + cell(C.lifePath, 'Life path') + cell(C.py, String(new Date().getFullYear())) + cell(C.pm, MONTHS[new Date().getMonth()]) + cell(C.pd, 'Today') + '</div></div>', { kind: 'numbers' });
   }
 
   var MAJORS = [['0', 'The Fool', '✦', 'A leap you are allowed to take without the full plan.', 'You are about to jump for the wrong reason; look once more.'], ['I', 'The Magician', '∞', 'You already have every tool you need. Use them today.', 'Someone is performing; check the trick, maybe your own.'], ['II', 'The High Priestess', '☽', 'Say less. What you sense is right.', 'You know, and you are pretending not to.'], ['III', 'The Empress', '♀', 'Something you planted grows. Feed it.', 'You are giving more than you get back.'], ['IV', 'The Emperor', '♂', 'Take charge. Structure wins today.', 'Control is costing you the people.'], ['V', 'The Hierophant', '☧', 'Ask someone who has done it before.', 'The rule you follow isn’t yours.'], ['VI', 'The Lovers', '♡', 'A choice of the heart; choose with your whole self.', 'Two things you want can’t both stay.'], ['VII', 'The Chariot', '↑', 'Drive. Momentum is on your side.', 'You are pulling in two directions.'], ['VIII', 'Strength', '∞', 'Gentle wins over force.', 'You are tired of being the strong one. Say so.'], ['IX', 'The Hermit', '✧', 'Step back to see it clearly.', 'You’ve been alone with this too long.'], ['X', 'Wheel of Fortune', '☸', 'Luck turns your way. Be ready.', 'A delay, not a no.'], ['XI', 'Justice', '⚖', 'What is fair comes back to you.', 'Be honest about your part.'], ['XII', 'The Hanged Man', '☥', 'Pause. A new angle changes everything.', 'Stop waiting for permission.'], ['XIII', 'Death', '☠', 'An ending clears the way.', 'You are holding on to what has already gone.'], ['XIV', 'Temperance', '⚗', 'Mix slowly. Patience makes it work.', 'Too much of one thing.'], ['XV', 'The Devil', '⛧', 'See the chain, and that it is loose.', 'You are free sooner than you think.'], ['XVI', 'The Tower', '⚡', 'What breaks today was already cracked.', 'You are avoiding a necessary fall.'], ['XVII', 'The Star', '★', 'Hope is real. Healing has started.', 'You have stopped believing; start small.'], ['XVIII', 'The Moon', '☾', 'Not everything is what it seems. Wait for daylight.', 'The fog lifts; the fear was bigger than the thing.'], ['XIX', 'The Sun', '☉', 'Yes. Joy, clarity, success.', 'The good news is delayed, not cancelled.'], ['XX', 'Judgement', '♅', 'A calling you can’t ignore. Answer it.', 'Forgive the old version of you.'], ['XXI', 'The World', '◯', 'Completion. A chapter closes well.', 'Almost; one last step.']];
@@ -153,16 +160,16 @@
     var C = chart(), seed = O._fnv(C.pid + '|' + C.day + '|tarot|' + (topic || ''));
     var m = MAJORS[seed % MAJORS.length], rev = (seed >>> 8) % 5 === 0;
     var ix = MAJORS.indexOf(m), num = (ix < 10 ? '0' : '') + ix;
-    var html = '<div class="card tarot"><img src="art/cards/' + num + '.jpg" alt="' + esc(m[1]) + '"' + (rev ? ' class="rev"' : '') + '>' +
-      '<div class="t"><div class="big">' + esc(m[1]) + (rev ? ', reversed' : '') + '</div><p>' + esc(rev ? m[4] : m[3]) + '</p><p class="mute">One card a day' + (topic ? ' for ' + esc(topic) : '') + '. Ask again today and you get the same one.</p></div></div>';
-    return node(html, '', { kind: 'tarot' });
+    var html = '<div class="card"><div class="big">' + esc(m[1]) + (rev ? ', reversed' : '') + '</div><p>' + esc(rev ? m[4] : m[3]) + '</p></div>';
+    var d = scene('art/cards/' + num + '.jpg', html, { kind: 'tarot' }, 'tarot' + (rev ? ' rev' : ''));
+    return d;
   }
 
   function peopleCard() {
     var ppl = P.people || [];
     if (!ppl.length) return kText('You haven’t told me about anyone yet. Tap “Add someone” and I’ll read them into your answers.', true, { kind: 'people' });
     var html = '<div class="card"><div class="ppl">' + ppl.map(function (p) { return '<div class="pp"><i>' + esc(first(p.name).charAt(0).toUpperCase()) + '</i><div><b>' + esc(p.name) + '</b><span>' + esc(p.role || 'in my life') + '</span></div></div>'; }).join('') + '</div></div>';
-    return node(html, '', { kind: 'people' });
+    return scene('palm', '<div class="big">Your people</div>' + html, { kind: 'people' });
   }
 
   function timeline(F) {
@@ -193,7 +200,7 @@
     if (!text) html += '<div class="move"><b>Do this:</b> ' + esc(res.move) + '</div>';
     if (src === 'ai') html += '<p class="mute">Worded by your Claude, from your chart.</p>';
     html += '</div>';
-    var d = node(html, '', { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '' });
+    var d = scene(whenish ? 'hourglass' : (TOPIC_PIC[rq.topic] || 'trails'), html, { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '' });
         return d;
   }
 
@@ -327,13 +334,13 @@
   var ROLES = ['Partner', 'Crush', 'Ex', 'Friend', 'Mother', 'Father', 'Sibling', 'Boss', 'Co-founder', 'Colleague'];
   var pendingPerson = null;
   var STEPS = {
-    name: { ask: function () { return 'First, what should I call you?'; }, input: 'text', ph: 'Your name' },
-    dob: { ask: function () { return 'Hi ' + first(P.name) + '. When were you born?'; }, input: 'date' },
-    tob: { ask: function () { return 'Do you know the time? It sharpens the Moon.'; }, input: 'time', chips: [['I don’t know', '']] },
-    place: { ask: function () { return 'And where were you born?'; }, input: 'text', ph: 'City or town', chips: [['Skip', '']] },
-    person: { ask: function () { return (P.people && P.people.length) ? 'Who else? Just a first name.' : 'Who matters most to you right now? Just a first name, and I’ll read them into your answers.'; }, input: 'text', ph: 'A first name', chips: [['Skip for now', '']] },
-    role: { ask: function () { return 'Who is ' + pendingPerson + ' to you?'; }, input: 'text', ph: 'Or type it', chips: ROLES.map(function (r) { return [r, r.toLowerCase()]; }) },
-    more: { ask: function () { return 'Anyone else I should know about?'; }, input: 'none', chips: [['Add another', 'yes', 1], ['That’s everyone', 'no']] }
+    name: { pic: 'draw', ask: function () { return 'First, what should I call you?'; }, input: 'text', ph: 'Your name' },
+    dob: { pic: 'crescent', ask: function () { return 'Hi ' + first(P.name) + '. When were you born?'; }, input: 'date' },
+    tob: { pic: 'hourglass', ask: function () { return 'Do you know the time? It sharpens the Moon.'; }, input: 'time', chips: [['I don’t know', '']] },
+    place: { pic: 'milky', ask: function () { return 'And where were you born?'; }, input: 'text', ph: 'City or town', chips: [['Skip', '']] },
+    person: { pic: 'palm', ask: function () { return (P.people && P.people.length) ? 'Who else? Just a first name.' : 'Who matters most to you right now? Just a first name, and I’ll read them into your answers.'; }, input: 'text', ph: 'A first name', chips: [['Skip for now', '']] },
+    role: { pic: 'palm', ask: function () { return 'Who is ' + pendingPerson + ' to you?'; }, input: 'text', ph: 'Or type it', chips: ROLES.map(function (r) { return [r, r.toLowerCase()]; }) },
+    more: { pic: 'incense', ask: function () { return 'Anyone else I should know about?'; }, input: 'none', chips: [['Add another', 'yes', 1], ['That’s everyone', 'no']] }
   };
   var step = null;
   function setInput(kind, ph) {
@@ -347,7 +354,7 @@
     step = k; P.step = k; persist();
     chipMode = 'step';
     var s = STEPS[k];
-    if (fresh !== false) { kText(s.ask(), true, null, 1); logMsg({ t: 'k', s: s.ask(), lead: 1 }); }
+    if (fresh !== false) { scene(s.pic, '<div class="big">' + esc(s.ask()) + '</div>'); logMsg({ t: 'ask', s: s.ask(), pic: s.pic }); }
     setInput(s.input, s.ph);
     setChips(s.chips || [], 'step:' + k);
     if (s.input !== 'none') setTimeout(function () { say.focus(); }, 300);
@@ -382,7 +389,7 @@
   function finish() {
     P.onboarded = 1; P.step = null; step = null; persist();
     chipMode = 'chat'; setInput('text'); renderWho();
-    var line = 'Here is your day, ' + first(P.name) + '. Then ask me anything: love, work, money, a person, a date. Ask the same thing twice and you’ll get the same answer.';
+    var line = 'Here is your day, ' + first(P.name) + '. Then ask me anything: love, work, money, a person, a date.';
     setTimeout(function () {
       todayCard(true); logMsg({ t: 'today', d: tk() });
       setTimeout(function () { kText(line, true, { kind: 'home' }); logMsg({ t: 'k', s: line, ctx: { kind: 'home' } }); setChips(DEFAULTS, 'home'); toBottom(); }, 900);
@@ -432,6 +439,7 @@
     LOG.forEach(function (m) {
       if (m.t === 'me') meText(m.s);
       else if (m.t === 'k') kText(m.s, false, m.ctx, m.lead);
+      else if (m.t === 'ask') scene(m.pic || 'trails', '<div class="big">' + esc(m.s) + '</div>');
       else if (m.t === 'today') todayCard(false, m.tomorrow ? new Date(m.d + 'T12:00') : (m.d === tk() ? undefined : new Date(m.d + 'T12:00')));
       else if (m.t === 'numbers') numbersCard();
       else if (m.t === 'people') peopleCard();
@@ -441,7 +449,7 @@
       }
   function hero() {
     var h = document.createElement('section'); h.className = 'hero';
-    h.innerHTML = '<div class="ring" aria-hidden="true"></div><div class="say"><h1 class="big">Ask your stars anything.</h1><p>A conversation with your chart. Same question, same answer, every time.</p></div>';
+    h.innerHTML = '<div class="ring" aria-hidden="true"></div><div class="say"><h1 class="big">Ask your stars anything.</h1><p>Love, work, money, the people in your life. Ask the way you’d ask a friend.</p></div>';
     thread.appendChild(h); ring(h.querySelector('.ring'));
   }
 
@@ -458,6 +466,6 @@
     var s0 = P.step && STEPS[P.step] ? P.step : 'name';
     if (s0 === 'role' && !pendingPerson) s0 = 'person';
     var lastK = LOG.length && LOG[LOG.length - 1];
-    goStep(s0, !(lastK && lastK.t === 'k' && lastK.lead));
+    goStep(s0, !(lastK && lastK.t === 'ask'));
   }
 })();
