@@ -100,34 +100,45 @@
     requestAnimationFrame(frame);
   }
 
-  // the home: questions people ask, in colour, swirling in two tilted orbits round the box in the middle; tap one to ask it
-  var SWIRL_Q = [['Will I find love this year?', 'rose'], ['Should I quit my job?', 'violet'], ['When will money come?', 'gold'], ['Does he still think of me?', 'rose'],
-    ['Is this the year I move?', 'sky'], ['What is my week like?', 'teal'], ['Will my startup work?', 'violet'], ['Which day is lucky for me?', 'gold'],
-    ['Why do I keep getting stuck?', 'sky'], ['Will I get the job?', 'violet'], ['Is she the one?', 'rose'], ['How do I fix my sleep?', 'teal'],
-    ];
+  // the home: a cluster of glass bubbles, each holding one of kismat's plates, turning slowly like a globe; tap one to ask its question
+  var SWIRL_Q = [['Will I find love this year?', 'rose', 'sky/venus'], ['Should I quit my job?', 'violet', 'sky/mercury'], ['When will money come?', 'gold', 'sky/jupiter'],
+    ['Does he still think of me?', 'rose', 'photos/03'], ['Is this the year I move?', 'sky', 'photos/07'], ['What is my week like?', 'teal', 'sky/sun'],
+    ['Will my startup work?', 'violet', 'sky/mars'], ['Which day is lucky for me?', 'gold', 'photos/12'], ['Why do I keep getting stuck?', 'sky', 'sky/saturn'],
+    ['Will I get the job?', 'violet', 'photos/05'], ['Is she the one?', 'rose', 'photos/09'], ['How do I fix my sleep?', 'teal', 'sky/moon'],
+    ['What does today hold?', 'gold', 'photos/04'], ['Who am I, really?', 'sky', 'sky/sky']];
   function swirl(host) {
-    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, items = [];
+    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, items = [], n = SWIRL_Q.length;
     SWIRL_Q.forEach(function (q, i) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'sq c-' + q[1]; b.textContent = q[0];
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'bub'; b.setAttribute('aria-label', q[0]);
+      b.innerHTML = '<img src="art/' + q[2] + '.jpg" alt="">';
       b.addEventListener('click', function () { leaveHome(); ask(q[0], q[0]); });
       host.appendChild(b);
-      var lane = i % 2; items.push({ el: b, lane: lane, th: (Math.floor(i / 2) / (SWIRL_Q.length / 2)) * Math.PI * 2 + lane * 0.35 });
+      // points spread evenly over a sphere, so the cluster reads as one round thing from any angle
+      var y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * 2.39996;
+      items.push({ el: b, x: Math.cos(th) * r, y: y, z: Math.sin(th) * r, s: 0.8 + ((i * 37) % 10) / 22 });
     });
     var W, H; function size() { W = host.clientWidth; H = host.clientHeight; } size(); addEventListener('resize', size);
     function frame(t) {
       if (window.scrollY < H) {
+        var a = still ? 0.6 : t * 0.00012, ca = Math.cos(a), sa = Math.sin(a), R = Math.min(W * 0.27, 150), base = Math.min(W * 0.2, 112);
         items.forEach(function (it) {
-          // two halos, one above the box and one below, turning opposite ways; the front of each is big and bright, the back small and dim
-          var sp = it.lane ? -0.00011 : 0.00009, a = it.th + (still ? 0 : t * sp);
-          var rx = W * (W < 700 ? 0.36 : 0.30), ry = H * 0.12, cy = H * (it.lane ? 0.26 : -0.30);
-          var z = Math.sin(a), x = Math.cos(a) * rx, y = cy + z * ry, k = 0.72 + 0.3 * (z + 1) / 2;
-          it.el.style.transform = 'translate(-50%,-50%) translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + k.toFixed(3) + ')';
-          it.el.style.opacity = (0.55 + 0.45 * (z + 1) / 2).toFixed(2); it.el.style.zIndex = Math.round(k * 100);
+          var x = it.x * ca + it.z * sa, z = -it.x * sa + it.z * ca, bob = still ? 0 : Math.sin(t * 0.0011 + it.s * 9) * 4;
+          var k = 0.55 + 0.45 * (z + 1) / 2, px = x * R, py = it.y * R * 0.92 + bob, d = base * it.s * k;
+          it.el.style.width = it.el.style.height = d.toFixed(1) + 'px';
+          it.el.style.transform = 'translate(-50%,-50%) translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)';
+          it.el.style.zIndex = Math.round(k * 100); it.el.style.filter = z < -0.2 ? 'blur(' + ((-z - 0.2) * 3).toFixed(1) + 'px)' : 'none';
+          it.el.style.opacity = (0.5 + 0.5 * (z + 1) / 2).toFixed(2);
         });
       }
       if (!still) requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
+  }
+  // words come into focus one after another, the way a lens finds them
+  function deblur(el) {
+    if (!el || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    var words = el.textContent.split(/(\s+)/), i = 0;
+    el.innerHTML = words.map(function (w) { return /^\s+$/.test(w) || !w ? w : '<span class="dw" style="animation-delay:' + (i++ * 0.06).toFixed(2) + 's">' + esc(w) + '</span>'; }).join('');
   }
   // home: the box sits in the middle until you ask or scroll; then the conversation takes over and the box goes to the bottom
   var HOME = false;
@@ -155,7 +166,7 @@
   }
   function kText(text, fresh, ctx, lead) { return node(esc(text), 'k' + (lead ? ' lead' : ''), ctx); }
   function meText(text) { return node(esc(text), 'me'); }
-  function typing() { return node('<span class="dots"><i></i><i></i><i></i></span>', 'k'); }
+  function typing() { return node('<span class="orbw"><span class="orb"></span><span class="mute">Reading your stars…</span></span>', 'k'); }
 
   function moonSVG(fr) {
     // a dark disc with the lit part on top: the bright limb on the lit side, the terminator an ellipse back
@@ -634,7 +645,7 @@
       (!text && mvText ? '<div class="move"><b>' + esc(cap(mvText.replace(/\.$/, ''))) + '.</b></div>' : '') +
       (src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : '') + '</div>';
     var d = node('<div class="body">' + html + '</div>', 'scene qaS' + (fresh ? ' arrive' : ''), { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] });
-    if (fresh) { stagger(d); verdictSound(res.tone); }
+    if (fresh) { stagger(d); verdictSound(res.tone); deblur(d.querySelector('.qa .big')); }
     var say1 = spoken(res, text), hb = hearButton(d, say1);
     if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(say1, hb); }, 900); }
         return d;
@@ -1411,11 +1422,12 @@
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {});
   var installEvt = null, standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; });
-  var THEME = localStorage.getItem('kismat.theme') || 'auto';
+  var THEME = localStorage.getItem('kismat.theme') || 'dark';
   function setTheme(t) {
     THEME = t; localStorage.setItem('kismat.theme', t);
     if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
     var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.classList.toggle('night', dark);
     document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
     var b = $('stTheme'); if (b) b.textContent = { auto: 'Like my phone', dark: 'Dark', light: 'Light' }[t];
   }
@@ -1483,7 +1495,8 @@
       }
   function hero() {
     var h = document.createElement('section'); h.className = 'hero';
-    h.innerHTML = '<div class="ring" aria-hidden="true"></div><div class="swirl"></div><div class="say"><h1 class="big">Ask your stars anything.</h1></div>';
+    h.innerHTML = '<div class="echo" aria-hidden="true">Ask your stars anything.</div><div class="swirl"></div>' +
+      '<div class="say"><h1 class="big">Ask your stars anything.</h1><p>Astrology, numerology and tarot, read for you.</p></div>';
     thread.appendChild(h); swirl(h.querySelector('.swirl'));
   }
 

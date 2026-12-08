@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#0a0a0a">
 <title>kismat — ask your stars anything</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -12,11 +12,12 @@
 <meta name="description" content="Ask your stars anything: love, work, money, the people in your life.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap">
-<script>try{var t=localStorage.getItem("kismat.theme");if(t&&t!=="auto")document.documentElement.dataset.theme=t}catch(e){}</script>
-<link rel="stylesheet" href="kismat.css?v=48">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;700&display=swap">
+<script>(function(){var d=document.documentElement,t="dark";try{t=localStorage.getItem("kismat.theme")||"dark"}catch(e){}if(t!=="auto")d.dataset.theme=t;if(t==="dark"||(t==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches))d.classList.add("night")})()</script>
+<link rel="stylesheet" href="kismat.css?v=49">
 </head>
 <body>
+<div class="aura" aria-hidden="true"><img src="art/sky/sun.jpg" alt=""></div>
 <header class="top">
   <button class="menu-btn" id="menuBtn" type="button" aria-haspopup="dialog">Menu</button>
   <button class="brand" id="brand" type="button" aria-label="kismat, back to top">kismat</button>
@@ -66,6 +67,6 @@
 <script src="sky.js?v=8"></script>
 <script src="tarot.js?v=2"></script>
 <script src="oracle.js?v=18"></script>
-<script src="kismat.js?v=63"></script>
+<script src="kismat.js?v=64"></script>
 </body>
 </html>

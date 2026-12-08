@@ -1,5 +1,7 @@
-/* kismat.chat, on Cosmos's system: white page, near-black ink, one grotesk in two weights (400, 700),
-   two sizes per screen (a huge tight headline and 20px text), flat fills, no borders, shadows, blur or glow.
+/* kismat.chat, after Elva: a near-black night lit warm from behind (a blurred sun plate and film grain),
+   glass for everything you touch, one grotesk (Geist 300/400/700), headlines large, light and tight,
+   words that come into focus, and the home as a cluster of glass bubbles holding the plates.
+   Light theme stays flat and white; the light, glass and grain belong to the dark night.
    Every answer is a scene that fills the screen: a picture on one side, the answer large on the other. */
 :root{
   --bg:#fff; --ink:#0a0a0a; --mute:#737373; --fill:#f2f2f2; --fill2:#e8e8e8; --moonlit:#e8e8e8; --moondark:#0a0a0a; color-scheme:light;
@@ -534,3 +536,73 @@ body.home .systems{display:flex}
 .qa.c-gold .qa-memo{box-shadow:inset 0 1px 0 rgba(0,0,0,.2)}
 .msg.me.folded{display:none}
 @media (max-width:760px){.qa{padding:18px;border-radius:24px}.qa-pic{width:72px;height:108px}.qa .big{font-size:clamp(30px,8.5vw,44px)}}
+
+/* ================= the night: Elva-style light, grain and glass ================= */
+:root.night{--bg:#060606;--fill:rgba(255,255,255,.07);--fill2:rgba(255,255,255,.13);--glass:rgba(255,255,255,.07);--rim:rgba(255,255,255,.14)}
+body{background:transparent}
+.aura{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;display:none}
+:root.night .aura{display:block}
+.aura img{position:absolute;left:50%;top:34%;width:140vmax;height:140vmax;object-fit:cover;transform:translate(-50%,-50%);filter:blur(60px) saturate(1.6) brightness(.55);opacity:.7}
+.aura::before{content:"";position:absolute;inset:0;background:radial-gradient(55% 38% at 50% 36%,transparent 30%,rgba(6,6,6,.75) 100%),linear-gradient(rgba(6,6,6,.5),transparent 25%,transparent 50%,#060606 92%)}
+.aura::after{content:"";position:absolute;inset:-50%;opacity:.13;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation:grain 1s steps(6) infinite}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
+@media (prefers-reduced-motion:reduce){.aura::after{animation:none}}
+
+/* glass: the bar, the box, the chips */
+:root.night .top{background:linear-gradient(#060606 10%,rgba(6,6,6,.6) 60%,transparent)}
+:root.night .top .menu-btn,:root.night .brand,:root.night .who{background:var(--glass);color:#fff;box-shadow:inset 0 0 0 1px var(--rim);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+:root.night .brand{height:40px;padding:0 14px;border-radius:14px;font-size:19px;font-weight:400}
+:root.night .top .menu-btn,:root.night .who{border-radius:14px;font-weight:400}
+:root.night .dock{background:linear-gradient(transparent,rgba(6,6,6,.85) 38%)}
+:root.night .composer{background:var(--glass);box-shadow:inset 0 0 0 1px var(--rim);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+:root.night .send{background:#fff;color:#000}
+:root.night .mic{background:var(--glass);box-shadow:inset 0 0 0 1px var(--rim)}
+:root.night .chip{background:var(--glass);box-shadow:inset 0 0 0 1px var(--rim);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+:root.night .chip.prime{background:#fff;color:#000;box-shadow:none}
+:root.night .menu{background:rgba(20,20,20,.82);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);box-shadow:inset 0 0 0 1px var(--rim)}
+
+/* headlines: light, large, tight */
+.big,.hero h1{font-weight:400;letter-spacing:-.045em}
+.dw{display:inline-block;animation:dw .9s cubic-bezier(.2,1,.3,1) both}
+@keyframes dw{from{opacity:0;filter:blur(14px);transform:translateY(.12em)}to{opacity:1;filter:none;transform:none}}
+.scene.arrive .qa .big{animation:none}
+
+/* home: the bubble cluster, the echo behind it, the headline under it */
+.hero{display:block}
+.swirl{position:absolute;left:0;right:0;top:calc(64px + 4svh);height:46svh;pointer-events:none;z-index:2;
+  transition:transform 1s cubic-bezier(.2,1,.3,1),filter 1s,opacity .8s}
+.bub{position:absolute;left:50%;top:50%;pointer-events:auto;border-radius:50%;overflow:hidden;padding:0;will-change:transform;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 10px 30px rgba(0,0,0,.45)}
+.bub img{position:absolute;inset:-18%;width:136%;height:136%;object-fit:cover;filter:saturate(1.2)}
+.bub::before{content:"";position:absolute;inset:0;border-radius:50%;z-index:1;
+  background:radial-gradient(40% 30% at 32% 24%,rgba(255,255,255,.75),rgba(255,255,255,0) 70%),radial-gradient(80% 80% at 50% 50%,transparent 55%,rgba(0,0,0,.45) 100%)}
+.bub::after{content:"";position:absolute;inset:0;border-radius:50%;z-index:2;padding:2px;mix-blend-mode:screen;opacity:.7;
+  background:conic-gradient(from 200deg,#ff7a9a,#f2c46b,#2cc7bb,#76a6ff,#8b7dff,#ff7a9a);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.echo{position:absolute;left:-4vw;right:-4vw;top:calc(64px + 2svh);z-index:1;pointer-events:none;text-align:center;
+  font-size:clamp(64px,17vw,190px);line-height:.92;letter-spacing:-.05em;font-weight:400;color:rgba(255,255,255,.16);
+  filter:blur(7px);text-shadow:-6px 0 0 rgba(255,60,90,.22),6px 0 0 rgba(60,140,255,.22);transition:opacity .8s,filter .8s}
+:root:not(.night) .echo{color:rgba(0,0,0,.07);text-shadow:none}
+.hero .say{position:absolute;left:0;right:0;top:calc(64px + 49svh);gap:12px}
+.hero .say h1{font-size:clamp(40px,7vw,96px);line-height:.98}
+.hero .say p{font-size:17px;color:var(--mute);max-width:28ch}
+body.home .hero .say{opacity:1}
+body.home .dock{bottom:0;background:transparent}
+body.home .systems{display:none}
+body.home .composer{box-shadow:inset 0 0 0 1px var(--rim,#0002)}
+/* leaving home: the bubbles rush past you and blur away, the echo fades, the words go soft */
+body[data-homeable]:not(.home) .swirl{transform:scale(2.2);filter:blur(18px);opacity:0}
+body[data-homeable]:not(.home) .echo{opacity:0;filter:blur(20px)}
+body[data-homeable]:not(.home) .hero .say{opacity:0;filter:blur(12px);transition:opacity .6s,filter .6s}
+body[data-homeable]:not(.home) .hero{height:40svh}
+.hero{transition:height .8s cubic-bezier(.2,1,.3,1)}
+
+/* thinking: a small glass orb, turning */
+.orbw{display:inline-flex;align-items:center;gap:12px;padding:10px 0}
+.orb{width:34px;height:34px;border-radius:50%;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.orb::before{content:"";position:absolute;inset:-30%;background:conic-gradient(#ff7a9a,#f2c46b,#2cc7bb,#76a6ff,#8b7dff,#ff7a9a);filter:blur(8px);animation:spin 2.4s linear infinite}
+.orb::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(40% 30% at 32% 26%,rgba(255,255,255,.85),transparent 70%)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:760px){.hero .say h1{font-size:44px}}
