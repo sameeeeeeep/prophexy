@@ -30,7 +30,9 @@
   var LOG = load('kismat.thread', []);
   function pidOf(p) { return ((p.name || '') + '|' + (p.dob || '')).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28) || 'anon'; }
   function first(n) { return String(n || '').trim().split(/\s+/)[0]; }
-  function persist() { save('kismat.profile', P); }
+  function persist() { P.updated = Date.now(); save('kismat.profile', P); try { if (typeof syncSoon === 'function') syncSoon(); } catch (e) {} swProfile(); }
+  // the morning notification is written by the service worker, which can't read localStorage: give it the chart
+  function swProfile() { try { if (window.caches && P.dob) caches.open('kismat-profile').then(function (c) { c.put('profile', new Response(JSON.stringify({ name: P.name, dob: P.dob, tob: P.tob || '', pid: pidOf(P) }))); }); } catch (e) {} }
   function logMsg(m) { LOG.push(m); if (LOG.length > 400) LOG = LOG.slice(-400); save('kismat.thread', LOG); }
 
   /* ================= the chart ================= */
@@ -100,7 +102,12 @@
 
   /* ================= rendering the thread ================= */
   function node(html, cls, ctx) { var d = document.createElement('div'); d.className = 'msg ' + (cls || ''); d.innerHTML = html; if (ctx) d.dataset.ctx = JSON.stringify(ctx); thread.appendChild(d); watch(d); return d; }
-  function toBottom(smooth) { requestAnimationFrame(function () { window.scrollTo({ top: document.body.scrollHeight, behavior: smooth === false ? 'auto' : 'smooth' }); }); }
+  // a new card lands with its top under the bar, so you read it from the start; short replies just follow the thread
+  function toBottom(smooth) { requestAnimationFrame(function () {
+    var bottom = document.documentElement.scrollHeight - innerHeight, top = bottom, sc = null, k = 0;
+    for (var e = thread.lastElementChild; e && k < 3; e = e.previousElementSibling, k++) { if (e.classList.contains('scene')) { sc = e; break; } if (e.classList.contains('me')) break; }
+    if (sc) { var bar = (document.querySelector('.top') || {}).offsetHeight || 64; top = Math.min(bottom, sc.getBoundingClientRect().top + scrollY - bar - 12); }
+    window.scrollTo({ top: Math.max(0, top), behavior: smooth === false ? 'auto' : 'smooth' }); }); }
 
   // a scene fills the screen: a picture on one side, the answer large on the other
   var PH = { moon: '01', crescent: '02', palm: '03', candle: '04', astrolabe: '05', crystal: '06', light: '07', incense: '08', draw: '09', milky: '10', marigold: '11', diya: '12', hourglass: '13', trails: '14' };
@@ -153,21 +160,22 @@
     var html = '<div class="card"><div class="dayhead">' + moonSVG(C.fr) + '<span>' + (date && tk(date) === tk(new Date(Date.now() + 864e5)) ? 'Tomorrow, ' : '') + DAYS[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()] + '</span></div>' +
       '<div class="big">' + esc(head) + '</div>';
     if (R) {
-      var rc = record();
-      html += '<div class="agree"><p><b>' + esc(R.agree) + '.</b>' + (rc.n >= 2 ? ' <span class="mute">Right or close on ' + rc.right + ' of your last ' + rc.n + ' days.</span>' : '') + '</p><div class="sys">' + R.systems.map(function (x) {
-        return '<div class="' + x.word.toLowerCase() + '"><span>' + esc(x.name) + '</span><b>' + x.word + '</b></div>'; }).join('') + '</div></div>' +
-        '<div class="why">' + R.systems.map(function (x) { return '<p><b>' + esc(x.name) + '.</b> ' + esc(x.line) + '</p>'; }).join('') + '</div>' +
-        '<div class="areas">' + R.areas.map(function (a) { var pips = ''; for (var i = 1; i <= 5; i++) pips += '<i' + (i <= a.score ? ' class="on"' : '') + '></i>'; return '<div><span>' + a.name + '</span><span class="pips" aria-label="' + a.score + ' of 5">' + pips + '</span></div>'; }).join('') + '</div>' +
-        '<div class="lucky">' +
+      var rc = record(), ar = R.areas.slice().sort(function (x, y) { return y.score - x.score; }), hi = ar[0], lo = ar[ar.length - 1];
+      var lede = hi.name + ' is your strong suit today' + (lo.score <= 2 ? ', and ' + lo.name.toLowerCase() + ' needs patience' : lo.score < hi.score ? '; ' + lo.name.toLowerCase() + ' is quieter' : '') + '. ' + C.ruler + ' rules ' + DAYS[dd.getDay()] + ', and the Moon is in ' + C.msign + ', so ' + (MOONSAYS[C.msign] || 'the day turns inward') + '.';
+      var AC = { love: 'var(--rose)', money: 'var(--gold)', work: 'var(--violet)', health: 'var(--teal)' }, n = 0, bc = function (title, inner, cls) { return '<section class="bc' + (cls ? ' ' + cls : '') + '" style="--i:' + (n++) + '"><h3>' + title + '</h3>' + inner + '</section>'; };
+      html += '<p class="lede">' + esc(lede) + '</p>' +
+        '<div class="burst" tabindex="0" aria-label="Today, card by card">' +
+        bc(esc(cap(R.agree)), '<div class="sys">' + R.systems.map(function (x) { return '<div class="' + x.word.toLowerCase() + '"><span>' + esc(x.name) + '</span><b>' + x.word + '</b></div>'; }).join('') + '</div>' + (rc.n >= 2 ? '<p class="mute">Right or close on ' + rc.right + ' of your last ' + rc.n + ' days.</p>' : ''), 'wide') +
+        bc('Your day by area', '<div class="meters">' + R.areas.map(function (x) { return '<div><span>' + x.name + '</span><i style="--v:' + (x.score / 5) + ';--c:' + (AC[x.k] || 'var(--violet)') + '"></i><b>' + x.score + '</b></div>'; }).join('') + '</div>') +
+        bc('Do', '<ul>' + R.dos.map(function (x) { return '<li>' + esc(cap(x)) + '</li>'; }).join('') + '</ul>', 'do') +
+        bc('Avoid', '<ul>' + R.avoid.map(function (x) { return '<li>' + esc(cap(x)) + '</li>'; }).join('') + '</ul>', 'avoid') +
+        bc('Lucky today', '<div class="lucky">' +
           '<div><span>Wear</span><b><i class="sw" style="background:' + R.lucky.hex + '"></i>' + esc(R.lucky.colour) + '</b></div>' +
           '<div><span>Number</span><b>' + R.lucky.number + '</b></div>' +
-          '<div><span>Best hour</span><b>' + esc(R.lucky.hour) + '</b></div>' +
           '<div><span>Your stone</span><b>' + esc(cap(R.lucky.stone)) + '</b></div>' +
           '<div><span>Rahu Kaal</span><b>' + esc(R.lucky.rahu) + '</b></div>' +
-          '<div><span>Don’t travel</span><b>' + esc(cap(R.lucky.noTravel)) + '</b></div>' +
-        '</div>' +
-        '<div class="todo"><div><b>Do</b><ul>' + R.dos.map(function (x) { return '<li>' + esc(cap(x)) + '</li>'; }).join('') + '</ul></div>' +
-        '<div><b>Avoid</b><ul>' + R.avoid.map(function (x) { return '<li>' + esc(cap(x)) + '</li>'; }).join('') + '</ul></div></div>';
+          '<div><span>Don’t travel</span><b>' + esc(cap(R.lucky.noTravel)) + '</b></div></div>') +
+        '</div><details class="whyall"><summary>Why each system says this</summary>' + R.systems.map(function (x) { return '<p><b>' + esc(x.name) + '.</b> ' + esc(x.line) + '</p>'; }).join('') + '</details>';
     } else html += '<p>The Moon is a ' + esc(C.phase.toLowerCase()) + ' in ' + esc(C.msign) + ', so ' + esc(MOONSAYS[C.msign] || 'the day turns inward') + '.</p>';
     html += '<div class="move"><b>Best hour:</b> ' + (R ? esc(R.lucky.hour) + ', the hour of ' + R.lucky.hourLord + ', for ' + esc(R.lucky.hourFor) : esc(DAYDO[C.pd] || 'keep it simple')) + '.</div></div>';
     var dc = scene(T.img(one.card), html, { kind: 'today' }, 'tarot today' + (one.reversed ? ' rev' : '') + (fresh ? ' arrive' : ''));
@@ -521,7 +529,7 @@
     study: [['When are results good?', 'When will I get good results?'], ['Which path?', 'Which field should I study?']],
     life: [['What’s my year about?', 'What is this year about for me?'], ['When is my big year?', 'When is my next big year?']]
   };
-  var DEFAULTS = [['What’s today like?', '@today', 1], ['My week', '@week'], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['Will this year be good?', 'Will this year be good for me?'], ['Look back at my years', '@past'], ['My numbers', '@numbers']];
+  var DEFAULTS = [['What’s today like?', '@today', 1], ['My week', '@week'], ['Set a goal', '@goal'], ['Journal', '@journal'], ['Meditate', '@meditate'], ['My people', '@people'], ['Vision board', '@vision'], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['Will this year be good?', 'Will this year be good for me?'], ['Look back at my years', '@past'], ['My numbers', '@numbers']];
   function chipsFor(ctx) {
     if (!ctx) return DEFAULTS;
     if (ctx.kind === 'past') return [['Show me today', '@skippast', 1]].concat(DEFAULTS.slice(1));
@@ -531,6 +539,11 @@
     if (ctx.kind === 'tarot' && ctx.topic) return [['When will it happen?', TOPICQ[ctx.topic] ? TOPICQ[ctx.topic][0][1] : 'When will things change for me?', 1], ['Which day to act?', 'Which day is best for ' + (TOPIC_NAME[ctx.topic] || 'it') + '?'], ['Three cards on love', '@spread:love'], ['Three cards on work', '@spread:career']];
     if (ctx.kind === 'tarot') return [['Three cards on love', '@spread:love', 1], ['Three cards on work', '@spread:career'], ['Three cards on money', '@spread:money'], ['Ask a question', '@focus']];
     if (ctx.kind === 'numbers') return [['What’s my year about?', 'What is this year about for me?', 1], ['When is my big year?', 'When is my next big money year?'], ['Who am I, really?', 'Who am I at my core?'], ['Draw a card', '@tarot']];
+    if (ctx.kind === 'goal') return [['Done it', '@gdone:' + ctx.gid, 1], ['My goals', '@goals'], ['Vision board', '@vision'], ['Set another goal', '@goal']];
+    if (ctx.kind === 'goals') return [['Set a goal', '@goal', 1], ['Vision board', '@vision'], ['My week', '@week']];
+    if (ctx.kind === 'jsaved' || ctx.kind === 'journals') return [['Meditate', '@meditate', 1], ['Read my journal', '@journals'], ['What’s today like?', '@today']];
+    if (ctx.kind === 'med') return [['Journal', '@journal', 1], ['What’s today like?', '@today'], ['My week', '@week']];
+    if (ctx.kind === 'vision') return [['Add a wish', '@visionadd', 1], ['Set a goal', '@goal'], ['My goals', '@goals']];
     if (ctx.kind === 'pair') return [['My week', '@week', 1], ['What does ' + ctx.person + ' feel?', 'What does ' + ctx.person + ' feel about me?'], ['Three cards on it', '@spread:love'], ['Add someone', '@addperson']];
     if (ctx.kind === 'people') return [['Add someone', '@addperson', 1]].concat((P.people || []).slice(0, 3).map(function (p, i) { return ['You and ' + first(p.name), '@pair:' + i]; })).concat((P.people || []).slice(0, 3).map(function (p) { return ['About ' + first(p.name), 'What should I know about ' + first(p.name) + ' right now?']; }));
     if (ctx.kind === 'answer') {
@@ -574,6 +587,7 @@
     if (v === '@shuffle') return shuffle();
     if (chipMode === 'ritual') return;
     if (chipMode !== 'chat') return answerStep(c[1], c[0]);
+    if (capture && v !== '@cancel') endCapture();
     if (v === '@focus') { say.focus(); return; }
     ask(v, c[0]);
   }
@@ -590,6 +604,24 @@
         kText(rl, true); logMsg({ t: 'k', s: rl }); var gl = 'Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); done(); setChips(DEFAULTS, 'home'); }, 350); return; }
     if (v === '@skippast') { busy = false; LOG.pop(); thread.lastChild.remove(); var lbs = [].slice.call(document.querySelectorAll('.scene.past')).pop(); var f = lbs && lbs._after; if (lbs) lbs._after = null; if (f) f(); else ask('@today', 'What’s today like?'); return; }
     if (v === '@past') { setTimeout(function () { var l2 = lookBack(true); if (l2) logMsg({ t: 'past' }); else kText('I need a few more years of your life to look back on.', true); done(); }, 350); return; }
+    if (v === '@goal') { busy = false; var gq = (P.goals || []).length ? 'What else do you want? One line.' : 'What do you want most this year? One line, in your words.'; kText(gq, true, { kind: 'goalask' }); logMsg({ t: 'k', s: gq }); setChips([], 'goalask');
+      startCapture('goal', 'I want to…', function (t) { meText(t); logMsg({ t: 'me', s: t }); var g = makeGoal(t); endCapture(); if (!g) return; setTimeout(function () { goalCard(g, true); logMsg({ t: 'goal', id: g.id }); setChips(chipsFor({ kind: 'goal', gid: g.id })); toBottom(); }, 450); }); toBottom(); return; }
+    if (v === '@goals') { setTimeout(function () { if (!goalsCard()) { kText('No goals yet. Tell me one and I’ll make you a plan.', true); setChips([['Set a goal', '@goal', 1]]); } else logMsg({ t: 'goals' }); done(); }, 300); return; }
+    if (/^@g(done|wip|not):/.test(v)) { var gm = /^@g(done|wip|not):(.+)$/.exec(v), gg = goalById(gm[2]); if (!gg) { busy = false; return; }
+      setTimeout(function () { var gd = goalDay(gg), R0 = dayRead().R, out;
+        if (gm[1] === 'done') { gg.step++; gg.done.push(tk()); out = 'Good. ' + gg.done.length + (gg.done.length === 1 ? ' step' : ' steps') + ' done. Next: ' + goalStep(gg).charAt(0).toLowerCase() + goalStep(gg).slice(1) + '.' + (gd ? ' The day for it: ' + gd.when + '.' : ''); chord([261.63, 329.63, 392, 523.25], 0.05, 1.8); }
+        else if (gm[1] === 'wip') out = 'Keep at it. ' + (R0 && R0.verdict === 'go' ? 'Today is a go day; do a little, ideally ' + R0.lucky.hour + '.' : 'Do ten minutes of it today, no more.');
+        else out = 'That’s fine. Make it smaller: ten minutes on “' + goalStep(gg).toLowerCase() + '”.' + (gd ? ' Try ' + gd.when + '.' : '');
+        gg.last = tk(); persist(); kText(out, true, { kind: 'goal', gid: gg.id }); logMsg({ t: 'k', s: out, ctx: { kind: 'goal', gid: gg.id } }); setChips(DEFAULTS, 'home'); done(); }, 350); return; }
+    if (v === '@journal') { setTimeout(function () { journalOpen(true); logMsg({ t: 'jopen' }); done(); setChips([['Not now', '@cancel']], 'journal'); }, 300); return; }
+    if (v === '@journals') { setTimeout(function () { if (!journalsCard()) kText('Your journal is empty. Write today’s page and I’ll start keeping track.', true); else logMsg({ t: 'journals' }); done(); }, 300); return; }
+    if (v === '@meditate') { setTimeout(function () { meditateCard(true); logMsg({ t: 'med' }); done(); }, 300); return; }
+    if (v === '@vision') { setTimeout(function () { if (!visionCard(true)) { kText('Your vision board fills from your goals and wishes. What do you want this year?', true); setChips([['Set a goal', '@goal', 1], ['Add a wish', '@visionadd']]); } else logMsg({ t: 'vision' }); done(); }, 300); return; }
+    if (v === '@visionadd') { busy = false; kText('What should go on your board? A place, a feeling, a thing you want.', true); startCapture('vision', 'A trip to Japan…', addVision); toBottom(); return; }
+    if (v === '@keep') { setTimeout(function () { var kc = scene('milky', '<div class="big">Keep me close.</div>'); keepBox(kc.querySelector('.body')); done(); }, 300); return; }
+    if (v === '@account') { busy = false; return startAccount(null); }
+    if (v === '@nopeople') { busy = false; P.askedPeople = 1; persist(); var np = 'Any time. Just say “add someone”.'; kText(np, true); logMsg({ t: 'k', s: np }); setChips(DEFAULTS, 'home'); return; }
+    if (v === '@cancel') { busy = false; endCapture(); setChips(DEFAULTS, 'home'); return; }
     if (v.indexOf('@pair:') === 0) { var pi = +v.slice(6), pq = (P.people || [])[pi]; if (!pq) { busy = false; return; }
       if (!pq.dob) { busy = false; pairIdx = pi; return goStep('pdob'); }
       setTimeout(function () { pairCard(pi, true); logMsg({ t: 'pair', i: pi }); done(); }, 350); return; }
@@ -600,13 +632,17 @@
       if (savedDraw(tp)) { setTimeout(function () { tarotCard(tp); var again = tp ? 'You drew these this week. The cards hold until next week.' : 'You already drew today’s card. It holds until tomorrow.'; kText(again, true); logMsg({ t: 'tarot', topic: tp, d: tk() }); logMsg({ t: 'k', s: again }); done(); }, 350); return; }
       setTimeout(function () { ritual(tp); done(); }, 300); return; }
     if (v === '@tob') { busy = false; P.later = 'tob'; return goStep('tob'); }
-    if (v === '@people') { setTimeout(function () { peopleCard(); logMsg({ t: 'people' }); done(); }, 300); return; }
+    if (v === '@people') { setTimeout(function () { if (!peopleBoard()) { var pq = 'You haven’t told me about anyone yet. Who matters most to you right now? It stays between us.'; kText(pq, true); setChips([['Tell you about someone', '@addperson', 1]]); } else logMsg({ t: 'people' }); done(); }, 300); return; }
     if (v === '@addperson') { busy = false; return startAddPerson(); }
     // typed shortcuts
     var n = O.normalise(v);
     if (/^(today|my day|how is today|whats today like|reading|todays reading)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@today', label || v); }
     var pm = /\b(?:me and|you and|compatib\w* with|match with|fit with|how do i get on with|me n)\s+(\w+)/.exec(n) || /^(\w+) and me\b/.exec(n);
     if (pm && personIdx(pm[1]) >= 0) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@pair:' + personIdx(pm[1]), label || v); }
+    if (/^(journal|my journal|write|diary|journal entry)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@journal', label || v); }
+    if (/^(meditate|meditation|breathe|calm me down)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@meditate', label || v); }
+    if (/\b(vision board|my vision)\b/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@vision', label || v); }
+    if (/^(set a goal|new goal|my goals?|goals)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask(/my goals?|^goals$/.test(n) ? '@goals' : '@goal', label || v); }
     if (/\b(this week|my week|week ahead|next 7 days|best day this week)\b/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@week', label || v); }
     if (/^(tomorrow|how is tomorrow|whats tomorrow like)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@tomorrow', label || v); }
     if (/\b(draw|pull)\b.*\bcard\b|^tarot$|^(a )?card$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@tarot', label || v); }
@@ -623,6 +659,7 @@
       var entry = t ? { text: t, src: 'ai' } : { text: null, src: 'chart' };
       O.remember(chart().pid, res.key, entry);
       answerCard(res, entry.text, entry.src, true); logMsg({ t: 'ans', q: v, key: res.key }); done();
+      if (!(P.people || []).length && !P.askedPeople && LOG.filter(function (m) { return m.t === 'ans'; }).length >= 2) { P.askedPeople = 1; persist(); setTimeout(function () { var pq = 'Can I ask you something? Is there someone this is really about? A first name is enough, and it stays between us.'; kText(pq, true); logMsg({ t: 'k', s: pq }); setChips([['Tell you about someone', '@addperson', 1], ['Not now', '@nopeople']], 'pq'); toBottom(); }, 2200); }
     });
   }
 
@@ -630,13 +667,14 @@
   var ROLES = ['Partner', 'Crush', 'Ex', 'Friend', 'Mother', 'Father', 'Sibling', 'Boss', 'Co-founder', 'Colleague'];
   var pendingPerson = null;
   var STEPS = {
-    name: { pic: 'draw', ask: function () { return 'First, what should I call you?'; }, input: 'text', ph: 'Your name' },
+    name: { pic: 'draw', ask: function () { return 'Hi, I’m Kismat. I read your stars, your numbers and your cards, and I’ll check in on you every day. What should I call you?'; }, input: 'text', ph: 'Your name' },
     dob: { pic: 'crescent', ask: function () { return 'Hi ' + first(P.name) + '. When were you born?'; }, input: 'date' },
     tob: { pic: 'hourglass', ask: function () { return 'Do you know the time? It sharpens the Moon.'; }, input: 'time', chips: [['I don’t know', '']] },
     place: { pic: 'milky', ask: function () { return 'And where were you born?'; }, input: 'text', ph: 'City or town', chips: [['Skip', '']] },
-    person: { pic: 'palm', ask: function () { return (P.people && P.people.length) ? 'Who else? Just a first name.' : 'Who matters most to you right now? Just a first name, and I’ll read them into your answers.'; }, input: 'text', ph: 'A first name', chips: [['Skip for now', '']] },
+    person: { pic: 'palm', ask: function () { return (P.people && P.people.length) ? 'Who else? Just a first name. It stays between us.' : 'Who matters most to you right now? Just a first name. It stays between us.'; }, input: 'text', ph: 'A first name', chips: [['Skip for now', '']] },
     role: { pic: 'palm', ask: function () { return 'Who is ' + pendingPerson + ' to you?'; }, input: 'text', ph: 'Or type it', chips: ROLES.map(function (r) { return [r, r.toLowerCase()]; }) },
     pdob: { pic: 'palm', ask: function () { var pp = P.people[pairIdx]; return 'When was ' + first(pp.name) + ' born? The year matters most; a rough date still works.'; }, input: 'date', chips: [['I don’t know', '']] },
+    keep: { pic: 'milky', ask: function () { return 'One more thing, ' + first(P.name) + '. Keep me close, and I’ll tell you what’s up every morning.'; }, input: 'none', chips: [['Show me my day', '', 1]] },
     more: { pic: 'incense', ask: function () { return 'Anyone else I should know about?'; }, input: 'none', chips: [['Add another', 'yes', 1], ['That’s everyone', 'no']] }
   };
   var step = null;
@@ -651,7 +689,8 @@
     step = k; P.step = k; persist();
     chipMode = 'step';
     var s = STEPS[k];
-    if (fresh !== false) { scene(s.pic, '<div class="big">' + esc(s.ask()) + '</div>'); logMsg({ t: 'ask', s: s.ask(), pic: s.pic }); }
+    if (fresh !== false) { var sc0 = scene(s.pic, '<div class="big">' + esc(s.ask()) + '</div>'); logMsg({ t: 'ask', s: s.ask(), pic: s.pic }); if (k === 'keep') keepBox(sc0.querySelector('.body')); }
+    else if (k === 'keep') { var lastScene = [].slice.call(document.querySelectorAll('.scene')).pop(); if (lastScene) keepBox(lastScene.querySelector('.body')); }
     setInput(s.input, s.ph);
     setChips(s.chips || [], 'step:' + k);
     if (s.input !== 'none') setTimeout(function () { say.focus(); }, 300);
@@ -678,7 +717,8 @@
         kText(msg, true, { kind: 'home' }); logMsg({ t: 'k', s: msg, ctx: { kind: 'home' } }); setChips(DEFAULTS, 'home'); toBottom(); return; }
       return goStep('place');
     }
-    if (k === 'place') { P.place = v.slice(0, 80); meText(P.place || 'Skip'); logMsg({ t: 'me', s: P.place || 'Skip' }); return goStep('person'); }
+    if (k === 'place') { P.place = v.slice(0, 80); meText(P.place || 'Skip'); logMsg({ t: 'me', s: P.place || 'Skip' }); return goStep('keep'); }
+    if (k === 'keep') { meText(label || 'Show me my day'); logMsg({ t: 'me', s: label || 'Show me my day' }); return finish(); }
     if (k === 'person') {
       if (!v) { meText(label || 'Skip for now'); logMsg({ t: 'me', s: 'Skip for now' }); return finish(); }
       pendingPerson = first(v).slice(0, 30); pendingPerson = pendingPerson.charAt(0).toUpperCase() + pendingPerson.slice(1);
@@ -687,17 +727,19 @@
     if (k === 'role') {
       if (!v) return; P.people = (P.people || []).concat([{ name: pendingPerson, role: v.toLowerCase().slice(0, 30) }]); pendingPerson = null; persist();
       meText(label || v); logMsg({ t: 'me', s: label || v });
-      return P.onboarded ? doneAdding() : goStep('more');
+      if (P.onboarded) { pairIdx = P.people.length - 1; return goStep('pdob'); }
+      return goStep('more');
     }
     if (k === 'pdob') {
       var pp = P.people[pairIdx]; chipMode = 'chat'; step = null; P.step = null; setInput('text');
-      if (!v) { meText(label || 'I don’t know'); logMsg({ t: 'me', s: label || 'I don’t know' }); persist(); var nl = 'Then I can only read your side of it. Ask me anything about ' + first(pp.name) + ' and I’ll answer from your chart.'; kText(nl, true); logMsg({ t: 'k', s: nl }); setChips(DEFAULTS, 'home'); toBottom(); return; }
+      if (!v) { meText(label || 'I don’t know'); logMsg({ t: 'me', s: label || 'I don’t know' }); persist(); var nl = 'Got it. ' + first(pp.name) + ' is in your answers now. Add their birthday any time and I’ll read the two of you.'; kText(nl, true); logMsg({ t: 'k', s: nl }); setChips(DEFAULTS, 'home'); toBottom(); return; }
       pp.dob = v; persist(); meText(label || v); logMsg({ t: 'me', s: label || v });
       setTimeout(function () { pairCard(pairIdx, true); logMsg({ t: 'pair', i: pairIdx }); toBottom(); }, 350); return;
     }
     if (k === 'more') { meText(label); logMsg({ t: 'me', s: label }); return v === 'yes' ? goStep('person') : finish(); }
   }
   function finish() {
+    markVisit();
     P.onboarded = 1; P.step = null; step = null; persist();
     chipMode = 'chat'; setInput('text'); renderWho();
     var line = 'Here is your day, ' + first(P.name) + '. Then ask me anything: love, work, money, a person, a date.';
@@ -770,6 +812,270 @@
     return d;
   }
   function personIdx(name) { var n = String(name || '').toLowerCase(); return (P.people || []).findIndex(function (p) { return first(p.name).toLowerCase() === n; }); }
+  /* ================= Kismat as a companion and coach ================= */
+  var API = 'https://api.kismat.chat';
+  var capture = null;
+  function startCapture(kind, ph, fn, type) { capture = { kind: kind, fn: fn }; setInput(type || 'text', ph); setTimeout(function () { say.focus(); }, 200); }
+  function endCapture() { capture = null; setInput('text'); }
+  function greetWord() { var h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+  function streak() { var ds = (P.days || []).slice().sort(), n = 0, d = new Date(); while (ds.indexOf(tk(d)) >= 0) { n++; d = new Date(d.getTime() - 864e5); } return n; }
+  function markVisit() { P.days = P.days || []; if (P.days.indexOf(tk()) < 0) { P.days.push(tk()); if (P.days.length > 400) P.days = P.days.slice(-400); persist(); } }
+  function niceDay(d) { var now = new Date(); return tk(d) === tk(now) ? 'today' : tk(d) === tk(new Date(now.getTime() + 864e5)) ? 'tomorrow' : DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+
+  // goals: a plan of small steps, a window from the sky, and a check-in every few days
+  var PLAN = {
+    job: ['Write down the one job you actually want, in one line', 'Update the top third of your CV tonight', 'Message three people who work where you want to be', 'Apply to one role this week', 'Ask one of them for a call'],
+    career: ['Name the next title you want', 'Tell your manager what you want next', 'Finish one thing people will notice', 'Ask for the stretch project', 'Put a date on the growth conversation'],
+    money: ['Write down what came in and went out last month', 'Send the invoice or chase what you’re owed', 'Cut one subscription', 'Put a fixed amount aside on payday', 'Ask for the raise, or raise your price'],
+    love: ['Say yes to the next invitation', 'Message first, once', 'Plan one evening out this week', 'Tell them one thing you like about them', 'Ask the question you’ve been avoiding'],
+    marriage: ['Say out loud what you want', 'Talk about money for ten minutes', 'Meet each other’s people', 'Pick a season', 'Make the first booking'],
+    health: ['Walk twenty minutes today', 'Sleep before eleven for three nights', 'Book the check-up you keep postponing', 'Water before coffee every morning', 'Move every day this week'],
+    study: ['Guard one hour a day for it', 'Finish one chapter', 'Test yourself instead of rereading', 'Ask for help on the hardest part', 'Do one timed practice'],
+    create: ['Make a rough version today', 'Show it to one person', 'Make something every day for a week', 'Finish one piece', 'Put it out'],
+    move: ['List three places you could live', 'Work out the money for the move', 'Call someone who lives there', 'Pick a month', 'Tell people'],
+    family: ['Call the person you’ve been meaning to', 'Plan one meal together', 'Say the hard thing kindly', 'Help with one practical task', 'Set one boundary'],
+    friends: ['Message an old friend', 'Make one plan', 'Show up for someone', 'Host something small', 'Introduce two people'],
+    life: ['Write what you want in one sentence', 'Do one small thing toward it today', 'Tell one person about it', 'Do it three days in a row', 'Look back at the week and adjust'] };
+  function goalStep(g) { var pl = PLAN[g.topic] || PLAN.life; return pl[Math.min(g.step, pl.length - 1)]; }
+  function goalDay(g) { var V = O.vedic && O.vedic(chart(), new Date(), g.topic); return V && V.goodDay ? { when: niceDay(V.goodDay.date), nak: V.goodDay.nak } : null; }
+  function makeGoal(text) {
+    text = text.replace(/\s+/g, ' ').trim().slice(0, 140); if (!text) return null;
+    var res = O.compose(chart(), text), topic = res ? res.q.topic : 'life';
+    var w = O.compose(chart(), 'When will ' + text.replace(/^i (want|wish|hope) to /i, 'I ').replace(/\?$/, '') + '?'), when = w && w.facts && w.facts.when ? w.facts.when.replace(/^this month, /, '') : '';
+    var g = { id: 'g' + Date.now().toString(36), text: text, topic: topic || 'life', created: tk(), step: 0, done: [], last: tk(), when: when };
+    P.goals = (P.goals || []).concat([g]); persist(); return g;
+  }
+  function goalCard(g, fresh) {
+    var gd = goalDay(g);
+    var html = '<div class="card"><div class="big">' + esc(cap(g.text.replace(/\.$/, ''))) + '.</div>' + pathSVG(g) +
+      (g.when ? '<p><b>Your window:</b> ' + esc(cap(g.when)) + '. That is when your sky lines up behind it.</p>' : '') +
+      (gd ? '<p><b>Your best day to act:</b> ' + esc(gd.when) + ', with the Moon in ' + esc(gd.nak) + '.</p>' : '') +
+      '<div class="move"><b>Step ' + (g.step + 1) + ':</b> ' + esc(goalStep(g)) + '.</div><p class="mute">I’ll check in on this. Tell me when a step is done.</p></div>';
+    var d = scene(TOPIC_PIC[g.topic] || 'trails', html, { kind: 'goal', gid: g.id }, fresh ? 'arrive' : '');
+    if (fresh) { stagger(d); chord([261.63, 329.63, 392, 493.88], 0.045, 2); }
+    return d;
+  }
+  // the road to a goal: one winding line, a stop per step, the one you're on glowing
+  function pathSVG(g) {
+    var pl = PLAN[g.topic] || PLAN.life, n = pl.length, W = 600, H = 150, pts = [];
+    for (var i = 0; i < n; i++) pts.push([30 + i * (W - 60) / (n - 1), i % 2 ? 40 : 110]);
+    var d = 'M' + pts[0][0] + ' ' + pts[0][1];
+    for (i = 1; i < n; i++) { var a = pts[i - 1], b = pts[i], mx = (a[0] + b[0]) / 2; d += ' C' + mx + ' ' + a[1] + ' ' + mx + ' ' + b[1] + ' ' + b[0] + ' ' + b[1]; }
+    var cut = g.step >= n ? 1 : g.step / (n - 1);
+    return '<svg class="gpath" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Step ' + Math.min(g.step + 1, n) + ' of ' + n + '">' +
+      '<path class="track" d="' + d + '"/><path class="walked" d="' + d + '" pathLength="1" style="--to:' + (1 - cut).toFixed(3) + '"/>' +
+      pts.map(function (p, i) { var st = i < g.step ? 'done' : i === g.step ? 'now' : 'next';
+        return '<g class="stop ' + st + '" style="--i:' + i + '"><circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (st === 'now' ? 13 : 9) + '"/>' + (st === 'now' ? '<circle class="halo" cx="' + p[0] + '" cy="' + p[1] + '" r="13"/>' : '') +
+          '<text x="' + p[0] + '" y="' + (p[1] + (i % 2 ? -22 : 34)) + '">' + (i + 1) + '</text></g>'; }).join('') + '</svg>';
+  }
+  // your people as orbits around you: the better the fit, the closer they circle
+  function orbitSVG(rows) {
+    var S = 320, c = S / 2, R = { go: 62, mixed: 102, wait: 140 }, used = {}, out = '';
+    [62, 102, 140].forEach(function (r) { out += '<circle class="ring" cx="' + c + '" cy="' + c + '" r="' + r + '"/>'; });
+    rows.forEach(function (row, i) {
+      var v = row.R ? row.R.verdict : 'none', r = R[v] || 140, k = used[r] = (used[r] || 0) + 1, ang = (i * 137.5 + k * 40) % 360, dur = 40 + r / 2;
+      out += '<g class="sat ' + v + '" style="--a:' + ang + 'deg;--d:' + dur + 's"><g transform="translate(' + (c + r) + ' ' + c + ')"><g class="up" style="--a:' + ang + 'deg;--d:' + dur + 's">' +
+        '<circle r="17"/><text dy="5">' + esc(first(row.p.name).charAt(0).toUpperCase()) + '</text></g></g></g>';
+    });
+    return '<svg class="orbits" viewBox="0 0 ' + S + ' ' + S + '" role="img" aria-label="Your people around you, closer means a better fit">' + out +
+      '<circle class="you" cx="' + c + '" cy="' + c + '" r="24"/><text class="you" x="' + c + '" y="' + (c + 5) + '">You</text></svg>';
+  }
+  function goalById(id) { return (P.goals || []).filter(function (g) { return g.id === id; })[0]; }
+  function goalsCard() {
+    var gs = P.goals || []; if (!gs.length) return null;
+    var html = '<div class="card"><div class="big">Your goals.</div>' + gs.map(function (g) { var pl = PLAN[g.topic] || PLAN.life, pct = Math.round(Math.min(g.step, pl.length) / pl.length * 100);
+      return '<div class="goalrow"><b>' + esc(cap(g.text)) + '</b><div class="bar"><i style="width:' + pct + '%"></i></div><span>' + Math.min(g.step, pl.length) + ' of ' + pl.length + ' steps' + (g.when ? '. Window: ' + esc(g.when) : '') + '</span></div>'; }).join('') + '</div>';
+    return scene('astrolabe', html, { kind: 'goals' });
+  }
+
+  // the journal: a prompt from today's reading, your words kept beside the day they were written
+  var POS = /\b(hopeful|happy|good|great|excited|grateful|calm|love|loved|hope|proud|better|glad|fun|peace|peaceful|light|joy|free|clear|ready|strong|relieved|thankful|amazing|content)\b/gi;
+  var NEG = /\b(sad|tired|anxious|worried|angry|stress|stressed|scared|lost|alone|hurt|bad|stuck|confused|upset|low|heavy|lonely|afraid|overwhelmed|exhausted|frustrated|hopeless|nervous)\b/gi;
+  function moodOf(t) { var p = (t.match(POS) || []).length, n = (t.match(NEG) || []).length; return p > n ? 1 : n > p ? -1 : 0; }
+  function journalPrompt() {
+    var Dr = dayRead(), R = Dr.R, seed = O._fnv(tk() + '|jp');
+    var byDay = !R ? 'What’s on your mind today?' : R.verdict === 'go' ? 'Today pushes you forward. What would you start if you knew it would work?' : R.verdict === 'wait' ? 'Today asks you to hold back. What are you rushing that can wait?' : 'What are you unsure about today, and what would make it clearer?';
+    var byCard = 'Your card today is the ' + T.title(Dr.one) + ': ' + String(T.meaning(Dr.one)).split(/[.;]/)[0].toLowerCase() + '. Where do you see that in your life right now?';
+    return seed % 2 ? byCard : byDay;
+  }
+  function journalOpen(fresh) {
+    var pr = journalPrompt();
+    var d = scene('incense', '<div class="card"><div class="dayhead"><span>' + DAYS[new Date().getDay()] + ' ' + new Date().getDate() + ' ' + MONTHS[new Date().getMonth()] + '</span></div><div class="big">Today’s page.</div><p>' + esc(pr) + '</p><p class="mute">Write as much as you like. It stays between us.</p></div>', { kind: 'journal' }, fresh ? 'arrive' : '');
+    if (fresh) stagger(d);
+    startCapture('journal', 'Write it here…', function (t) { journalSave(pr, t); });
+    return d;
+  }
+  function journalSave(pr, t) {
+    var R = dayRead().R, m = moodOf(t);
+    P.journal = (P.journal || []).concat([{ d: tk(), p: pr, t: t.slice(0, 4000), v: R ? R.verdict : '', m: m }]); persist();
+    meText(t); logMsg({ t: 'me', s: t });
+    var n = P.journal.length;
+    var reply = (m > 0 ? 'There’s lightness in that. ' + (R && R.verdict === 'go' ? 'It matches the day: ' + R.agree + '.' : 'Hold on to it; the day is quieter than you are.') :
+      m < 0 ? 'That sounds heavy. ' + (R ? 'Go gently today. One small thing: ' + R.dos[0] + '.' : 'Go gently today.') : 'Saved, next to today’s reading.') + (n >= 3 ? ' That’s ' + n + ' pages. Ask for your journal and I’ll show you the patterns.' : '');
+    endCapture(); setTimeout(function () { kText(reply, true, { kind: 'jsaved' }); logMsg({ t: 'k', s: reply, ctx: { kind: 'jsaved' } }); setChips(chipsFor({ kind: 'jsaved' })); toBottom(); }, 450);
+  }
+  function journalsCard() {
+    var J = P.journal || []; if (!J.length) return null;
+    var byV = { go: [0, 0], mixed: [0, 0], wait: [0, 0] }, words = {};
+    J.forEach(function (e) { if (byV[e.v]) { byV[e.v][1]++; if (e.m > 0) byV[e.v][0]++; }
+      e.t.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).forEach(function (w) { if (w.length > 4 && !/^(about|would|could|should|there|their|which|today|really|think|thing|things|going|being|where|still|these|those|after|before|because|again)$/.test(w)) words[w] = (words[w] || 0) + 1; }); });
+    var top = Object.keys(words).sort(function (a, b) { return words[b] - words[a]; }).slice(0, 4).filter(function (w) { return words[w] > 1; });
+    var lines = [];
+    if (byV.go[1] >= 2) lines.push('On go days you wrote with lightness ' + byV.go[0] + ' of ' + byV.go[1] + ' times.');
+    if (byV.wait[1] >= 2) lines.push('On hold-back days, ' + byV.wait[0] + ' of ' + byV.wait[1] + '.');
+    if (top.length) lines.push('The words you keep coming back to: ' + top.join(', ') + '.');
+    var html = '<div class="card"><div class="big">' + J.length + ' pages.</div>' + moodLine(J) + (lines.length ? lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') : '<p>Write a few more and I’ll show you the patterns.</p>') +
+      J.slice(-3).reverse().map(function (e) { var d = new Date(e.d + 'T12:00'); return '<div class="jentry"><span>' + DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + '</span><p>' + esc(e.t.length > 240 ? e.t.slice(0, 240) + '…' : e.t) + '</p></div>'; }).join('') + '</div>';
+    return scene('light', html, { kind: 'journals' });
+  }
+  function moodLine(J) {
+    var last = J.slice(-21), w = 100 / Math.max(1, last.length);
+    return '<div class="mood" aria-label="Mood across your pages">' + last.map(function (e, i) { return '<i class="m' + (e.m > 0 ? 'p' : e.m < 0 ? 'n' : 'z') + '" style="--i:' + i + ';width:' + w + '%"></i>'; }).join('') + '</div>';
+  }
+
+  // meditation: three minutes with the day's planet and one thought to hold
+  var MANTRA = { Sun: 'Om Suryaya Namah', Moon: 'Om Chandraya Namah', Mars: 'Om Mangalaya Namah', Mercury: 'Om Budhaya Namah', Jupiter: 'Om Gurave Namah', Venus: 'Om Shukraya Namah', Saturn: 'Om Shanaye Namah' };
+  var MED = null;
+  function meditateCard(fresh) {
+    var Dr = dayRead(), C = Dr.C, R = Dr.R, V = R && R.vedic;
+    var html = '<div class="card"><div class="big">Three minutes' + (V ? ', with the Moon in ' + esc(V.todayName) : '') + '.</div>' +
+      '<p>' + esc(DAYS[new Date().getDay()]) + ' belongs to ' + esc(C.ruler) + '. Its mantra is <b>' + esc(MANTRA[C.ruler]) + '</b>. Say it under your breath as you breathe out.</p>' +
+      (R ? '<p>Hold one thought: ' + esc(R.dos[0]) + '.</p>' : '') +
+      '<div class="acts"><button type="button" class="hear med-go"><span>Begin</span></button></div></div>';
+    var orb = '<figure class="pic orbwrap"><div class="orb"><i></i><i></i><i></i><b>Ready</b></div></figure>';
+    var d = node(orb + '<div class="body">' + html + '</div>', 'scene med' + (fresh ? ' arrive' : ''), { kind: 'med' });
+    d.querySelector('.med-go').onclick = function () { MED && MED.el === d ? stopMed(true) : startMed(d); };
+    if (fresh) stagger(d);
+    return d;
+  }
+  function startMed(d) {
+    stopMed(false);
+    var ac = audio(), nodes = [];
+    if (ac) [110, 164.81, 220].forEach(function (f, i) { var o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.value = 0; g.gain.linearRampToValueAtTime(0.018 / (i + 1), ac.currentTime + 4); o.connect(g); g.connect(ac.destination); o.start(); nodes.push([o, g]); });
+    var t0 = Date.now(), lab = d.querySelector('.orb b'), btn = d.querySelector('.med-go span'), wrap = d.querySelector('.orbwrap');
+    wrap.classList.add('on');
+    var iv = setInterval(function () {
+      var s = (Date.now() - t0) / 1000, ph = s % 14, left = Math.max(0, 180 - Math.floor(s));
+      lab.textContent = ph < 4 ? 'Breathe in' : ph < 8 ? 'Hold' : 'Breathe out';
+      btn.textContent = 'Stop · ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2);
+      if (left <= 0) stopMed(true, true);
+    }, 250);
+    MED = { el: d, iv: iv, nodes: nodes, wrap: wrap, lab: lab, btn: btn };
+  }
+  function stopMed(say1, finished) {
+    if (!MED) return; var M = MED; MED = null; clearInterval(M.iv);
+    var ac = audio(); M.nodes.forEach(function (n) { try { n[1].gain.linearRampToValueAtTime(0, ac.currentTime + 1.5); n[0].stop(ac.currentTime + 1.6); } catch (e) {} });
+    M.wrap.classList.remove('on'); M.lab.textContent = finished ? 'Done' : 'Ready'; M.btn.textContent = 'Begin again';
+    if (finished) { P.med = (P.med || 0) + 1; persist(); chord([261.63, 392, 523.25], 0.05, 2.4); var l = 'Done. That’s ' + P.med + (P.med === 1 ? ' sitting' : ' sittings') + ' with me. Carry that quiet into the next hour.'; kText(l, true); logMsg({ t: 'k', s: l }); toBottom(); }
+  }
+
+  // the vision board: your goals and wishes, each with the window your sky gives it
+  function visionCard(fresh) {
+    var items = (P.goals || []).map(function (g) { return { text: g.text, topic: g.topic, when: g.when }; }).concat(P.vision || []);
+    if (!items.length) return null;
+    var html = '<div class="card"><div class="big">Your vision board.</div><div class="vboard">' + items.map(function (x, i) {
+      return '<div class="vb" style="--i:' + i + '"><img src="' + picSrc(TOPIC_PIC[x.topic] || 'trails') + '" alt="" decoding="async"><div><b>' + esc(cap(x.text)) + '</b>' + (x.when ? '<span>' + esc(cap(x.when)) + '</span>' : '') + '</div></div>'; }).join('') + '</div></div>';
+    var d = node('<div class="body wide">' + html + '</div>', 'scene vision' + (fresh ? ' arrive' : ''), { kind: 'vision' });
+    if (fresh) { stagger(d); chord([293.66, 369.99, 440, 554.37], 0.04, 2); }
+    return d;
+  }
+  function addVision(t) {
+    t = t.replace(/\s+/g, ' ').trim().slice(0, 120); if (!t) return;
+    meText(t); logMsg({ t: 'me', s: t });
+    var res = O.compose(chart(), t), topic = res ? res.q.topic : 'life', w = O.compose(chart(), 'When will ' + t.replace(/\?$/, '') + '?');
+    P.vision = (P.vision || []).concat([{ text: t, topic: topic, when: w && w.facts && w.facts.when ? w.facts.when.replace(/^this month, /, '') : '' }]); persist();
+    endCapture(); setTimeout(function () { visionCard(true); logMsg({ t: 'vision' }); toBottom(); }, 400);
+  }
+
+  // your people, read together: who fits, who to talk to this week
+  function peopleBoard() {
+    var ppl = P.people || []; if (!ppl.length) return null;
+    var C = chart(), rows = ppl.map(function (p, i) { if (!p.dob) return { p: p, i: i };
+      var one = T.draw(O._fnv([C.pid, p.name.toLowerCase(), p.dob].join('|') + '|pair'), 1)[0]; return { p: p, i: i, R: O.pair(C, p, new Date(), one) }; });
+    var read = rows.filter(function (r) { return r.R; }), rank = { go: 2, mixed: 1, wait: 0 };
+    read.sort(function (a, b) { return rank[b.R.verdict] - rank[a.R.verdict]; });
+    var head = read.length ? 'Closest fit: ' + first(read[0].p.name) + '.' : 'Your people.';
+    var html = '<div class="card"><div class="big">' + esc(head) + '</div>' + orbitSVG(rows) + '<div class="ppl">' + rows.map(function (r) {
+      return '<button type="button" class="pp" data-i="' + r.i + '"><i>' + esc(first(r.p.name).charAt(0).toUpperCase()) + '</i><div><b>' + esc(r.p.name) + '</b><span>' + esc(r.p.role || 'in my life') +
+        (r.R ? '. ' + ({ go: 'You fit', mixed: 'Good, with effort', wait: 'Takes work' }[r.R.verdict]) + (r.R.talk ? '. Talk ' + esc(r.R.talk) : '') : '. Add their birthday') + '</span></div></button>'; }).join('') + '</div>' +
+      '<p class="mute">What you tell me about them stays between us.</p></div>';
+    var d = scene('palm', html, { kind: 'people' });
+    d.addEventListener('click', function (ev) { var b = ev.target.closest('.pp'); if (b) ask('@pair:' + b.getAttribute('data-i'), 'You and ' + first(ppl[+b.getAttribute('data-i')].name)); });
+    return d;
+  }
+
+  // keep me close: the account, the home screen, the morning reading
+  function keepBox(body) {
+    if (!body || body.querySelector('.keep')) return;
+    var box = document.createElement('div'); box.className = 'keep';
+    box.innerHTML = '<button type="button" data-k="notify"><b>Morning reading</b><span>A note at 8 every morning: what’s up today.</span></button>' +
+      '<button type="button" data-k="install"><b>On your home screen</b><span>Open me like an app, even offline.</span></button>' +
+      '<button type="button" data-k="account"><b>Save with your email</b><span>Your chart and your people, on any phone. Private to you.</span></button>';
+    box.addEventListener('click', function (ev) { var b = ev.target.closest('button'); if (!b) return; var k = b.getAttribute('data-k');
+      if (k === 'notify') enableNotifs(b); else if (k === 'install') installApp(b); else startAccount(b); });
+    if (P.notify) markKeep(box.querySelector('[data-k=notify]'), 'Morning reading is on');
+    if (standalone) markKeep(box.querySelector('[data-k=install]'), 'On your home screen');
+    if (localStorage.getItem('kismat.token')) markKeep(box.querySelector('[data-k=account]'), 'Saved to ' + (P.email || 'your account'));
+    body.appendChild(box);
+  }
+  function markKeep(b, t) { if (!b) return; b.classList.add('on'); b.querySelector('b').textContent = t; }
+  var IOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  function installApp(b) {
+    if (installEvt) { installEvt.prompt(); installEvt.userChoice.then(function (c) { if (c.outcome === 'accepted') markKeep(b, 'On your home screen'); }); installEvt = null; return; }
+    var il = IOS ? 'In Safari, tap the Share button, then “Add to Home Screen”. Open me from there and I can send your morning reading too.' : 'In your browser’s menu, choose “Install app” or “Add to Home screen”.';
+    kText(il, true); logMsg({ t: 'k', s: il }); toBottom();
+  }
+  function b64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+  function enableNotifs(b) {
+    var say2 = function (t) { kText(t, true); logMsg({ t: 'k', s: t }); toBottom(); };
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return say2(IOS && !standalone ? 'On iPhone, add me to your home screen first (Share, then “Add to Home Screen”), open me from there, and turn this on again.' : 'This browser can’t show notifications. Add me to your home screen and try from there.');
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') throw new Error('denied');
+      return Promise.all([navigator.serviceWorker.ready, fetch(API + '/push/key').then(function (r) { return r.json(); })]);
+    }).then(function (x) { return x[0].pushManager.getSubscription().then(function (old) { return old || x[0].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(x[1].key) }); }); })
+      .then(function (sub) { var tok = localStorage.getItem('kismat.token');
+        return fetch(API + '/push/subscribe', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, tok ? { Authorization: 'Bearer ' + tok } : {}), body: JSON.stringify({ subscription: sub, tzOffset: new Date().getTimezoneOffset(), hour: 8 }) }); })
+      .then(function (r) { if (!r.ok) throw new Error('server'); P.notify = 1; persist(); if (b) markKeep(b, 'Morning reading is on'); say2('Done. Every morning at 8 I’ll tell you what’s up.'); })
+      .catch(function (e) { say2(e.message === 'denied' ? 'No problem. If you change your mind, it’s in the menu.' : 'I couldn’t switch that on just now. Try again from the menu in a bit.'); });
+  }
+  // the account: a code by email, then your chart follows you
+  function startAccount(b) {
+    var say2 = function (t) { kText(t, true); logMsg({ t: 'k', s: t }); toBottom(); };
+    say2('What’s your email? I’ll send a six-digit code. I never share it, and I never post anything.');
+    startCapture('email', 'you@example.com', function (em) {
+      em = em.trim().toLowerCase(); meText(em); logMsg({ t: 'me', s: em });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { say2('That doesn’t look like an email. Try again from the menu.'); return endCapture(); }
+      fetch(API + '/auth/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em }) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j }; }); }).then(function (x) {
+        if (x.s === 503) { endCapture(); return say2('Email codes switch on very soon. Your chart is safe on this phone until then.'); }
+        if (x.s === 429) { endCapture(); return say2('Too many codes for that email. Try again in an hour.'); }
+        if (x.s !== 200) { endCapture(); return say2('Something went wrong sending the code. Try again from the menu.'); }
+        say2('Sent. Type the six digits from the email.');
+        startCapture('code', '6-digit code', function (code) {
+          code = code.replace(/\D/g, ''); meText(code.replace(/./g, '•')); logMsg({ t: 'me', s: '••••••' });
+          fetch(API + '/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, code: code }) }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (v) {
+            endCapture(); if (!v.ok || !v.j.token) return say2('That code didn’t match. Try again from the menu.');
+            localStorage.setItem('kismat.token', v.j.token); P.email = em; persist(); if (b) markKeep(b, 'Saved to ' + em);
+            pullAccount(true).then(function (replaced) { if (!replaced) { pushAccount(); say2('Saved. Your chart, your people and your pages now live in your account, private to you.'); } });
+          }).catch(function () { endCapture(); say2('I couldn’t check the code just now. Try again from the menu.'); });
+        }, 'text');
+        say.setAttribute('inputmode', 'numeric'); say.setAttribute('autocomplete', 'one-time-code');
+      }).catch(function () { endCapture(); say2('I couldn’t reach my server just now. Your chart is safe on this phone.'); });
+    }, 'text');
+    say.setAttribute('inputmode', 'email'); say.setAttribute('autocomplete', 'email');
+  }
+  var pushT = null;
+  function pushAccount() { var tok = localStorage.getItem('kismat.token'); if (!tok) return;
+    fetch(API + '/me', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ profile: { P: P, LOG: LOG.slice(-250), draws: load('kismat.draws', {}) }, updated: P.updated || Date.now() }) }).catch(function () {}); }
+  function syncSoon() { if (!localStorage.getItem('kismat.token')) return; clearTimeout(pushT); pushT = setTimeout(pushAccount, 2500); }
+  // returns true if this phone took the account's copy (and reloads)
+  function pullAccount(fromSignIn) { var tok = localStorage.getItem('kismat.token'); if (!tok) return Promise.resolve(false);
+    return fetch(API + '/me', { headers: { Authorization: 'Bearer ' + tok } }).then(function (r) { if (r.status === 401) { localStorage.removeItem('kismat.token'); return null; } return r.json(); }).then(function (j) {
+      if (!j || !j.profile || !j.profile.P) return false;
+      var remote = j.profile.P, newer = (remote.updated || 0) > (P.updated || 0) + 1000;
+      if ((fromSignIn && remote.dob && (!P.dob || newer)) || newer) { save('kismat.profile', Object.assign(remote, { email: P.email || remote.email })); if (j.profile.LOG) save('kismat.thread', j.profile.LOG); if (j.profile.draws) save('kismat.draws', j.profile.draws); location.reload(); return true; }
+      return false; }).catch(function () { return false; });
+  }
+
   function startAddPerson() { goStep('person'); }
   function doneAdding() {
     chipMode = 'chat'; step = null; P.step = null; persist(); setInput('text');
@@ -889,6 +1195,7 @@
     e.preventDefault();
     var v = say.value; if (!String(v).trim()) return;
     say.value = '';
+    if (capture) { var cp = capture; capture = null; say.removeAttribute('inputmode'); return cp.fn(String(v).trim()); }
     if (chipMode === 'step') return answerStep(v, v);
     if (RIT) { RIT.el.remove(); RIT = null; chipMode = 'chat'; }
     ask(v.trim());
@@ -915,6 +1222,8 @@
   $('menu').addEventListener('click', function (e) {
     var m = e.target && e.target.dataset && e.target.dataset.m; if (!m) { if (e.target === $('menu')) $('menu').close(); return; }
     $('menu').close();
+    if (m === 'account') { $('menu').close(); return startAccount(null); }
+    if (m === 'notify') { $('menu').close(); return enableNotifs(null); }
     if (m === 'install') {
       if (installEvt) { installEvt.prompt(); installEvt = null; $('menu').close(); return; }
       $('menu').close(); var il = /iphone|ipad/i.test(navigator.userAgent) ? 'In Safari, tap the Share button, then “Add to Home Screen”. kismat opens like an app after that.' : 'In your browser’s menu, choose “Install app” or “Add to Home screen”.';
@@ -945,8 +1254,13 @@
       else if (m.t === 'numbers') numbersCard();
       else if (m.t === 'past') lookBack(false);
       else if (m.t === 'pair') pairCard(m.i, false);
+      else if (m.t === 'goal') { var g0 = goalById(m.id); if (g0) goalCard(g0, false); }
+      else if (m.t === 'goals') goalsCard();
+      else if (m.t === 'journals') journalsCard();
+      else if (m.t === 'vision') visionCard(false);
+      else if (m.t === 'med') meditateCard(false);
       else if (m.t === 'week') { if (m.d === tk()) weekCard(false); }
-      else if (m.t === 'people') peopleCard();
+      else if (m.t === 'people') peopleBoard();
       else if (m.t === 'tarot') tarotCard(m.topic, m.d);
       else if (m.t === 'ans') { var res = O.compose(chart(), m.q); var hit = res && O.cached(chart().pid, res.key); if (res) answerCard(res, hit && hit.text, hit && hit.src, false); }
     });
@@ -964,13 +1278,22 @@
     var todaySeen = LOG.some(function (m) { return m.t === 'today' && m.d === tk() && !m.tomorrow; });
     if (P.fromProphexy && !LOG.length) { var wl = 'Welcome to kismat, ' + first(P.name) + '. I brought over what you told Prophexy' + (P.people.length ? ', including ' + P.people.map(function (x) { return first(x.name); }).slice(0, 3).join(', ') : '') + '.'; kText(wl, true); logMsg({ t: 'k', s: wl }); delete P.fromProphexy; persist(); }
     var yk = tk(new Date(Date.now() - 864e5)), sawY = LOG.some(function (m) { return m.t === 'today' && m.d === yk && !m.tomorrow; });
-    var showToday = function () { if (!todaySeen) { var gl = 'Good to see you, ' + first(P.name) + '. Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); } setChips(DEFAULTS, 'home'); toBottom(false); };
+    markVisit(); pullAccount(false); swProfile();
+    var showToday = function () {
+      if (!todaySeen) { var st = streak(), gl = greetWord() + ', ' + first(P.name) + '.' + (st >= 2 ? ' Day ' + st + ' in a row.' : '') + ' Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); }
+      var due = (P.goals || []).filter(function (g) { return (Date.now() - new Date(g.last + 'T12:00').getTime()) / 864e5 >= 2; })[0];
+      if (due && !todaySeen) { setTimeout(function () { var gq = 'How’s “' + due.text + '” going? The step was: ' + goalStep(due).charAt(0).toLowerCase() + goalStep(due).slice(1) + '.'; kText(gq, true, { kind: 'gcheck' }); logMsg({ t: 'k', s: gq }); setChips([['Done it', '@gdone:' + due.id, 1], ['Working on it', '@gwip:' + due.id], ['Not yet', '@gnot:' + due.id]], 'gcheck'); toBottom(); }, 1400); return; }
+      if (!todaySeen && !(P.people || []).length && !P.askedPeople && (P.days || []).length >= 2) { P.askedPeople = 1; persist(); setTimeout(function () { var pq = 'Can I ask you something? Who matters most to you right now? A first name is enough. It stays between us: it lives on your phone, and nobody else ever sees it.'; kText(pq, true); logMsg({ t: 'k', s: pq }); setChips([['Tell you about someone', '@addperson', 1], ['Not now', '@nopeople']], 'pq'); toBottom(); }, 1400); return; }
+      setChips(DEFAULTS, 'home'); toBottom(false); };
     if (!P.pastAsked) { P.pastAsked = 1; persist(); var lb = lookBack(true); if (lb) { logMsg({ t: 'past' }); lb._after = showToday; setChips([['Skip, show me today', '@skippast']], 'past'); toBottom(false); } else showToday(); }
     else if (!todaySeen && sawY && !(P.record && P.record[yk] != null)) {
       var Y = dayRead(new Date(Date.now() - 864e5)), yl = 'Yesterday I said “' + Y.head.replace(/\.$/, '') + '”' + (Y.R ? ', and to avoid ' + Y.R.avoid[0].replace(/ \(Rahu Kaal\)$/, '') : '') + '. Did it go that way?';
       kText(yl, true, { kind: 'check' }); logMsg({ t: 'k', s: yl, ctx: { kind: 'check' } }); P.checking = yk; persist();
       setChips([['Spot on', '@rec:2'], ['Partly', '@rec:1'], ['Not really', '@rec:0']], 'check'); toBottom(false);
     } else showToday();
+    // opened from the morning notification: show today even if it was seen already
+    if (/[?&]today=1/.test(location.search)) { history.replaceState(null, '', location.pathname); if (todaySeen) setTimeout(function () { ask('@today', 'What’s today like?'); }, 600); }
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.kismat === 'today') ask('@today', 'What’s today like?'); });
   } else {
     replay();
     var s0 = P.step && STEPS[P.step] ? P.step : 'name';
