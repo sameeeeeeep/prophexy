@@ -8,6 +8,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900&family=Fragment+Mono&display=swap">
 <link rel="stylesheet" href="vision.css">
+<link rel="stylesheet" href="journey.css?v=1">
+<script>window.PX_GUIDED=true;document.documentElement.classList.add("guided");</script>
 <style>
   :root{
     --void:#000; --ink:#f5f5fc; --dust:#dcdce4; --faint:#9c9ca8;
@@ -587,6 +589,8 @@
   <span class="who mono" id="who">Tonight</span>
 </header>
 
+<main id="journey" aria-label="Your personal reading"></main>
+
 <nav class="snav" aria-label="Sections"><div class="snavin" id="snav">
   <a class="stab on" href="#s-tonight">Tonight</a>
   <a class="stab" href="#s-tomorrow">Tomorrow ✦</a>
@@ -613,22 +617,23 @@
     <h1 class="display" style="font-size:clamp(30px,8vw,44px);max-width:16ch;margin:26px 0">The sky is the same for everyone tonight. You are not.</h1>
     <div id="peopleCards"></div>
     <div class="identform">
-      <label class="mono">Full name at birth</label><input id="fName" autocomplete="name" placeholder="First Last">
+      <label class="mono" for="fName">Your name</label><input id="fName" autocomplete="name" placeholder="First Last">
       <div class="identrow2">
-        <span><label class="mono">Born</label><input id="fDob" type="date" value="1992-10-01"></span>
-        <span><label class="mono">Time · if known</label><input id="fTob" type="time"></span>
+        <span><label class="mono" for="fDob">Birth date · for your chart</label><input id="fDob" type="date"></span>
+        <span><label class="mono" for="fTob">Birth time · optional</label><input id="fTob" type="time"></span>
       </div>
-      <label class="mono">Where you were born</label><input id="fPlace" placeholder="Any city or town">
+      <label class="mono" for="fPlace">Birthplace · optional</label><input id="fPlace" placeholder="Any city or town">
       <div class="identsrc" id="identSrc">
         <div class="identsrc-lb"><span class="mono">Read with</span><span class="mono" id="idSrcStatus">checking&hellip;</span></div>
         <div class="idsrcopts">
           <button class="idsrcopt" id="idSrcSB" type="button"><b>Your Claude</b><span>Switchboard</span></button>
+          <button class="idsrcopt" id="idSrcPL" type="button"><b>Your Claude</b><span>Phone Line</span></button>
           <button class="idsrcopt" id="idSrcDev" type="button"><b>On device</b><span>Private &middot; ~1GB</span></button>
           <button class="idsrcopt cur" id="idSrcNone" type="button"><b>Computed</b><span>No AI &middot; instant</span></button>
         </div>
       </div>
-      <button class="cbtn go" id="fGo">Begin the reading</button>
-      <p class="movenote" id="fNote">Name and date make your numbers. Time and place sharpen the chart. Nothing about you leaves this device.</p>
+      <button class="cbtn go" id="fGo">Start with me</button>
+      <p class="movenote" id="fNote">Your birth details shape the symbolic starting points. Next, you tell me what actually fits your life. Details are stored in this browser; connected AI uses the context you share.</p>
     </div>
   </div>
 </div>
@@ -643,6 +648,7 @@
       <button class="srctoggle" id="srcToggle" type="button">Source: <b id="srcNow">computed</b> &nbsp;<span class="caret">&#9662;</span></button>
       <div class="srcpanel" id="srcPanel" hidden>
         <button class="srcopt" id="srcSB" type="button"><span class="so-t">Your Claude<span class="tick" hidden>&#10003;</span></span><span class="so-d">Switchboard &middot; richest, most personal</span></button>
+        <button class="srcopt" id="srcPL" type="button"><span class="so-t">Your Claude, by Phone Line<span class="tick" hidden>&#10003;</span></span><span class="so-d">No Switchboard needed &middot; your Claude answers from your Mac</span></button>
         <button class="srcopt" id="srcDev" type="button"><span class="so-t">On this device<span class="tick" hidden>&#10003;</span></span><span class="so-d">Private local model &middot; ~1GB, one-time</span></button>
         <button class="srcopt" id="srcNone" type="button"><span class="so-t">On the chart<span class="tick" hidden>&#10003;</span></span><span class="so-d">Computed &middot; no AI, instant</span></button>
         <div class="so-prog" id="srcProg" hidden><div class="track"><i id="srcProgFill"></i></div><span class="mono" id="srcProgTxt">Loading the on-device model&hellip;</span></div>
@@ -983,6 +989,7 @@
       ['Name value',   nameNum?(nameNum+' · '+(NW[nameNum]||'')):'—']
     ];
     window.__playCeremony=function(sound,onDone){
+      if(window.PX_GUIDED){onDone&&onDone();return;}
       var ov=$('analysisOverlay'); if(!ov){ onDone&&onDone(); return; }
       var reduce=false; try{ reduce=matchMedia('(prefers-reduced-motion:reduce)').matches; }catch(e){}
       var list=$('aseqList'), bar=$('aseqBar'), state=$('aseqState'), skip=$('aseqSkip');
@@ -1290,7 +1297,7 @@
   function faceComputed(){ return 'Face reading works in three zones — the forehead (early life and thought), the midface (the middle years and drive), the jaw and chin (later life and will). Your '+elem+' element leans your features toward '+(FACE[elem]||'balance')+'. Connect your Claude and tap Read, and I’ll read your actual features.'; }
   function readBodyOne(which,el,blk){ if(!BODY[which]||!el||!blk)return; blk.hidden=false;
     var computed=(which==='palm'?palmComputed():faceComputed());
-    if(!aiReady()||AIMODE==='local'){ el.textContent=computed; return; }
+    if(!aiReady()||AIMODE==='local'||AIMODE==='phoneline'){ el.textContent=computed; return; }
     el.innerHTML=eyeLoader('reading your '+which+'…');
     var prompt=(which==='palm'
       ? PALM_PROMPT
@@ -1541,12 +1548,64 @@
     return {supported:supported,load:load,stream:stream,isReady:function(){return ready;},isLoading:function(){return loading;}};
   })();
 
+  /* ---- your Claude through Phone Line (phoneline.dev kit): no Switchboard needed ----
+     The page gets a number, you tell your Claude "call <number>", then type the 4-digit code it shows you.
+     The access is kept in this browser, so later visits connect without asking. Text only: no photos. */
+  var PLAI=(function(){
+    var KIT='https://phoneline.dev/kit.js', KEY='phoneline:https://phoneline.dev:line', APP='prophexy';
+    var line=null, lib=null, ready=false;
+    function hasAccess(){ try{ return !!localStorage.getItem(KEY); }catch(e){ return false; } }
+    function load(){
+      if(window.PhoneLine) return Promise.resolve(window.PhoneLine);
+      if(lib) return lib;
+      lib=new Promise(function(ok,bad){ var sc=document.createElement('script'); sc.src=KIT; sc.async=true;
+        sc.onload=function(){ window.PhoneLine?ok(window.PhoneLine):bad(new Error('the Phone Line kit did not load')); };
+        sc.onerror=function(){ lib=null; bad(new Error('the Phone Line kit could not load')); };
+        document.head.appendChild(sc); });
+      return lib;
+    }
+    async function connect(){
+      var PL=await load();
+      if(!line){ line=new PL({name:'Prophexy',app:APP});
+        line.on('status',function(st){ ready=(st==='ready'); if(st==='none'){ ready=false; } }); }
+      await line.connect();
+      ready=true; return line;
+    }
+    function flatten(msgs){
+      msgs=msgs||[]; if(msgs.length===1) return String(msgs[0].content||'');
+      var last=msgs[msgs.length-1], before=msgs.slice(0,-1).map(function(m){ return (m.role==='assistant'?'PROPHEXY: ':'ME: ')+String(m.content||''); });
+      return 'Our conversation so far:\n'+before.join('\n\n')+'\n\nNow answer this, as Prophexy:\n'+String(last&&last.content||'');
+    }
+    async function *stream(o){
+      if(o.attachments&&o.attachments.length) throw new Error('photo readings need Switchboard; Phone Line carries text only');
+      var l=await connect();
+      var q=[], wake=null, fin=false, fail=null, any=false;
+      function poke(){ if(wake){ var w=wake; wake=null; w(); } }
+      l.run({app:APP,system:o.system||undefined,prompt:flatten(o.messages),timeoutMs:120000,
+        onText:function(delta){ if(delta){ any=true; q.push(String(delta)); poke(); } }})
+        .then(function(r){ if(!any&&r&&r.text) q.push(r.text); fin=true; poke(); },
+              function(e){ fail=e; fin=true; poke(); });
+      for(;;){
+        if(q.length){ yield {text:q.shift()}; continue; }
+        if(fin) break;
+        await new Promise(function(r){ wake=r; });
+      }
+      if(fail){ var m=String(fail&&fail.message||fail);
+        if(fail.code==='no_runner') m='your Claude is not online — start the Phone Line runner on your Mac';
+        if(fail.code==='unauthorized'){ ready=false; m='this page lost its Phone Line access — connect again'; }
+        throw new Error(m); }
+    }
+    return {connect:connect,stream:stream,hasAccess:hasAccess,isReady:function(){ return ready; },
+      forget:function(){ ready=false; if(line){ try{ line.hangUp(); }catch(e){} } }};
+  })();
+
   /* unified dispatch — the reading + answers stream from whichever source is active */
   async function *aiStream(o){
     if(AIMODE==='local'){ for await (var d of LocalAI.stream(o)) yield d; return; }
+    if(AIMODE==='phoneline'){ for await (var d3 of PLAI.stream(o)) yield d3; return; }
     for await (var d of streamWire(o)) yield d;
   }
-  function aiReady(){ return (AIMODE==='switchboard'&&AI.connected) || (AIMODE==='local'&&LocalAI.isReady()); }
+  function aiReady(){ return (AIMODE==='switchboard'&&AI.connected) || (AIMODE==='local'&&LocalAI.isReady()) || (AIMODE==='phoneline'&&PLAI.isReady()); }
   function pickText(d){
     if(d==null) return '';
     if(typeof d==='string') return d;
@@ -1612,15 +1671,15 @@
   function updateAIUI(){
     var b=$('aiConnectBtn'); if(b)b.hidden=true; /* the picker owns source selection now */
     if(aiReady()){ $('askNote').textContent='A decision, a person, a fear — I answer against your whole chart.'; }
-    else if(AIMODE==='switchboard'||AIMODE==='local'){ $('askNote').textContent='Connecting your source — I answer here once it’s ready.'; }
+    else if(AIMODE==='switchboard'||AIMODE==='local'||AIMODE==='phoneline'){ $('askNote').textContent='Connecting your source — I answer here once it’s ready.'; }
     else { $('askNote').textContent='Reading on the chart. Pick a source above and I’ll answer your questions.'; }
     renderSource();
     if(window.__refreshBodyBtn)window.__refreshBodyBtn();
   }
   function renderSource(){
-    var lbl=AIMODE==='local'?'on your device':(AIMODE==='switchboard'?'your Claude':'computed');
+    var lbl=AIMODE==='local'?'on your device':(AIMODE==='switchboard'?'your Claude':(AIMODE==='phoneline'?'your Claude · Phone Line':'computed'));
     var n=$('srcNow'); if(n)n.textContent=lbl;
-    [['srcSB','switchboard'],['srcDev','local'],['srcNone','computed']].forEach(function(pair){
+    [['srcSB','switchboard'],['srcPL','phoneline'],['srcDev','local'],['srcNone','computed']].forEach(function(pair){
       var el=$(pair[0]); if(!el)return;
       var on=(AIMODE===pair[1])||(!AIMODE&&pair[1]==='computed');
       el.classList.toggle('cur',on); var tk=el.querySelector('.tick'); if(tk)tk.hidden=!on;
@@ -1657,6 +1716,16 @@
         .catch(function(e){ $('askNote').textContent='(Could not connect: '+String(e&&e.message||e).slice(0,140)+')'; });
       return;
     }
+    if(mode==='phoneline'){
+      AIMODE='phoneline'; try{localStorage.setItem('prophexy.aimode','phoneline');}catch(e){}
+      renderSource();
+      if(PLAI.isReady()){ readNow(); closePanel(); updateAIUI(); return; }
+      $('askNote').textContent=PLAI.hasAccess()?'Calling your Claude…':'Tell your Claude “call” and the number in the bar below, then type the code it gives you.';
+      closePanel();
+      PLAI.connect().then(function(){ updateAIUI(); readNow(); })
+        .catch(function(e){ $('askNote').textContent='(Phone Line: '+String(e&&e.message||e).slice(0,140)+')'; });
+      return;
+    }
     if(mode==='local'){
       if(!LocalAI.supported()){ renderSource(); var t=$('srcProgTxt'); if(t){t.textContent='This browser has no WebGPU — on-device model unavailable.'; $('srcProg').hidden=false;} return; }
       AIMODE='local'; try{localStorage.setItem('prophexy.aimode','local');}catch(e){}
@@ -1669,6 +1738,7 @@
     var t=$('srcToggle'); if(t)t.addEventListener('click',function(){ var p=$('srcPanel'); if(!p)return;
       p.hidden=!p.hidden; this.classList.toggle('open',!p.hidden); renderSource(); });
     var a=$('srcSB'); if(a)a.addEventListener('click',function(){ setSource('switchboard'); });
+    var pl=$('srcPL'); if(pl)pl.addEventListener('click',function(){ setSource('phoneline'); });
     var b2=$('srcDev'); if(b2)b2.addEventListener('click',function(){ setSource('local'); });
     var c=$('srcNone'); if(c)c.addEventListener('click',function(){ setSource('computed'); });
     renderSource();
@@ -1678,9 +1748,10 @@
     var st=$('idSrcStatus'); if(!st)return;
     var sb=$('idSrcSB'), dev=$('idSrcDev'); var sbOK=AI.installed, devOK=LocalAI.supported();
     if(sb)sb.disabled=!sbOK; if(dev)dev.disabled=!devOK;
-    [['idSrcSB','switchboard'],['idSrcDev','local'],['idSrcNone','computed']].forEach(function(p){
+    [['idSrcSB','switchboard'],['idSrcPL','phoneline'],['idSrcDev','local'],['idSrcNone','computed']].forEach(function(p){
       var el=$(p[0]); if(el)el.classList.toggle('cur',(AIMODE||'computed')===p[1]); });
     if(AIMODE==='switchboard') st.textContent=AI.connected?'Your Claude · connected':'Your Claude';
+    else if(AIMODE==='phoneline') st.textContent=PLAI.isReady()?'Your Claude · Phone Line · connected':'Your Claude · Phone Line';
     else if(AIMODE==='local') st.textContent='On your device';
     else st.textContent=sbOK?'Computed · your Claude is available':(devOK?'Computed · on-device available':'Computed only in this browser');
   }
@@ -1688,6 +1759,14 @@
     var sb=$('idSrcSB'), dev=$('idSrcDev'), none=$('idSrcNone');
     function persist(m){ AIMODE=m; try{localStorage.setItem('prophexy.aimode',m);}catch(e){} }
     if(none)none.addEventListener('click',function(){ persist('computed'); updateIdentSrc(); });
+    var pl=$('idSrcPL');
+    if(pl)pl.addEventListener('click',function(){
+      persist('phoneline'); updateIdentSrc();
+      if(PLAI.isReady())return;
+      var st=$('idSrcStatus'); if(st)st.textContent=PLAI.hasAccess()?'Calling your Claude…':'Tell your Claude “call” + the number below';
+      PLAI.connect().then(function(){ updateIdentSrc(); })
+        .catch(function(e){ if(st)st.textContent='Phone Line: '+String(e&&e.message||e).slice(0,80); });
+    });
     if(dev)dev.addEventListener('click',function(){ if(!LocalAI.supported())return; persist('local'); updateIdentSrc(); });
     if(sb)sb.addEventListener('click',function(){
       if(!AI.installed){ updateIdentSrc(); return; }
@@ -1719,7 +1798,7 @@
       }
       grantThen(function(granted){
         /* pick up where the user left off; first-time default follows what's available */
-        if(!AIMODE){ AIMODE = granted ? 'switchboard' : 'computed'; }
+        if(!AIMODE){ AIMODE = granted ? 'switchboard' : (PLAI.hasAccess() ? 'phoneline' : 'computed'); }
         if(typeof updateIdentSrc==='function') updateIdentSrc();
         if(AIMODE==='switchboard' && AI.installed){
           if(granted){
@@ -1731,17 +1810,23 @@
             AI.connect().then(function(){ updateAIUI(); if(!daily) readNow(); else if(window.__enrichSystems) window.__enrichSystems(); })
               .catch(function(){ AIMODE='computed'; updateAIUI(); });
           }
+        } else if(AIMODE==='phoneline' && PLAI.hasAccess()){
+          /* approved on an earlier visit — reconnect without asking */
+          PLAI.connect().then(function(){ updateAIUI(); if(typeof updateIdentSrc==='function')updateIdentSrc(); if(!daily) readNow(); else if(window.__enrichSystems) window.__enrichSystems(); })
+            .catch(function(){ updateAIUI(); });
+          updateAIUI();
         } else if(AIMODE==='local' && LocalAI.supported()){
           updateAIUI(); if(!daily) loadLocalThenRead(); else if(window.__enrichSystems) window.__enrichSystems();
         } else {
-          if(AIMODE==='switchboard'||AIMODE==='local') AIMODE='computed'; /* source no longer available here */
+          if(AIMODE==='switchboard'||AIMODE==='local'||AIMODE==='phoneline') AIMODE='computed'; /* source no longer available here */
           if(daily && daily.src && daily.src!=='computed'){ showComputed(); } else { updateAIUI(); }
         }
       });
     });
   })();
   function readNow(){
-    $('kick').innerHTML='<b>Tonight&rsquo;s reading</b> · '+(AIMODE==='local'?'on your device':'your Claude');
+    if(window.PX_GUIDED){ if(window.__journeyRefresh)window.__journeyRefresh(); return; }
+    $('kick').innerHTML='<b>Tonight&rsquo;s reading</b> · '+(AIMODE==='local'?'on your device':(AIMODE==='phoneline'?'your Claude · Phone Line':'your Claude'));
     $('hl').textContent='Reading you\u2026'; $('lede').innerHTML=eyeLoader('reading you\u2026');
     (async function(){
       var acc='';
@@ -1755,12 +1840,12 @@
         $('hl').textContent=capWords(line,13);
         $('lede').textContent=(nl>0?body.slice(nl).trim():body).slice(0,700);
         if(act)$('move').textContent=act;
-        try{ localStorage.setItem('prophexy.daily::'+pid, JSON.stringify({day:tk(),base:body,line:line,act:act,src:(AIMODE==='local'?'local':'switchboard'),thread:[]})); }catch(e){}
+        try{ localStorage.setItem('prophexy.daily::'+pid, JSON.stringify({day:tk(),base:body,line:line,act:act,src:(AIMODE==='local'?'local':(AIMODE==='phoneline'?'phoneline':'switchboard')),thread:[]})); }catch(e){}
         AIchat=[{role:'user',content:CORE},{role:'assistant',content:body}];
         if(window.__enrichSystems)window.__enrichSystems();
       }catch(e){
         $('hl').textContent=HL[pd]||'The day is being read.';
-        $('lede').textContent='(Reading failed: '+String(e&&e.message||e).slice(0,300)+' — '+(AIMODE==='local'?'on-device model':'via Switchboard')+')';
+        $('lede').textContent='(Reading failed: '+String(e&&e.message||e).slice(0,300)+' — '+(AIMODE==='local'?'on-device model':(AIMODE==='phoneline'?'via Phone Line':'via Switchboard'))+')';
       }
     })();
   }
@@ -1819,8 +1904,16 @@
     who.addEventListener('click',window.__openIdent);
     $('fGo').addEventListener('click',function(){
       var nm=($('fName').value||'').trim();
-      if(!nm){ $('fNote').textContent='A name is required — your number is made from it.'; $('fName').focus(); return; }
+      if(!nm){ $('fNote').textContent='What name would you like me to use?'; $('fName').focus(); return; }
+      if(!$('fDob').value || new Date($('fDob').value)>new Date()){ $('fNote').textContent='Add a valid birth date in the past for your chart.'; $('fDob').focus(); return; }
       /* if reading through Claude, do NOT proceed until access is approved */
+      if(AIMODE==='phoneline' && !PLAI.isReady()){
+        $('fNote').textContent='Tell your Claude “call” and the number in the bar below, then type the code it gives you\u2026';
+        var me=this;
+        PLAI.connect().then(function(){ if(typeof updateIdentSrc==='function')updateIdentSrc(); me.click(); })
+          .catch(function(e){ $('fNote').textContent='Phone Line: '+String(e&&e.message||e).slice(0,120)+' \u2014 or switch the source above.'; });
+        return;
+      }
       if(AIMODE==='switchboard'){
         if(!AI.installed){ $('fNote').textContent='Switchboard isn\u2019t detected here \u2014 pick On device or Computed above.'; return; }
         if(!AI.connected){
@@ -1894,7 +1987,9 @@
   });
 })();
 </script>
-<script src="life.js?v=32"></script>
+<script src="life.js?v=guided1"></script>
+<script src="journey-core.js?v=1"></script>
+<script src="journey.js?v=1" onerror="document.documentElement.classList.remove('guided')"></script>
 <script type="module" src="vision.js?v=2"></script>
 <script src="deck.js"></script>
 <script>
@@ -2075,7 +2170,7 @@
   function aiUsable(){ return !!(PX.aiReady&&PX.aiReady()); }
   function setVBadge(mode){ var bd=$('vBadge'); if(!bd)return;
     if(mode==='computed'){ bd.textContent='Computed'; bd.className='srcbadge'; }
-    else{ var m=PX.mode?PX.mode():''; bd.textContent=(m==='local'?'On your device':m==='switchboard'?'Your Claude':'AI reading'); bd.className='srcbadge ai'; } }
+    else{ var m=PX.mode?PX.mode():''; bd.textContent=(m==='local'?'On your device':(m==='switchboard'||m==='phoneline')?'Your Claude':'AI reading'); bd.className='srcbadge ai'; } }
   function tarotDrawPrompt(ev){ var seats=ev.cards.map(function(cd,i){ var seat=(i===1?'centre':ev.S.pos[i]); return '- '+seat+': '+cd.n+(cd.inv?' (reversed)':'')+' — '+cd.m; }).join('\n');
     var ans=String(ev.v).replace(/<[^>]+>/g,'').replace(/[.\s]+$/,''); var q=ev.qraw?('"'+ev.qraw+'"'):'the question I am already carrying';
     return 'I just drew three cards for myself. I asked: '+q+'.\nThe cards, in their seats:\n'+seats+'\n'+

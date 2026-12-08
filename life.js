@@ -18,7 +18,7 @@
   var life=load(LK,null)||{love:'',work:'',workWhat:'',mind:'',people:[],facts:[]};
   life.people=life.people||[]; life.facts=life.facts||[];
   function first(n){ return String(n||'').trim().split(/\s+/)[0]||''; }
-  function hashLife(){ var s=JSON.stringify([life.love,life.work,life.workWhat,life.mind,life.people.map(function(p){return [p.name,p.role,p.dob,p.vibe,p.note,p.pr];})]);
+  function hashLife(){ var s=JSON.stringify([life.love,life.work,life.workWhat,life.mind,life.facts,life.people.map(function(p){return [p.name,p.role,p.dob,p.vibe,p.note,p.pr];})]);
     var h=0; for(var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))|0; } return String(h); }
   function real(v){ return v&&v!=='(skipped)'?v:''; }
   function hasLife(){ return !!(real(life.love)||real(life.work)||real(life.mind)||life.people.length); }
@@ -30,7 +30,7 @@
   var dp=String(person.dob||'1992-10-01').split('-').map(Number);
   var tm=String(person.tob||'12:00').split(':').map(Number), timeKnown=person.tmode==='exact';
   var tz=S.tzGuess(person.lat,person.lng);
-  var birth=new Date(Date.UTC(dp[0],dp[1]-1,dp[2],tm[0]||12,tm[1]||0)-tz*3600000);
+  var birth=new Date(Date.UTC(dp[0],dp[1]-1,dp[2],Number.isFinite(tm[0])?tm[0]:12,Number.isFinite(tm[1])?tm[1]:0)-tz*3600000);
   var natal=S.positions(birth);
   var ascLon=(timeKnown&&person.lat!=null)?S.ascendant(birth,person.lat,person.lng):natal.Sun;
   var ascIdx=Math.floor(ascLon/30);
@@ -255,7 +255,7 @@
       (a.why?'<p class="lwhy mono">'+esc(a.why)+'</p>':'')+
     '</article>';
   }
-  function srcLabel(){ var m=PX.mode(); return m==='local'?'On your device':(m==='switchboard'?'Your Claude':'Computed'); }
+  function srcLabel(){ var m=PX.mode(); return m==='local'?'On your device':((m==='switchboard'||m==='phoneline')?'Your Claude':'Computed'); }
 
   function renderAll(){
     var h='';
@@ -317,6 +317,7 @@
       life.facts=life.facts.filter(function(x){return x.t!==hh.t;});
       life.facts.push({a:hh.a,t:hh.t,v:b.dataset.v,d:PX.tk()}); save(LK,life);
       row.querySelectorAll('button').forEach(function(o){ o.classList.toggle('on',o===b); });
+      window.dispatchEvent(new CustomEvent('prophexy:assessment-changed',{detail:{a:hh.a,t:hh.t,v:b.dataset.v}}));
     }); });
   }
 
@@ -357,7 +358,7 @@
     var sec=$('s-life'); if(!sec||!('IntersectionObserver' in window)){ fn(); return; }
     var io=new IntersectionObserver(function(es){ if(es.some(function(e){return e.isIntersecting;})){ io.disconnect(); fn(); } },{rootMargin:'300px'}); io.observe(sec);
   }
-  function kick(){ runAreas().then(function(){ return runHyps(false); }).then(addMore); }
+  function kick(){ if(window.PX_GUIDED)return; runAreas().then(function(){ return runHyps(false); }).then(addMore); }
   /* the source connects after load — wait for it, then read once the section is near */
   (function wait(n){ if(PX.aiReady()){ whenVisible(kick); return; } if(n>40)return; setTimeout(function(){ wait(n+1); },750); })(0);
 
@@ -414,6 +415,7 @@
       keepText();
       var pend=$('edName').value.trim(); if(pend){ $('edAdd').click(); }
       life=draft; save(LK,life);
+      window.dispatchEvent(new CustomEvent('prophexy:life-changed'));
       reads=life.people.map(readPerson);
       renderAll();
       if(PX.aiReady()){ kick(); if(window.__readNow){ try{ localStorage.removeItem('prophexy.daily::'+pid); }catch(e){} window.__readNow(); } }
@@ -623,6 +625,7 @@
 
   /* ============ one question at a time, right under the reading, until I know enough ============ */
   function askNext(){
+    if(window.PX_GUIDED)return;
     var old=$('oneQ'); if(old)old.remove();
     var le=$('lede'); if(!le)return;
     var Q=null;
@@ -640,7 +643,7 @@
       (Q.input?'<div class="row oqrow"><input class="lin" id="oqIn" placeholder="'+esc(Q.input)+'" autocomplete="off"><button type="button" class="cbtn" id="oqGo">Tell me</button></div>':'')+
       '<button type="button" class="llink" id="oqSkip">Skip</button>';
     le.parentNode.insertBefore(el,le.nextSibling);
-    function done(){ save(LK,life); reads=life.people.map(readPerson); renderAll(); renderTiming(); if(window.__lifeHero&&!(load('prophexy.daily::'+pid,{}).src||'').match(/switchboard|local/))window.__lifeHero();
+    function done(){ save(LK,life); reads=life.people.map(readPerson); renderAll(); renderTiming(); if(window.__lifeHero&&!(load('prophexy.daily::'+pid,{}).src||'').match(/switchboard|local|phoneline/))window.__lifeHero();
       if(PX.aiReady()&&window.__readNow){ try{localStorage.removeItem('prophexy.daily::'+pid);}catch(e){} window.__readNow(); } askNext(); }
     if(Q.opts)el.querySelectorAll('.chips:not(#oqRole) .chip').forEach(function(c){ c.addEventListener('click',function(){ life[Q.k]=c.dataset.v; done(); }); });
     var role='';
@@ -800,6 +803,21 @@
       way('Numbers','Life path '+lp,'the lens under every day — '+(NW[lp]||''));
   });
   renderAll();
+
+  // A narrow interface shared with the guided opening; never duplicate life-profile state.
+  window.__lifeGuide={
+    observations:function(){return computedHyps();},
+    known:function(){return {love:real(life.love),work:real(life.work),workWhat:life.workWhat,mind:real(life.mind),people:life.people.map(function(p){return {name:p.name,role:p.role,note:p.note,vibe:p.vibe};}),facts:life.facts};},
+    apply:function(input){
+      (input.answers||[]).forEach(function(a){if(!a)return;life.facts=life.facts.filter(function(f){return f.t!==a.t;});if(a.value==='skip')return;
+        life.facts.push({a:a.a,t:a.t,v:a.value,note:a.note||'',d:PX.tk()});
+      });
+      life.focus=input.focus;life.mind=input.concern||'';save(LK,life);
+      try{localStorage.removeItem(RK);localStorage.removeItem(HK);localStorage.removeItem('prophexy.daily::'+pid);}catch(e){}
+      renderAll();
+    }
+  };
+
   /* hand the ritual page what it needs: your houses and the full reading context */
   save('prophexy.chart::'+pid,{asc:ascIdx});
   try{ localStorage.setItem('prophexy.sys::'+pid,PX.sysPrompt()); }catch(e){}
