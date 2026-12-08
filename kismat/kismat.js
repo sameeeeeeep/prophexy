@@ -154,31 +154,55 @@
     return { C: C, dd: dd, one: one, R: R, head: head };
   }
   function record() { var r = P.record || {}, ks = Object.keys(r), right = ks.filter(function (k) { return r[k] >= 1; }).length; return { n: ks.length, right: right }; }
-  // today, read by every system at once: your signs, the Vedic stars, your numbers, the Moon, your card
+  // one move per area that lifts it: the coach's half of the prediction
+  var LIFT = {
+    love: ['send the message you drafted and deleted', 'ask one real question and hear the whole answer', 'plan one evening with no phones'],
+    money: ['send the invoice, or chase the one that is late', 'move a fixed amount to savings before noon', 'cancel one payment you forgot about'],
+    work: ['finish the smallest open task first', 'give the hardest thing 45 minutes with no messages', 'tell someone above you one win from this week'],
+    health: ['walk twenty minutes outside before dark', 'water before every coffee today', 'be in bed thirty minutes earlier tonight']
+  };
+  function changes() { return P.changes || (P.changes = {}); }
+  // today, in one screen: the line, what is weak, what to do and not do, and the move that changes it
   function todayCard(fresh, date) {
-    var Dr = dayRead(date), C = Dr.C, dd = Dr.dd, one = Dr.one, R = Dr.R, head = Dr.head;
-    var html = '<div class="card"><div class="dayhead">' + moonSVG(C.fr) + '<span>' + (date && tk(date) === tk(new Date(Date.now() + 864e5)) ? 'Tomorrow, ' : '') + DAYS[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()] + '</span></div>' +
+    var Dr = dayRead(date), C = Dr.C, dd = Dr.dd, one = Dr.one, R = Dr.R, head = Dr.head, key = tk(dd), isToday = key === tk();
+    var when = (date && key === tk(new Date(Date.now() + 864e5)) ? 'Tomorrow, ' : '') + DAYS[dd.getDay()].slice(0, 3) + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()].slice(0, 3);
+    var html = '<div class="card today1"><div class="dayhead"><img class="thumb' + (one.reversed ? ' rev' : '') + '" src="' + T.img(one.card) + '" alt="">' + moonSVG(C.fr) + '<span>' + when + ', Moon in ' + esc(C.msign) + '</span></div>' +
       '<div class="big">' + esc(head) + '</div>';
     if (R) {
-      var rc = record(), ar = R.areas.slice().sort(function (x, y) { return y.score - x.score; }), hi = ar[0], lo = ar[ar.length - 1];
-      var lede = hi.name + ' is strong today' + (lo.score <= 2 ? '; ' + lo.name.toLowerCase() + ' needs patience' : lo.score < hi.score ? '; ' + lo.name.toLowerCase() + ' is quieter' : '') + '.', ledeWhy = 'With the Moon in ' + C.msign + ', ' + (MOONSAYS[C.msign] || 'the day turns inward') + '.';
-      var AC = { love: 'var(--rose)', money: 'var(--gold)', work: 'var(--violet)', health: 'var(--teal)' }, n = 0, bc = function (title, inner, cls) { return '<section class="bc' + (cls ? ' ' + cls : '') + '" style="--i:' + (n++) + '"><h3>' + title + '</h3>' + inner + '</section>'; };
-      html += '<p class="lede"><b>' + esc(lede) + '</b> <span>' + esc(ledeWhy) + '</span></p>' +
-        '<div class="burst" tabindex="0" aria-label="Today, card by card">' +
-        bc(esc(cap(R.agree)), '<div class="sys">' + R.systems.map(function (x) { return '<div class="' + x.word.toLowerCase() + '"><span>' + esc(x.name) + '</span><b>' + x.word + '</b></div>'; }).join('') + '</div>' + (rc.n >= 2 ? '<p class="mute">Right or close on ' + rc.right + ' of your last ' + rc.n + ' days.</p>' : ''), 'wide') +
-        bc('Your day by area', '<div class="meters">' + R.areas.map(function (x) { return '<div><span>' + x.name + '</span><i style="--v:' + (x.score / 5) + ';--c:' + (AC[x.k] || 'var(--violet)') + '"></i><b>' + x.score + '</b></div>'; }).join('') + '</div>') +
-        bc('Do', '<ul>' + R.dos.map(function (x) { return '<li>' + esc(cap(x)) + '</li>'; }).join('') + '</ul>', 'do') +
-        bc('Avoid', '<ul>' + R.avoid.map(function (x) { return '<li>' + esc(cap(x)) + '</li>'; }).join('') + '</ul>', 'avoid') +
-        bc('Lucky today', '<div class="lucky">' +
-          '<div><span>Wear</span><b><i class="sw" style="background:' + R.lucky.hex + '"></i>' + esc(R.lucky.colour) + '</b></div>' +
-          '<div><span>Number</span><b>' + R.lucky.number + '</b></div>' +
-          '<div><span>Your stone</span><b>' + esc(cap(R.lucky.stone)) + '</b></div>' +
-          '<div><span>Rahu Kaal</span><b>' + esc(R.lucky.rahu) + '</b></div>' +
-          '<div><span>Don’t travel</span><b>' + esc(cap(R.lucky.noTravel)) + '</b></div></div>') +
-        '</div><details class="whyall"><summary>Why each system says this</summary>' + R.systems.map(function (x) { return '<p><b>' + esc(x.name) + '.</b> ' + esc(x.line) + '</p>'; }).join('') + '</details>';
+      var ar = R.areas.slice().sort(function (x, y) { return y.score - x.score; }), hi = ar[0], lo = ar[ar.length - 1], ch = changes()[key];
+      var lede = hi.name + ' is strong' + (lo.score < hi.score ? '; ' + lo.name.toLowerCase() + (lo.score <= 2 ? ' needs a push' : ' is quieter') : '') + '.';
+      var AC = { love: 'var(--rose)', money: 'var(--gold)', work: 'var(--violet)', health: 'var(--teal)' };
+      var yd = changes()[tk(new Date(dd.getTime() - 864e5))];
+      html += '<p class="lede"><b>' + esc(lede) + '</b> <span>' + esc(yd && isToday ? 'Yesterday you lifted ' + yd.name.toLowerCase() + '. It shows.' : 'With the Moon in ' + C.msign + ', ' + (MOONSAYS[C.msign] || 'the day turns inward') + '.') + '</span></p>' +
+        '<div class="m4">' + R.areas.map(function (x) { var v = ch && ch.k === x.k ? ch.to : x.score; return '<div data-k="' + x.k + '"><span>' + x.name + '</span><i style="--v:' + (v / 5) + ';--c:' + (AC[x.k] || 'var(--violet)') + '"></i><b>' + v + '</b></div>'; }).join('') + '</div>' +
+        '<dl class="dd"><dt>Do</dt><dd>' + esc(cap(R.dos[0])) + '</dd><dt>Don’t</dt><dd>' + esc(cap(R.avoid[0])) + '</dd></dl>';
+      if (isToday) {
+        var mv = (LIFT[lo.k] || LIFT.work)[O._fnv(C.pid + '|' + key + '|lift') % 3];
+        html += ch ? '<div class="change done"><b>You changed it.</b> <span>' + esc(ch.name) + ' ' + ch.from + ' → ' + ch.to + ' today.</span></div>' :
+          '<div class="change" data-k="' + lo.k + '" data-n="' + esc(lo.name) + '" data-s="' + lo.score + '"><button type="button" class="go">Change it: lift ' + esc(lo.name.toLowerCase()) + '</button>' +
+          '<div class="lift" hidden><p class="rule">' + esc(lo.name) + ' is at ' + lo.score + '. One move lifts it.</p><p class="mv">' + esc(cap(mv)) + ', today.</p>' +
+          '<div class="yn"><button type="button" data-v="1">I did it</button><button type="button" data-v="0">Not today</button></div></div></div>';
+      }
+      var n = 0, bc = function (title, inner, cls) { return '<section class="bc' + (cls ? ' ' + cls : '') + '" style="--i:' + (n++) + '"><h3>' + title + '</h3>' + inner + '</section>'; };
+      html += '<details class="whyall more"><summary>More about today</summary><div class="burst">' +
+        bc(esc(cap(R.agree)), '<div class="sys">' + R.systems.map(function (x) { return '<div class="' + x.word.toLowerCase() + '"><span>' + esc(x.name) + '</span><b>' + x.word + '</b></div>'; }).join('') + '</div>', 'wide') +
+        bc('Lucky today', '<div class="lucky"><div><span>Wear</span><b><i class="sw" style="background:' + R.lucky.hex + '"></i>' + esc(R.lucky.colour) + '</b></div><div><span>Number</span><b>' + R.lucky.number + '</b></div><div><span>Best hour</span><b>' + esc(R.lucky.hour) + '</b></div><div><span>Rahu Kaal</span><b>' + esc(R.lucky.rahu) + '</b></div><div><span>Your stone</span><b>' + esc(cap(R.lucky.stone)) + '</b></div><div><span>Don’t travel</span><b>' + esc(cap(R.lucky.noTravel)) + '</b></div></div>') +
+        '</div>' + R.systems.map(function (x) { return '<p><b>' + esc(x.name) + '.</b> ' + esc(firstSentence(x.line)) + '</p>'; }).join('') + '</details>';
     } else html += '<p>The Moon is a ' + esc(C.phase.toLowerCase()) + ' in ' + esc(C.msign) + ', so ' + esc(MOONSAYS[C.msign] || 'the day turns inward') + '.</p>';
-    html += '<div class="move"><b>Best hour:</b> ' + (R ? esc(R.lucky.hour) + ', the hour of ' + R.lucky.hourLord + ', for ' + esc(R.lucky.hourFor) : esc(DAYDO[C.pd] || 'keep it simple')) + '.</div></div>';
+    html += '</div>';
     var dc = scene(T.img(one.card), html, { kind: 'today' }, 'tarot today' + (one.reversed ? ' rev' : '') + (fresh ? ' arrive' : ''));
+    dc.classList.add('fold');
+    dc.addEventListener('click', function (ev) {
+      var box = ev.target.closest('.change'); if (!box || box.classList.contains('done')) return;
+      if (ev.target.closest('.go')) { box.querySelector('.lift').hidden = false; ev.target.closest('.go').hidden = true; tick(2); return; }
+      var b = ev.target.closest('.yn button'); if (!b) return;
+      if (b.getAttribute('data-v') !== '1') { box.innerHTML = '<div class="done"><span>Fine. It stays where the sky put it. Tomorrow is another go.</span></div>'; return; }
+      var k = box.getAttribute('data-k'), from = +box.getAttribute('data-s'), to = Math.min(5, from + 1), name = box.getAttribute('data-n');
+      changes()[tk()] = { k: k, name: name, from: from, to: to }; P.changed = (P.changed || 0) + 1; persist();
+      var m = dc.querySelector('.m4 [data-k="' + k + '"]'); if (m) { m.querySelector('i').style.setProperty('--v', to / 5); m.querySelector('b').textContent = to; m.classList.add('up'); }
+      box.classList.add('done'); box.innerHTML = '<b>You changed it.</b> <span>' + esc(name) + ' ' + from + ' → ' + to + ' today. ' + (P.changed > 1 ? 'That’s ' + P.changed + ' days you rewrote.' : 'Your first rewrite.') + '</span>';
+      chord([261.63, 329.63, 392, 523.25], 0.05, 1.8); tick(4);
+    });
     if (fresh) { stagger(dc); chord(R && R.verdict === 'wait' ? [220, 261.63, 329.63] : [293.66, 369.99, 440, 587.33], 0.035, 2); }
     var tdText = R ? [head, R.agree + '.', 'Do: ' + R.dos.slice(0, 2).join(', and ') + '.', 'Avoid ' + R.avoid[0] + '.', 'Wear ' + R.lucky.colour.toLowerCase() + '. Your number is ' + R.lucky.number + '.'].join(' ') : head;
     var hb3 = hearButton(dc, tdText); if (R) shareButton(dc, Dr);
@@ -432,8 +456,8 @@
     var lord = /^(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(F.planet || '') ? F.planet : '';
     var big = whenish ? cap(F.when.replace(/^this month, /, '')) : res.card && F.card && !res.tone ? firstSentence(T.meaning(F.card)) : res.head;
     var ym = !whenish && String(big).match(/(\d{4}) is an? \d+ year, (the year [^,.;]+)/); if (ym) big = ym[1] + ' is ' + ym[2] + '.';
-    var rule = res.card ? 'Your card: ' + res.card.name + (res.card.reversed ? ', reversed' : '') : lord ? lord + ' rules ' + (TOPIC_WORD[rq.topic] || 'this') : '';
-    var why = text ? [text] : (res.paras || [res.body]).map(firstSentence).filter(function (x) { return x && x.length > 8 && x !== big && !(ym && /\d+ year for you/.test(x)); }).slice(0, 2);
+    var rule = res.card ? 'Your card: ' + res.card.name : lord ? lord + ' rules ' + (TOPIC_WORD[rq.topic] || 'this') : '';
+    var why = text ? [text] : (res.paras || [res.body]).map(firstSentence).filter(function (x) { return x && x.length > 8 && x !== big && !/\d+ year for you/.test(x) && !(/The day for it|Do it (today|tomorrow)/.test(res.move || '') && /^Circle /.test(x)) && !(res.card && x.indexOf(res.card.name.split(',')[0]) > -1); }).slice(0, 2);
     var html = '<div class="card">' + (rule ? '<p class="rule">' + esc(rule) + '</p>' : '') + '<div class="big' + (big.length > 40 ? ' long' : '') + '">' + esc(big) + '</div>' +
       (whenish ? timeline(F) : '') + '<div class="whys">' + why.map(function (p) { return '<p class="why">' + esc(p) + '</p>'; }).join('') + '</div>' +
       (!text && res.move ? '<div class="move"><b>' + esc(cap(res.move.replace(/\.$/, ''))) + '.</b></div>' : '') +
