@@ -172,7 +172,7 @@
       var fr = document.querySelectorAll('.story .frame'), mid = innerHeight / 2, best = null, bd = 1e9;
       for (var i = 0; i < fr.length; i++) { var r = fr[i].getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue; var d = Math.abs((r.top + r.bottom) / 2 - mid); if (d < bd) { bd = d; best = i % FRAME_MODES.length; } }
       if (best !== null && bd < innerHeight * 0.45) return FRAME_MODES[best];
-      var rs = document.querySelectorAll('.msg.scene.qaS'), rb = null, rd = 1e9;
+      var rs = document.querySelectorAll('.msg.scene.qaS, .scene.ob'), rb = null, rd = 1e9;
       for (var j = rs.length - 1; j >= 0 && j >= rs.length - 30; j--) { var q = rs[j].getBoundingClientRect(); if (q.bottom < 0 || q.top > innerHeight) continue; var e = Math.abs((q.top + q.bottom) / 2 - mid); if (e < rd) { rd = e; rb = rs[j]; } }
       if (rb && rd < innerHeight * 0.3) { setReel(rb); return rb.dataset.card ? 'rcard' : rb.dataset.orb ? 'reel' : 'ambient'; }
       return 'ambient';

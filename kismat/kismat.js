@@ -998,11 +998,13 @@
     if (kind === 'date') { say.max = tk(); say.min = '1900-01-01'; } else { say.removeAttribute('max'); say.removeAttribute('min'); }
     $('send').disabled = kind === 'none';
   }
+  // a sign-up question stands in the 3D world: its picture becomes a planet in a glass orb above the words
+  function obOrb(el, pic) { if (!el) return; var m = /^art\/(sky|photos)\/(.+)\.jpg/.exec(picSrc(pic)); el.classList.add('ob'); el.dataset.c = 'gold'; if (m) el.dataset.orb = 'art/orb/' + m[1] + '-' + m[2] + '.jpg'; }
   function goStep(k, fresh) {
     step = k; P.step = k; persist();
     chipMode = 'step';
     var s = STEPS[k];
-    if (fresh !== false) { var sc0 = scene(s.pic, '<div class="big">' + esc(s.ask()) + '</div>'); logMsg({ t: 'ask', s: s.ask(), pic: s.pic }); if (k === 'keep') keepBox(sc0.querySelector('.body')); }
+    if (fresh !== false) { var sc0 = scene(s.pic, '<div class="big">' + esc(s.ask()) + '</div>'); obOrb(sc0, s.pic); logMsg({ t: 'ask', s: s.ask(), pic: s.pic }); if (k === 'keep') keepBox(sc0.querySelector('.body')); }
     else if (k === 'keep') { var lastScene = [].slice.call(document.querySelectorAll('.scene')).pop(); if (lastScene) keepBox(lastScene.querySelector('.body')); }
     setInput(s.input, s.ph);
     setChips(s.chips || [], 'step:' + k);
@@ -1580,7 +1582,7 @@
       if (m.t === 'me') meText(m.s);
       else if (m.t === 'k' && /^A (\w+), life path (\d+)\. I can already see a lot\.$/.test(m.s)) { var mm = /^A (\w+), life path (\d+)/.exec(m.s); birthReveal(mm[1], mm[2], false); }
       else if (m.t === 'k') kText(m.s, false, m.ctx, m.lead);
-      else if (m.t === 'ask') scene(m.pic || 'trails', '<div class="big">' + esc(m.s) + '</div>');
+      else if (m.t === 'ask') obOrb(scene(m.pic || 'trails', '<div class="big">' + esc(m.s) + '</div>'), m.pic || 'trails');
       else if (m.t === 'today') todayCard(false, m.tomorrow ? new Date(m.d + 'T12:00') : (m.d === tk() ? undefined : new Date(m.d + 'T12:00')));
       else if (m.t === 'numbers') numbersCard();
       else if (m.t === 'you') youCard(false);
@@ -1605,13 +1607,13 @@
     var lp = 7; try { if (P.dob) lp = chart().lifePath || lp; } catch (e) {}
     var cta = P.onboarded ? '<button type="button" class="st-go" data-go="ask">Ask me anything</button>' : '<button type="button" class="st-go" data-go="start">Begin with your name</button>';
     var F = [
-      ['art/sky/sky.jpg', 'Kismat means fate.', 'You have called me by many names. Spin them.', '<p class="st-name" aria-live="polite"><b>' + NAMES[0][0] + '</b><span>' + NAMES[0][1] + '</span></p>'],
-      ['art/sky/saturn.jpg', 'Is your life already written?', 'Some say every step is fixed. Some say it is all yours to make. People have argued it for three thousand years.', ''],
-      ['art/sky/sun.jpg', 'I think it is both.', 'The sky sets the weather. You choose the walk. I tell you which days the wind is behind you, and which days to stay in.', ''],
-      ['', 'I read three things.', 'Your stars for timing. Your numbers for your rhythm. Your cards for what you feel but cannot see yet.',
+      ['art/sky/sky.jpg', 'I am your kismat.', 'Every language has a word for me. Spin them.', '<p class="st-name" aria-live="polite"><b>' + NAMES[0][0] + '</b><span>' + NAMES[0][1] + '</span></p>'],
+      ['art/sky/saturn.jpg', 'Is your life already written?', 'Half the world says yes. The other half says you write it. Both have been right about you.', ''],
+      ['art/sky/sun.jpg', 'It is both.', 'The sky is the river. You are the boat. I can tell you where the current runs fast, where the rocks are, and when to row.', ''],
+      ['', 'I read you three ways.', 'The stars for when. Your numbers for how you move. The cards for what you feel and have not said yet.',
         '<div class="st-three"><span>Stars</span><span>Numbers</span><span>Cards</span></div>'],
-      ['art/sky/venus.jpg', 'Then I coach you to the life you picture.', 'Tell me what you want. I will tell you when to move, what to avoid, and one step for today. Every day, until it is yours.', ''],
-      ['art/sky/jupiter.jpg', 'Believe it. Then take one step.', '', cta]
+      ['art/sky/venus.jpg', 'Then I walk with you.', 'Tell me the life you want. Each morning I give you one step toward it, and the day it is easiest to take.', ''],
+      ['art/sky/jupiter.jpg', 'The life you picture is already looking for you.', '', cta]
     ];
     var w = document.createElement('section'); w.className = 'story';
     w.innerHTML = F.map(function (f) {
