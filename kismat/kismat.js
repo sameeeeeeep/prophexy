@@ -195,11 +195,11 @@
     if (!days[0].R) return null;
     var best = days.slice().sort(function (a, b) { return b.sc - a.sc; })[0], worst = days.slice().sort(function (a, b) { return a.sc - b.sc; })[0];
     var nm = function (x) { return x.i === 0 ? 'today' : x.i === 1 ? 'tomorrow' : DAYS[x.d.getDay()] + ' ' + x.d.getDate(); };
-    var html = '<div class="card"><div class="big">Your best day: ' + esc(cap(nm(best))) + '.</div>' +
+    var html = '<div class="card"><p class="rule">Your week</p><div class="big">Your best day: ' + esc(cap(nm(best))) + '.</div>' +
       '<div class="week">' + days.map(function (x) { return '<button type="button" class="' + x.R.verdict + (x === best ? ' best' : '') + '" data-d="' + tk(x.d) + '"><span>' + (x.i === 0 ? 'Today' : DAYS[x.d.getDay()].slice(0, 3)) + '</span><b>' + x.d.getDate() + '</b><i>' + { go: 'Go', mixed: 'Mixed', wait: 'Wait' }[x.R.verdict] + '</i></button>'; }).join('') + '</div>' +
       '<p><b>' + esc(cap(nm(best))) + ':</b> ' + esc(best.R.agree) + '. ' + esc(cap(best.R.dos[0])) + '.</p>' +
       (worst !== best ? '<p><b>Go easy ' + esc(nm(worst)) + ':</b> ' + esc(worst.R.agree) + '. Avoid ' + esc(worst.R.avoid[0].replace(/ \(Rahu Kaal\)$/, '')) + '.</p>' : '') +
-      '<div class="move"><b>Plan the big thing for ' + esc(nm(best)) + ',</b> ' + esc(best.R.lucky.hour) + ', the hour of ' + best.R.lucky.hourLord + '.</div><p class="mute">Tap a day to read it in full.</p></div>';
+      '<div class="move">Plan the big thing for ' + esc(nm(best)) + ', ' + esc(best.R.lucky.hour) + '.</div><p class="mute">Tap a day to read it in full.</p></div>';
     var d0 = scene('art/zodiac/' + SIGN_N[chart().sun] + '.jpg', html, { kind: 'week' }, 'tarot sign' + (fresh ? ' arrive' : ''));
     d0.addEventListener('click', function (ev) { var b = ev.target.closest('.week button'); if (!b) return; var dd = b.getAttribute('data-d'); ask(dd === tk() ? '@today' : '@day:' + dd, 'Show me ' + b.querySelector('span').textContent.replace('Today', 'today')); });
     if (fresh) { stagger(d0); chord([261.63, 329.63, 392], 0.04, 1.8); }
@@ -246,7 +246,7 @@
   function numbersCard() {
     var C = chart();
     function cell(n, h) { var x = NUMS[n] || ['', '']; return '<div class="num"><div class="big">' + n + '</div><div><b>' + h + '</b>, ' + esc(x[0].toLowerCase()) + '.</div><div class="mute">' + esc(x[1]) + '</div></div>'; }
-    return scene('light', '<div class="card"><div class="big">Your numbers</div><div class="nums">' + cell(C.lifePath, 'Life path') + cell(C.py, String(new Date().getFullYear())) + cell(C.pm, MONTHS[new Date().getMonth()]) + cell(C.pd, 'Today') + '</div></div>', { kind: 'numbers' });
+    return scene('light', '<div class="card"><p class="rule">Your numbers</p><div class="big">You are ' + esc((NUMS[C.lifePath] || ['yourself'])[0].toLowerCase()) + '.</div><div class="nums">' + cell(C.lifePath, 'Life path') + cell(C.py, String(new Date().getFullYear())) + cell(C.pm, MONTHS[new Date().getMonth()]) + cell(C.pd, 'Today') + '</div></div>', { kind: 'numbers' });
   }
 
   var T = window.PXTarot;
@@ -431,8 +431,9 @@
     var F = res.facts, rq = res.q, whenish = rq.kind === 'when' && F.when;
     var lord = /^(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(F.planet || '') ? F.planet : '';
     var big = whenish ? cap(F.when.replace(/^this month, /, '')) : res.card && F.card && !res.tone ? firstSentence(T.meaning(F.card)) : res.head;
+    var ym = !whenish && String(big).match(/(\d{4}) is an? \d+ year, (the year [^,.;]+)/); if (ym) big = ym[1] + ' is ' + ym[2] + '.';
     var rule = res.card ? 'Your card: ' + res.card.name + (res.card.reversed ? ', reversed' : '') : lord ? lord + ' rules ' + (TOPIC_WORD[rq.topic] || 'this') : '';
-    var why = text ? [text] : (res.paras || [res.body]).map(firstSentence).filter(function (x) { return x && x.length > 8 && x !== big; }).slice(0, 2);
+    var why = text ? [text] : (res.paras || [res.body]).map(firstSentence).filter(function (x) { return x && x.length > 8 && x !== big && !(ym && /\d+ year for you/.test(x)); }).slice(0, 2);
     var html = '<div class="card">' + (rule ? '<p class="rule">' + esc(rule) + '</p>' : '') + '<div class="big' + (big.length > 40 ? ' long' : '') + '">' + esc(big) + '</div>' +
       (whenish ? timeline(F) : '') + '<div class="whys">' + why.map(function (p) { return '<p class="why">' + esc(p) + '</p>'; }).join('') + '</div>' +
       (!text && res.move ? '<div class="move"><b>' + esc(cap(res.move.replace(/\.$/, ''))) + '.</b></div>' : '') +
@@ -759,7 +760,7 @@
   var SIGN_N = { Aries: '01', Taurus: '02', Gemini: '03', Cancer: '04', Leo: '05', Virgo: '06', Libra: '07', Scorpio: '08', Sagittarius: '09', Capricorn: '10', Aquarius: '11', Pisces: '12' };
   function birthReveal(sg, lp, fresh) {
     var V = O.vedic && O.vedic(chart(), new Date(), 'life');
-    var html = '<div class="card"><div class="big">' + esc(sg) + ' Sun.</div>' + (V ? '<p>Your birth star is <b>' + esc(V.birthName) + '</b>: ' + esc(V.birthIs) + '.</p>' : '') + '<p>Life path ' + lp + '. I can already see a lot.</p></div>';
+    var html = '<div class="card"><p class="rule">Your chart</p><div class="big">' + esc(sg) + ' Sun.</div>' + (V ? '<p>Your birth star is <b>' + esc(V.birthName) + '</b>: ' + esc(V.birthIs) + '.</p>' : '') + '<p>Life path ' + lp + '. I can already see a lot.</p></div>';
     var d = scene('art/zodiac/' + SIGN_N[sg] + '.jpg', html, { kind: 'home' }, 'tarot sign' + (fresh ? ' arrive' : ''));
     var im = d.querySelector('.pic img'); im.onerror = function () { im.onerror = null; im.src = picSrc('milky'); };
     if (fresh) { stagger(d); chord([196, 246.94, 293.66, 392], 0.05, 2.6); }
@@ -770,7 +771,7 @@
   function lookBack(fresh) {
     var items = O.past ? O.past(chart(), new Date()) : []; if (!items.length) return null;
     P.past = P.past || {};
-    var html = '<div class="card"><div class="big">Three years that shaped you.</div><p>Before I read your future, check me on your past.</p>' +
+    var html = '<div class="card"><p class="rule">Before your future, your past</p><div class="big">Three years that shaped you.</div><p>Tell me if I have them right.</p>' +
       items.map(function (e) { var a = P.past[e.id];
         return '<div class="yr' + (a != null ? ' done' : '') + '" data-id="' + esc(e.id) + '"><div class="y">' + e.year + '<span>you were ' + e.age + '</span></div>' +
           '<p><b>' + esc(e.felt) + '</b> ' + esc(e.why) + esc(e.num) + '</p>' +
@@ -807,10 +808,10 @@
     var C = chart(), ids = [C.pid, pp.name.toLowerCase(), pp.dob].join('|'), one = T.draw(O._fnv(ids + '|pair'), 1)[0];
     var R = O.pair && O.pair(C, pp, new Date(), one); if (!R) return null;
     var head = R.verdict === 'go' ? 'You and ' + R.name + ' fit.' : R.verdict === 'wait' ? 'You and ' + R.name + ': it takes work.' : 'You and ' + R.name + ': good, with effort.';
-    var html = '<div class="card"><div class="big">' + esc(head) + '</div>' +
+    var html = '<div class="card"><p class="rule">' + esc(R.name) + ' and you, across four systems</p><div class="big">' + esc(head) + '</div>' +
       '<div class="agree"><p><b>' + esc(R.agree) + '.</b></p><div class="sys">' + R.systems.map(function (x) { return '<div class="' + x.word.toLowerCase() + '"><span>' + esc(x.name) + '</span><b>' + (x.word === 'Wait' ? 'Work' : x.word === 'Go' ? 'Fit' : 'Mixed') + '</b></div>'; }).join('') + '</div></div>' +
-      R.systems.map(function (x) { return '<p><b>' + esc(x.name) + '.</b> ' + esc(x.line) + '</p>'; }).join('') +
-      (R.talk ? '<div class="move"><b>Talk ' + esc(R.talk) + ':</b> both your stars are good that day.</div>' : '') + '</div>';
+      R.systems.map(function (x) { return '<p><b>' + esc(x.name) + '.</b> ' + esc(firstSentence(x.line)) + '</p>'; }).join('') +
+      (R.talk ? '<div class="move">Talk ' + esc(R.talk) + '. Both your stars are good that day.</div>' : '') + '</div>';
     var d = scene(T.img(one.card), html, { kind: 'pair', person: first(pp.name) }, 'tarot today' + (one.reversed ? ' rev' : '') + (fresh ? ' arrive' : ''));
     if (fresh) { stagger(d); chord(R.verdict === 'wait' ? [220, 261.63, 329.63] : [261.63, 329.63, 392, 523.25], 0.045, 2.2); }
     var said = head + ' ' + R.agree + '. ' + (R.talk ? 'Talk ' + R.talk + '.' : ''), hb = hearButton(d, said);
@@ -853,10 +854,10 @@
   }
   function goalCard(g, fresh) {
     var gd = goalDay(g);
-    var html = '<div class="card"><div class="big">' + esc(cap(g.text.replace(/\.$/, ''))) + '.</div>' + pathSVG(g) +
-      (g.when ? '<p><b>Your window:</b> ' + esc(cap(g.when)) + '. That is when your sky lines up behind it.</p>' : '') +
+    var html = '<div class="card"><p class="rule">Your goal' + (g.when ? ', window ' + esc(g.when) : '') + '</p><div class="big">' + esc(cap(g.text.replace(/\.$/, ''))) + '.</div>' + pathSVG(g) +
+      (g.when ? '<p><b>' + esc(cap(g.when)) + '</b> is when your sky lines up behind it.</p>' : '') +
       (gd ? '<p><b>Your best day to act:</b> ' + esc(gd.when) + ', with the Moon in ' + esc(gd.nak) + '.</p>' : '') +
-      '<div class="move"><b>Step ' + (g.step + 1) + ':</b> ' + esc(goalStep(g)) + '.</div><p class="mute">I’ll check in on this. Tell me when a step is done.</p></div>';
+      '<div class="move">Step ' + (g.step + 1) + ': ' + esc(goalStep(g)) + '.</div><p class="mute">I’ll check in on this. Tell me when a step is done.</p></div>';
     var d = scene(TOPIC_PIC[g.topic] || 'trails', html, { kind: 'goal', gid: g.id }, fresh ? 'arrive' : '');
     if (fresh) { stagger(d); chord([261.63, 329.63, 392, 493.88], 0.045, 2); }
     return d;
@@ -944,7 +945,7 @@
   var MED = null;
   function meditateCard(fresh) {
     var Dr = dayRead(), C = Dr.C, R = Dr.R, V = R && R.vedic;
-    var html = '<div class="card"><div class="big">Three minutes' + (V ? ', with the Moon in ' + esc(V.todayName) : '') + '.</div>' +
+    var html = '<div class="card"><p class="rule">Three minutes' + (V ? ', with the Moon in ' + esc(V.todayName) : '') + '</p><div class="big">Breathe with ' + esc(C.ruler) + '.</div>' +
       '<p>' + esc(DAYS[new Date().getDay()]) + ' belongs to ' + esc(C.ruler) + '. Its mantra is <b>' + esc(MANTRA[C.ruler]) + '</b>. Say it under your breath as you breathe out.</p>' +
       (R ? '<p>Hold one thought: ' + esc(R.dos[0]) + '.</p>' : '') +
       '<div class="acts"><button type="button" class="hear med-go"><span>Begin</span></button></div></div>';
