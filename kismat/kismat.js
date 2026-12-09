@@ -1724,9 +1724,24 @@
   // today's four scores fill in when they come into view: the bars grow, the numbers count up
   (function () {
     if (!('IntersectionObserver' in window)) return;
-    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (!e.isIntersecting) return; io.unobserve(e.target); var m = e.target; m.classList.add('lit');
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (!e.isIntersecting) return; io.unobserve(e.target); var m = e.target;
+      if (m.classList.contains('week')) { var bt = m.querySelector('.best'); setTimeout(function () { m.scrollTo({ left: bt.offsetLeft - (m.clientWidth - bt.offsetWidth) / 2, behavior: 'smooth' }); }, 450); return; }
+      m.classList.add('lit');
       [].forEach.call(m.querySelectorAll('b'), function (b, i) { var to = parseInt(b.textContent, 10); if (!(to > 0)) return; var n = 0; b.textContent = '0';
         setTimeout(function step() { n++; b.textContent = n; if (n < to) setTimeout(step, 90); }, 200 + i * 120); }); }); }, { threshold: 0.6 });
+    // your week as a row of tiles you swipe through; the ones off-centre turn away in depth
+    function flow(w) {
+      if (w.dataset.flow) return; w.dataset.flow = 1; w.classList.add('flow');
+      var tiles = [].slice.call(w.children), raf = 0;
+      function paint() { raf = 0; var r = w.getBoundingClientRect(), mid = r.left + r.width / 2;
+        tiles.forEach(function (t) { var q = t.getBoundingClientRect(), d = (q.left + q.width / 2 - mid) / q.width, a = Math.max(-1.6, Math.min(1.6, d));
+          t.style.transform = 'rotateY(' + (-a * 24).toFixed(1) + 'deg) translateZ(' + (-Math.abs(a) * 40).toFixed(0) + 'px) scale(' + (1 - Math.min(0.12, Math.abs(a) * 0.06)).toFixed(3) + ')'; t.style.opacity = (1 - Math.min(0.45, Math.abs(a) * 0.18)).toFixed(2); }); }
+      w.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
+      var best = w.querySelector('.best');
+      if (w.querySelector('.best')) io.observe(w);
+      paint();
+    }
+    new MutationObserver(function (ms) { ms.forEach(function (mu) { [].forEach.call(mu.addedNodes, function (nd) { if (nd.querySelectorAll) [].forEach.call(nd.querySelectorAll('.week'), flow); }); }); }).observe(thread, { childList: true });
     new MutationObserver(function (ms) { ms.forEach(function (mu) { [].forEach.call(mu.addedNodes, function (nd) { if (nd.querySelectorAll) [].forEach.call(nd.querySelectorAll('.m4:not(.lit)'), function (m) { io.observe(m); }); }); }); })
       .observe(thread, { childList: true });
   })();
