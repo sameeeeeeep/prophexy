@@ -1111,3 +1111,36 @@ body.w3d .feed .fd img.fart{height:100%;object-position:50% 8%}
 .starwrit.glow{text-shadow:0 0 22px rgba(255,196,130,.22)}
 .starwrit .starcv{position:absolute;pointer-events:none;z-index:1}
 .starwrit::selection,.starwrit *::selection{color:#f6ead6;-webkit-text-fill-color:#f6ead6;background:rgba(255,200,140,.25)}
+/* the chosen sky (A): dusk over a mountain lake; the planet that rules your question rises behind the ridge and lies in the water */
+body.w3d .scene.qaS .qa-plate.lake{display:block;position:absolute;inset:0;width:auto;height:auto;z-index:-1;overflow:hidden;border-radius:inherit;transform:none;animation:none;--ridge:72%;--pl:46%}
+.qa-plate.lake>*{position:absolute;pointer-events:none}
+.qa-plate.lake .lk-sky{inset:0;background:url(art/lake/sky.webp) 50% 0/cover;animation:lksky 30s ease-in-out infinite alternate}
+.qa-plate.lake .lk-fg{inset:0;background:url(art/lake/fg.webp) 50% 0/cover}
+.qa-plate.lake .lk-pl{left:calc(62% - var(--pl)/2);top:calc(var(--ridge) - var(--pl)*.62*var(--ar,1));width:var(--pl);height:auto;mix-blend-mode:screen;animation:lkrise 3.2s cubic-bezier(.2,.8,.2,1) .2s both,lkturn 140s linear infinite}
+.qa-plate.lake .lk-rf{left:calc(62% - var(--pl)/2);top:var(--ridge);width:var(--pl);height:auto;transform:scaleY(-.55);transform-origin:50% 0;mix-blend-mode:screen;opacity:.42;filter:blur(2px);-webkit-mask:linear-gradient(180deg,#000,transparent 85%);mask:linear-gradient(180deg,#000,transparent 85%);animation:lkrf 3.2s cubic-bezier(.2,.8,.2,1) .2s both}
+.qa-plate.lake .lk-shim{left:0;right:0;top:var(--ridge);bottom:0;background:repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 3px,rgba(0,0,0,.16) 3px 5px);mix-blend-mode:multiply;animation:lkshim 6s linear infinite;opacity:.8}
+.qa-plate.lake.pl-saturn .lk-pl,.qa-plate.lake.pl-saturn .lk-rf{--pl:66%}
+.qa-plate.lake.pl-saturn .lk-pl{animation:lkrise 3.2s cubic-bezier(.2,.8,.2,1) .2s both}
+@keyframes lkrise{from{translate:0 34%;opacity:0;filter:brightness(.4)}}
+@keyframes lkrf{from{opacity:0}}
+@keyframes lkturn{to{rotate:360deg}}
+@keyframes lksky{to{transform:scale(1.06) translateY(-1.5%)}}
+@keyframes lkshim{to{background-position:0 10px}}
+body.w3d .scene.qaS:has(.qa-plate.lake){background:#050a0c}
+@media (prefers-reduced-motion:reduce){.qa-plate.lake *{animation:none !important}}
+/* lake plate geometry: the plate keeps the picture's shape and sits on the card's bottom edge; positions are in the picture's own percent */
+body.w3d .scene.qaS .qa-plate.lake{inset:auto 0 0 0;aspect-ratio:852/1846}
+.qa-plate.lake .lk-sky,.qa-plate.lake .lk-fg{background-size:100% 100%;background-position:0 0}
+.qa-plate.lake .lk-pl{left:42%;top:52.5%;width:46%}
+.qa-plate.lake .lk-rf{left:42%;top:76.5%;width:46%}
+.qa-plate.lake .lk-shim{top:76.5%}
+.qa-plate.lake.pl-saturn .lk-pl,.qa-plate.lake.pl-saturn .lk-rf{left:30%;width:66%}
+.qa-plate.lake.pl-saturn .lk-pl{top:50%}
+/* night falls deeper behind the words, so the star-written answer reads against the Milky Way */
+.qa-plate.lake .lk-sky::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,7,10,.82) 0%,rgba(3,7,10,.62) 38%,rgba(3,7,10,.25) 52%,transparent 62%)}
+/* in the lake scene the next step waits on the water, leaving the ridge and the planet clear */
+body.w3d .scene.qaS:has(.qa-plate.lake) .pg>.move{margin-top:auto;margin-bottom:6px}
+body.w3d .scene.qaS:has(.qa-plate.lake) .pg{min-height:100%}
+body.w3d .scene.qaS:has(.qa-plate.lake) .pg{padding-bottom:128px;scroll-padding-bottom:128px}
+.qa-plate.lake .lk-pl{top:49%;width:42%;left:46%}
+.qa-plate.lake .lk-rf{width:42%;left:46%}
