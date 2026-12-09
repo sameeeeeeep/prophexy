@@ -832,3 +832,16 @@ body.w3d .echo{display:none}
 :root:not(.night) body.w3d .msg.me{background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 :root:not(.night) body.w3d .aura{opacity:.25}
 :root:not(.night) body.w3d .orb-q{color:#111;background:rgba(255,255,255,.7);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),0 8px 30px rgba(60,40,10,.12)}
+/* the menu over the 3D world: frosted glass you can see the planets through, rows drifting in */
+:root body.w3d .menu{background:rgba(14,12,10,.5);-webkit-backdrop-filter:blur(36px) saturate(150%);backdrop-filter:blur(36px) saturate(150%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 30px 80px rgba(0,0,0,.4)}
+:root:not(.night) body.w3d .menu{background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),0 30px 80px rgba(60,40,10,.18)}
+body.w3d .menu::backdrop{background:rgba(0,0,0,.2)}
+body.w3d .menu-list{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+:root:not(.night) body.w3d .menu-list{background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+.menu-list span.on{font-weight:400}
+.menu[open]{animation:mIn .5s cubic-bezier(.2,1,.3,1) both}
+.menu[open] .menu-head,.menu[open] .menu-h,.menu[open] .menu-list{animation:jin .6s cubic-bezier(.2,1,.3,1) both}
+.menu[open] .menu-h:nth-of-type(1),.menu[open] .menu-list:nth-of-type(1){animation-delay:.06s}
+.menu[open] .menu-list ~ .menu-h,.menu[open] .menu-list ~ .menu-list{animation-delay:.14s}
+@keyframes mIn{from{opacity:0;transform:translateY(24px) scale(.96);filter:blur(10px)}}
+@media (prefers-reduced-motion:reduce){.menu[open],.menu[open] *{animation:none!important}}
