@@ -15,7 +15,8 @@
     if (on) return; on = true;
     var c = document.createElement('canvas');
     if (!(c.getContext('webgl2') || c.getContext('webgl'))) return;
-    import(THREE_URL).then(function (T) { try { build(T, opt || {}); } catch (e) { document.body.classList.remove('w3d'); } }, function () {});
+    // if the first CDN hiccups, try a second one before giving up on the 3D world
+    import(THREE_URL).catch(function () { return import('https://unpkg.com/three@0.170.0/build/three.module.js'); }).then(function (T) { try { build(T, opt || {}); } catch (e) { document.body.classList.remove('w3d'); } }, function () {});
   }
 
   function glowTex(T, inner, outer) {

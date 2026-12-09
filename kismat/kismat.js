@@ -1186,10 +1186,17 @@
     var html = '<div class="card"><p class="rule">Your goal' + (g.when ? ', window ' + esc(g.when) : '') + '</p><div class="big">' + esc(cap(g.text.replace(/\.$/, ''))) + '.</div>' + pathSVG(g) +
       (g.when ? '<p><b>' + esc(cap(g.when)) + '</b> is when your sky lines up behind it.</p>' : '') +
       (gd ? '<p><b>Your best day to act:</b> ' + esc(gd.when) + ', with the Moon in ' + esc(gd.nak) + '.</p>' : '') +
-      '<div class="move">Step ' + (g.step + 1) + ': ' + esc(goalStep(g)) + '.</div><p class="mute">I’ll check in on this. Tell me when a step is done.</p></div>';
+      gsteps(g) + '<p class="mute">I’ll check in on this. Tell me when a step is done.</p></div>';
     var d = scene(TOPIC_PIC[g.topic] || 'trails', html, { kind: 'goal', gid: g.id }, fresh ? 'arrive' : '');
     if (fresh) { stagger(d); chord([261.63, 329.63, 392, 493.88], 0.045, 2); }
     return d;
+  }
+  // every step as a card you swipe through, the one you're on in the middle with its own Done button
+  function gsteps(g) {
+    var pl = PLAN[g.topic] || PLAN.life, cur = Math.min(g.step, pl.length - 1);
+    return '<div class="gsteps" data-cur="' + cur + '">' + pl.map(function (t, i) { var st = i < g.step ? 'done' : i === g.step ? 'now' : 'later';
+      return '<div class="gstep ' + st + '"><span>' + (st === 'done' ? 'Done' : st === 'now' ? 'Step ' + (i + 1) + ', now' : 'Step ' + (i + 1)) + '</span><b>' + esc(t) + '.</b>' +
+        (st === 'now' ? '<button type="button" class="gdone" data-g="' + esc(g.id) + '">Done it</button>' : '') + '</div>'; }).join('') + '</div>';
   }
   // the road to a goal: one winding line, a stop per step, the one you're on glowing
   function pathSVG(g) {
@@ -1752,6 +1759,9 @@
       paint();
     }
     new MutationObserver(function (ms) { ms.forEach(function (mu) { [].forEach.call(mu.addedNodes, function (nd) { if (nd.querySelectorAll) [].forEach.call(nd.querySelectorAll('.week'), flow); }); }); }).observe(thread, { childList: true });
+    thread.addEventListener('click', function (ev) { var b = ev.target.closest('.gdone'); if (!b || b.disabled) return; b.disabled = true; ask('@gdone:' + b.getAttribute('data-g'), 'Done it'); });
+    new MutationObserver(function (ms) { ms.forEach(function (mu) { [].forEach.call(mu.addedNodes, function (nd) { if (!nd.querySelectorAll) return; [].forEach.call(nd.querySelectorAll('.gsteps'), function (r) {
+      var c = r.children[+r.dataset.cur]; if (c) requestAnimationFrame(function () { r.scrollLeft = c.offsetLeft - (r.clientWidth - c.offsetWidth) / 2; }); }); }); }); }).observe(thread, { childList: true });
     thread.addEventListener('click', function (ev) { var t = ev.target.closest('.gtile'); if (!t) return; var g = goalById(t.getAttribute('data-g')); if (g) ask('@gopen:' + g.id, cap(g.text)); });
     new MutationObserver(function (ms) { ms.forEach(function (mu) { [].forEach.call(mu.addedNodes, function (nd) { if (nd.querySelectorAll) [].forEach.call(nd.querySelectorAll('.m4:not(.lit)'), function (m) { io.observe(m); }); }); }); })
       .observe(thread, { childList: true });
