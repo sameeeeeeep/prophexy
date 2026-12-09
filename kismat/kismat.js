@@ -1729,6 +1729,11 @@
       m.classList.add('lit');
       [].forEach.call(m.querySelectorAll('b'), function (b, i) { var to = parseInt(b.textContent, 10); if (!(to > 0)) return; var n = 0; b.textContent = '0';
         setTimeout(function step() { n++; b.textContent = n; if (n < to) setTimeout(step, 90); }, 200 + i * 120); }); }); }, { threshold: 0.6 });
+    // a looser watch for the week: centre your best day as soon as a quarter of the row shows
+    var wio = new IntersectionObserver(function (es) { es.forEach(function (e) { if (!e.isIntersecting) return; var m = e.target, bt = m.querySelector('.best');
+      // keep watching until the slide sticks: a card still settling can drop the first one
+      setTimeout(function () { m.scrollTo({ left: bt.offsetLeft - (m.clientWidth - bt.offsetWidth) / 2, behavior: 'smooth' }); setTimeout(function () { wio.unobserve(m); if (m.scrollLeft <= 10 && !m.dataset.tries) { m.dataset.tries = 1; wio.observe(m); } else if (m.scrollLeft <= 10 && m.dataset.tries < 6) { m.dataset.tries++; wio.observe(m); } }, 900); }, 350); }); }, { threshold: 0.25 });
+    window.__kwio = wio;
     // your week as a row of tiles you swipe through; the ones off-centre turn away in depth
     function flow(w) {
       if (w.dataset.flow) return; w.dataset.flow = 1; w.classList.add('flow');
@@ -1738,7 +1743,7 @@
           t.style.transform = 'rotateY(' + (-a * 24).toFixed(1) + 'deg) translateZ(' + (-Math.abs(a) * 40).toFixed(0) + 'px) scale(' + (1 - Math.min(0.12, Math.abs(a) * 0.06)).toFixed(3) + ')'; t.style.opacity = (1 - Math.min(0.45, Math.abs(a) * 0.18)).toFixed(2); }); }
       w.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
       var best = w.querySelector('.best');
-      if (w.querySelector('.best')) io.observe(w);
+      if (w.querySelector('.best')) wio.observe(w);
       paint();
     }
     new MutationObserver(function (ms) { ms.forEach(function (mu) { [].forEach.call(mu.addedNodes, function (nd) { if (nd.querySelectorAll) [].forEach.call(nd.querySelectorAll('.week'), flow); }); }); }).observe(thread, { childList: true });
