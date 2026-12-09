@@ -135,6 +135,8 @@
     requestAnimationFrame(frame);
   }
   // words come into focus one after another, the way a lens finds them
+  // at night in the sky, answers are written in stars
+  function starsOn() { return window.KStarText && document.documentElement.classList.contains('night') && document.body.classList.contains('w3d') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function deblur(el) {
     if (!el || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     var words = el.textContent.split(/(\s+)/), i = 0;
@@ -794,7 +796,7 @@
     pager(d);
     var say1 = spoken(res, text), hb = hearButton(d, say1);
     // it arrives sealed: tap the wax seal, it cracks, the flap lifts and the letter is yours
-    function opened() { stagger(d); verdictSound(res.tone); deblur(d.querySelector('.qa .big')); }
+    function opened() { stagger(d); verdictSound(res.tone); var hb = d.querySelector('.qa .big'); if (starsOn()) KStarText.write(hb); else deblur(hb); }
     if (fresh && !voiceTurn) {
       var env = document.createElement('button'); env.type = 'button'; env.className = 'env2';
       var dust = ''; for (var k = 0; k < 16; k++) dust += '<i style="--x:' + (Math.random() * 70 - 35).toFixed(0) + '%;--d:' + (Math.random() * 0.5).toFixed(2) + 's;--s:' + (0.4 + Math.random() * 0.9).toFixed(2) + '"></i>';

@@ -1105,3 +1105,9 @@ body.w3d .fd{animation:fdin .8s cubic-bezier(.2,.9,.25,1) calc(var(--i,0)*.09s) 
 body.w3d .scene:has(.feed){background:url(art/feed/bg.webp) 50% 100%/cover,#040b0a}
 body.w3d .feed .fd,body.w3d .feed .fd.fd-check{min-height:300px;height:auto;padding-top:150px}
 body.w3d .feed .fd img.fart{height:100%;object-position:50% 8%}
+/* the answer written in stars: the words are the stars; the type itself stays invisible, only a faint glow */
+.starwrit{position:relative;color:transparent !important;-webkit-text-fill-color:transparent;transition:text-shadow 1.6s ease}
+.starwrit .dw{animation:none !important;opacity:1 !important;filter:none !important}
+.starwrit.glow{text-shadow:0 0 22px rgba(255,196,130,.22)}
+.starwrit .starcv{position:absolute;pointer-events:none;z-index:1}
+.starwrit::selection,.starwrit *::selection{color:#f6ead6;-webkit-text-fill-color:#f6ead6;background:rgba(255,200,140,.25)}
