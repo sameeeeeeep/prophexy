@@ -1068,6 +1068,7 @@
   function finish() {
     markVisit();
     P.onboarded = 1; P.step = null; step = null; persist();
+    if (P.dream) { try { makeGoal(P.dream); } catch (e) {} delete P.dream; persist(); }
     chipMode = 'chat'; setInput('text'); renderWho();
     var line = 'Here is your day, ' + first(P.name) + '. Then ask me anything: love, work, money, a person, a date.';
     var showDay = function () {
@@ -1636,16 +1637,18 @@
   var NAMES = [['Fate', 'What is set before you arrive.'], ['Destiny', 'Where you are headed, if you keep walking.'], ['Luck', 'The part nobody can plan.'], ['Fortune', 'Luck that decides to stay.'],
     ['Karma', 'What you give, coming back around.'], ['Prophecy', 'A future, said out loud.'], ['Qismat', 'Urdu and Arabic: your share, the part portioned to you.'], ['Bhagya', 'Sanskrit: what you have been given.'],
     ['Maktub', 'Arabic: it is written.'], ['Providence', 'Being looked after, even when you cannot see it.'], ['Kismet', 'The same word, carried into English.'], ['Naseeb', 'Hindi and Urdu: what was meant to reach you.']];
+  var DREAMS = [['Work I love', 'I want work I love'], ['Real love', 'I want to find real love'], ['Money that lasts', 'I want money that lasts'],
+    ['A new city', 'I want to move to a new city'], ['Peace of mind', 'I want peace of mind'], ['To make something', 'I want to make something of my own']];
   function story(fresh) {
     var lp = 7; try { if (P.dob) lp = chart().lifePath || lp; } catch (e) {}
     var cta = P.onboarded ? '<button type="button" class="st-go" data-go="ask">Ask me anything</button>' : '<button type="button" class="st-go" data-go="start">Begin with your name</button>';
     var F = [
       ['art/sky/sky.jpg', 'I am your kismat.', 'Every language has a word for me. Spin them.', '<p class="st-name" aria-live="polite"><b>' + NAMES[0][0] + '</b><span>' + NAMES[0][1] + '</span></p>'],
-      ['art/sky/saturn.jpg', 'Is your life already written?', 'Half the world says yes. The other half says you write it. Both have been right about you.', ''],
+      ['art/sky/saturn.jpg', 'Is your life already written?', 'Half the world says yes. The other half says you write it. Both have been right about you.', '<div class="st-fate"><input type="range" min="0" max="100" value="50" aria-label="How much of your life is written"><div class="st-ends"><span>Written</span><span>Mine to write</span></div><p class="st-says">Slide it. Where do you stand?</p></div>'],
       ['art/sky/sun.jpg', 'It is both.', 'The sky is the river. You are the boat. I can tell you where the current runs fast, where the rocks are, and when to row.', ''],
       ['', 'I read you three ways.', 'The stars for when. Your numbers for how you move. The cards for what you feel and have not said yet.',
         '<div class="st-three"><span>Stars</span><span>Numbers</span><span>Cards</span></div>'],
-      ['art/sky/venus.jpg', 'Then I walk with you.', 'Tell me the life you want. Each morning I give you one step toward it, and the day it is easiest to take.', ''],
+      ['art/sky/venus.jpg', 'Then I walk with you.', 'Tell me the life you want. Each morning I give you one step toward it, and the day it is easiest to take.', '<div class="jopts st-dream">' + DREAMS.map(function (d, k) { return '<button type="button" class="jopt" style="--i:' + k + '" data-k="' + k + '">' + d[0] + '</button>'; }).join('') + '</div><p class="st-says st-dsays"></p>'],
       ['art/sky/jupiter.jpg', 'The life you picture is already looking for you.', '', cta]
     ];
     var w = document.createElement('section'); w.className = 'story';
@@ -1659,6 +1662,17 @@
     thread.appendChild(w);
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) e.target.classList.add('in'); }); }, { threshold: 0.45 });
     [].forEach.call(w.querySelectorAll('.frame'), function (f) { io.observe(f); });
+    // the fate slider: you say how much is written, kismat answers
+    var fr = w.querySelector('.st-fate input'), fs = w.querySelector('.st-fate .st-says');
+    if (fr) fr.addEventListener('input', function () { var v = +fr.value; fr.style.setProperty('--v', v + '%');
+      fs.textContent = v < 25 ? 'Then I will show you what is written, and the gaps in it. There are always gaps.' : v > 75 ? 'Good. You row. I will still tell you where the current runs.' : 'Most people land here. So do I.'; });
+    // pick the life you want: it becomes your first goal (now if you are signed up, or the moment you are)
+    [].forEach.call(w.querySelectorAll('.st-dream .jopt'), function (b) { b.addEventListener('click', function () {
+      [].forEach.call(w.querySelectorAll('.st-dream .jopt'), function (x) { x.classList.toggle('on', x === b); });
+      var d = DREAMS[+b.dataset.k], ds = w.querySelector('.st-dsays');
+      if (P.onboarded && P.dob) { if (!(P.goals || []).some(function (g) { return g.text === d[1]; })) makeGoal(d[1]); ds.textContent = 'Kept as your goal. Your first step is waiting in Goals.'; }
+      else { P.dream = d[1]; persist(); ds.textContent = 'Kept. It becomes your first goal once I know your birthday.'; }
+    }); });
     [].forEach.call(w.querySelectorAll('.st-go'), function (b) { b.addEventListener('click', function () { say.focus(); if (b.dataset.go === 'ask') leaveHome(); toBottom(); }); });
     if (fresh) setTimeout(function () { w.scrollIntoView({ behavior: 'smooth' }); }, 60);
     return w;
