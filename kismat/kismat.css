@@ -1052,3 +1052,56 @@ body.w3d .scene.qaS .pg{padding-bottom:170px;scroll-padding-bottom:170px}
 #fly .pl{animation-duration:2.8s;animation-delay:.8s}
 #fly .cst{animation-duration:3.4s;animation-delay:.8s}
 #fly .cst b{animation-delay:1.8s}
+/* did it happen? */
+body.w3d .fd.fd-check{min-height:240px;justify-content:flex-end;gap:12px}
+body.w3d .fd.fd-check b{font-size:19px}
+.fd-check .ck{display:flex;gap:8px;font-style:normal;flex-wrap:wrap}
+.fd-check .ck button{flex:1 1 auto;min-height:44px;padding:0 14px;border-radius:999px;border:0;font:500 15px/1 Geist,system-ui,sans-serif;background:rgba(246,234,214,.14);color:#f6ead6;box-shadow:inset 0 0 0 1px rgba(255,210,160,.28)}
+.fd-check .ck button[data-said=yes]{background:#f4e6cf;color:#1d130c}
+.fd-check.done{animation:ckdone .6s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes ckdone{from{transform:scale(.96)}}
+/* the envelope (chosen A + C): black handmade paper, gold edge, a wax star seal that cracks, a flap that lifts, light and star dust pouring out */
+.env2{position:absolute;inset:0;z-index:6;border:0;padding:0;margin:0;background:transparent;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;color:#f6ead6;font:inherit;-webkit-tap-highlight-color:transparent}
+.env2 .stage{position:relative;width:min(80vw,340px);aspect-ratio:600/486;perspective:900px;animation:e2in 1s cubic-bezier(.2,.9,.25,1) both,e2bob 5s ease-in-out 1s infinite}
+.env2 .stage img{position:absolute;left:0;width:100%;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.env2 .e-body,.env2 .e-closed{top:0;height:100%;filter:drop-shadow(0 26px 30px rgba(0,0,0,.6)) drop-shadow(0 0 22px rgba(255,170,70,.18))}
+.env2 .stage .e-flap{top:0;height:calc(206/486*100%);transform-origin:50% 96%;transform:rotateX(180deg);backface-visibility:hidden;opacity:0}
+.env2 .stage .e-seal,.env2 .stage .e-crack{left:50%;top:78%;width:30%;height:auto;aspect-ratio:1;translate:-50% -50%;filter:drop-shadow(0 6px 8px rgba(0,0,0,.55))}
+.env2 .e-crack{opacity:0}
+.env2 .e-seal{animation:e2wax 2.4s ease-in-out infinite}
+.env2 .light{position:absolute;left:8%;right:8%;top:32%;height:44%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,226,150,.95),rgba(255,170,60,.5) 45%,transparent);mix-blend-mode:screen;opacity:0;filter:blur(6px)}
+.env2 .dust{position:absolute;left:50%;top:44%;width:0;height:0}
+.env2 .dust i{position:absolute;left:0;top:0;width:calc(26px*var(--s));height:calc(26px*var(--s));margin:calc(-13px*var(--s));background:url(art/neb/flare.jpg) 50%/cover;mix-blend-mode:screen;opacity:0}
+.env2 em{font-style:normal;font-size:16px;letter-spacing:.01em;color:rgba(246,234,214,.82);animation:e2in 1s .25s cubic-bezier(.2,.9,.25,1) both}
+/* tap: the seal cracks */
+.env2.crack .e-seal{animation:none;opacity:0;transition:opacity .08s}
+.env2.crack .e-crack{opacity:1;animation:e2shake .3s ease}
+/* then it opens */
+.env2.open .e-crack{animation:e2drop .5s cubic-bezier(.5,0,.9,.5) forwards}
+.env2.open .e-closed{opacity:0;transition:opacity .12s}
+.env2.open .e-flap{opacity:1;transform:rotateX(0);transition:transform .62s cubic-bezier(.3,1.25,.5,1),opacity .01s}
+.env2.open .light{animation:e2light 1.4s ease-out .15s forwards}
+.env2.open .dust i{animation:e2dust 1.5s cubic-bezier(.2,.7,.3,1) calc(.2s + var(--d)) forwards}
+.env2.open .stage{animation:e2sink .9s cubic-bezier(.5,0,.8,.5) .7s forwards}
+.env2.open em{opacity:0;transition:opacity .2s}
+@keyframes e2in{from{transform:translateY(60px) rotate(-6deg) scale(.9);opacity:0}}
+@keyframes e2bob{50%{transform:translateY(-8px) rotate(.8deg)}}
+@keyframes e2wax{50%{transform:scale(1.05)}}
+@keyframes e2shake{20%{transform:rotate(-6deg) scale(1.08)}50%{transform:rotate(5deg)}80%{transform:rotate(-2deg)}}
+@keyframes e2drop{to{transform:translateY(80px) rotate(28deg);opacity:0}}
+@keyframes e2light{0%{opacity:0;transform:scale(.6)}30%{opacity:1;transform:scale(1.15)}100%{opacity:0;transform:scale(1.8) translateY(-30%)}}
+@keyframes e2dust{0%{opacity:0;transform:translate(0,0) scale(.3)}25%{opacity:1}100%{opacity:0;transform:translate(var(--x),-260px) scale(1)}}
+@keyframes e2sink{to{transform:translateY(46vh) scale(.82);opacity:0}}
+.scene.qaS.sealed{background:url(art/neb/answer.jpg) 50% 100%/cover,#04070a}
+@media (prefers-reduced-motion:reduce){.env2 .stage,.env2 .e-seal{animation:none}}
+/* nebula plates on the feed cards: the art fills the top, the words sit on the dark below */
+body.w3d .fd{min-height:220px;justify-content:flex-end}
+body.w3d .fd img.fart{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;opacity:1;z-index:-1;transform:scale(1.04);transition:transform 1.2s cubic-bezier(.2,.8,.2,1);-webkit-mask:none;mask:none;border-radius:0}
+body.w3d .fd:active img.fart{transform:scale(1.1)}
+body.w3d .fd,body.w3d .fd:not(.fd-now),body.w3d .fd.fd-now{background:#061210}
+body.w3d .fd::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 30%,rgba(4,12,11,.75) 62%);pointer-events:none}
+body.w3d .fd{animation:fdin .8s cubic-bezier(.2,.9,.25,1) calc(var(--i,0)*.09s) both}
+@keyframes fdin{from{opacity:0;transform:translateY(34px) scale(.97)}}
+body.w3d .scene:has(.feed){background:url(art/feed/bg.webp) 50% 100%/cover,#040b0a}
+body.w3d .feed .fd,body.w3d .feed .fd.fd-check{min-height:300px;height:auto;padding-top:150px}
+body.w3d .feed .fd img.fart{height:100%;object-position:50% 8%}

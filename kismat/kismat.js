@@ -170,7 +170,7 @@
     addEventListener('scroll', q, { passive: true }); put(); })();
   function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms || 8); } catch (e) {} }
   (function () {
-    var SEL = '.scene.qaS, .fd, .gtile, .gstep, .scene.today1, .today1, .chip, .env';
+    var SEL = '.scene.qaS, .fd, .gtile, .gstep, .scene.today1, .today1, .chip, .env, .env2';
     var cur = null;
     function tilt(el, e) { var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
       if (el.classList.contains('chip')) return; var amt = r.width > 300 ? 5 : 9;
@@ -796,11 +796,16 @@
     // it arrives sealed: tap the wax seal, it cracks, the flap lifts and the letter is yours
     function opened() { stagger(d); verdictSound(res.tone); deblur(d.querySelector('.qa .big')); }
     if (fresh && !voiceTurn) {
-      var env = document.createElement('button'); env.type = 'button'; env.className = 'env';
-      env.innerHTML = '<i class="flap"></i><b class="wax"><span>✶</span></b>' + (P.name ? '<strong>For ' + esc(first(P.name)) + '</strong>' : '') + '<em>Tap the seal</em>';
+      var env = document.createElement('button'); env.type = 'button'; env.className = 'env2';
+      var dust = ''; for (var k = 0; k < 16; k++) dust += '<i style="--x:' + (Math.random() * 70 - 35).toFixed(0) + '%;--d:' + (Math.random() * 0.5).toFixed(2) + 's;--s:' + (0.4 + Math.random() * 0.9).toFixed(2) + '"></i>';
+      env.innerHTML = '<span class="stage"><span class="light"></span><img class="e-body" src="art/env/body.webp" alt=""><img class="e-flap" src="art/env/flap.webp" alt=""><img class="e-closed" src="art/env/closed.webp" alt="">' +
+        '<img class="e-seal" src="art/env/seal.webp" alt=""><img class="e-crack" src="art/env/seal-crack.webp" alt=""><span class="dust">' + dust + '</span></span>' +
+        '<em>' + (P.name ? 'For ' + esc(first(P.name)) + ' · ' : '') + 'tap the seal</em>';
+      env.setAttribute('aria-label', 'Open your answer');
       d.appendChild(env); d.classList.add('sealed');
-      env.addEventListener('click', function () { if (env.classList.contains('open')) return; env.classList.add('open'); buzz(18); whoosh();
-        setTimeout(function () { d.classList.remove('sealed'); opened(); }, 520); setTimeout(function () { env.remove(); }, 1100); });
+      env.addEventListener('click', function () { if (env.classList.contains('crack')) return; env.classList.add('crack'); buzz(14);
+        setTimeout(function () { env.classList.add('open'); buzz(22); whoosh(); }, 320);
+        setTimeout(function () { d.classList.remove('sealed'); opened(); }, 1050); setTimeout(function () { env.remove(); }, 1900); });
     } else if (fresh) opened();
     if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(say1, hb); }, 900); }
         return d;
@@ -1051,13 +1056,13 @@
     var res = O.compose(chart(), v);
     if (!res) { busy = false; return; }
     var hit = O.cached(chart().pid, res.key);
-    if (hit) { var c0 = consult(res, false, true); c0.done.then(function () { c0.remove(); answerCard(res, hit.text, hit.src, true); logMsg({ t: 'ans', q: v, key: res.key, memo: res.memo || '' }); done(); }); return; }
+    if (hit) { var c0 = consult(res, false, true); c0.done.then(function () { c0.remove(); answerCard(res, hit.text, hit.src, true); logMsg({ t: 'ans', q: v, key: res.key, memo: res.memo || '' }); try { window.KMem && KMem.learn(label || v, res); } catch (e) {} done(); }); return; }
     var cons = null;
     aiAvailable().then(function (ok) { cons = consult(res, ok); return Promise.all([ok ? aiWord(res) : null, cons.done]); }).then(function (both) {
       var t = both[0]; cons.remove();
       var entry = t ? { text: t, src: 'ai' } : { text: null, src: 'chart' };
       O.remember(chart().pid, res.key, entry);
-      answerCard(res, entry.text, entry.src, true); logMsg({ t: 'ans', q: v, key: res.key, memo: res.memo || '' }); done();
+      answerCard(res, entry.text, entry.src, true); logMsg({ t: 'ans', q: v, key: res.key, memo: res.memo || '' }); try { window.KMem && KMem.learn(label || v, res); } catch (e) {} done();
       if (!(P.people || []).length && !P.askedPeople && LOG.filter(function (m) { return m.t === 'ans'; }).length >= 2) { P.askedPeople = 1; persist(); setTimeout(function () { var pq = 'Can I ask you something? Is there someone this is really about? A first name is enough, and it stays between us.'; kText(pq, true); logMsg({ t: 'k', s: pq }); setChips([['Tell you about someone', '@addperson', 1], ['Not now', '@nopeople']], 'pq'); toBottom(); }, 2200); }
     });
   }
@@ -1765,15 +1770,30 @@
     var opens = (P.opens && P.opens.d === tk()) ? P.opens.n : 1, r = opens % it.length;
     return it.slice(r).concat(it.slice(0, r));
   }
+  // each feed card has its own nebula plate (art/feed), chosen by what the card is about
+  var FEED_ART = { now: 'now', light: 'now', moon: 'moon', card: 'card', goal: 'goal', person: 'person', streak: 'streak', luck: 'streak', area: 'area', chart: 'area', career: 'area', self: 'area', me: 'area', jupiter: 'area',
+    again: 'again', check: 'again', journal: 'journal', violet: 'journal' };
+  function feedArt(k) { return '<img class="fart" src="art/feed/' + (FEED_ART[k] || 'now') + '.webp" alt="" loading="lazy">'; }
   function feedCard() {
     var it = feedItems(); if (!it.length) return null;
+    // a prediction whose day has come goes first: did it happen?
+    try { var ck = window.KMem && KMem.due()[0]; if (ck) { var dd = new Date(ck.at); it.unshift({ k: 'check', id: ck.id, top: 'Did it happen?',
+      line: 'On ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()] + ' you asked “' + ck.data.q + '” and I said: ' + ck.data.head, go: ['', ''] }); } } catch (e) {}
     var opens = (P.opens && P.opens.d === tk()) ? P.opens.n : 1, h = new Date().getHours();
     var head = opens > 2 ? 'Back again. Here’s what’s new.' : h < 12 ? 'This morning.' : h < 18 ? 'This afternoon.' : 'Tonight.';
     var html = '<div class="card"><div class="big">' + esc(head) + '</div><div class="feed">' + it.map(function (x, i) {
-      return '<button type="button" class="fd fd-' + x.k + '" data-go="' + esc(x.go[0]) + '" data-label="' + esc(x.go[1]) + '" style="--i:' + i + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="">' : '') +
+      if (x.k === 'check') return '<div class="fd fd-check" data-pred="' + esc(x.id) + '" style="--i:' + i + '">' + feedArt('check') + '<span>' + esc(x.top) + '</span><b>' + esc(x.line) + '</b>' +
+        '<i class="ck"><button type="button" data-said="yes">It did</button><button type="button" data-said="notyet">Not yet</button><button type="button" data-said="no">It didn’t</button></i></div>';
+      return '<button type="button" class="fd fd-' + x.k + '" data-go="' + esc(x.go[0]) + '" data-label="' + esc(x.go[1]) + '" style="--i:' + i + '">' + feedArt(x.k) +
         '<span>' + esc(x.top) + '</span><b>' + esc(x.line) + '</b></button>'; }).join('') + '</div></div>';
     var d = scene('hourglass', html, { kind: 'feed' }, 'arrive');
-    d.querySelector('.feed').addEventListener('click', function (ev) { var b = ev.target.closest('.fd'); if (!b) return; leaveHome(); ask(b.dataset.go, b.dataset.label); });
+    d.querySelector('.feed').addEventListener('click', function (ev) {
+      var said = ev.target.closest('[data-said]');
+      if (said) { var card = said.closest('.fd-check'), w = said.dataset.said; KMem.outcome(card.dataset.pred, w); buzz(w === 'yes' ? 24 : 10);
+        var sc = KMem.score(); card.classList.add('done');
+        card.innerHTML = '<span>' + (w === 'yes' ? 'Noted' : w === 'no' ? 'Noted, honestly' : 'I’ll ask again next week') + '</span><b>' + (w === 'notyet' ? 'Some things take longer than the sky says.' : sc.of ? 'That makes me right ' + sc.yes + ' of ' + sc.of + ' times for you.' : 'Thank you. I learn from this.') + '</b>';
+        return; }
+      var b = ev.target.closest('.fd'); if (!b || !b.dataset.go) return; leaveHome(); ask(b.dataset.go, b.dataset.label); });
     return d;
   }
   // the story: who kismat is, the names of fate, whether it is fixed, and the belief that you can live the life you picture; one frame per screen
