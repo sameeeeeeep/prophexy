@@ -153,7 +153,10 @@
     var bottom = document.documentElement.scrollHeight - innerHeight, top = bottom, sc = null, k = 0;
     for (var e = thread.lastElementChild; e && k < 3; e = e.previousElementSibling, k++) { if (e.classList.contains('scene')) { sc = e; break; } if (e.classList.contains('me')) break; }
     if (sc) { var bar = (document.querySelector('.top') || {}).offsetHeight || 64; top = Math.min(bottom, sc.getBoundingClientRect().top + scrollY - bar - 12); }
-    window.scrollTo({ top: Math.max(0, top), behavior: smooth === false ? 'auto' : 'smooth' }); }); }
+    // far away: jump to just short of the answer, then glide the last bit, so you never ride through your whole history
+    top = Math.max(0, top); var gap = top - scrollY;
+    if (smooth !== false && Math.abs(gap) > innerHeight * 1.5) window.scrollTo({ top: top - Math.sign(gap) * innerHeight * 0.5, behavior: 'auto' });
+    window.scrollTo({ top: top, behavior: smooth === false ? 'auto' : 'smooth' }); }); }
 
   // a scene fills the screen: a picture on one side, the answer large on the other
   var PH = { moon: '01', crescent: '02', palm: '03', candle: '04', astrolabe: '05', crystal: '06', light: '07', incense: '08', draw: '09', milky: '10', marigold: '11', diya: '12', hourglass: '13', trails: '14' };
@@ -855,7 +858,7 @@
     study: [['When are results good?', 'When will I get good results?'], ['Which path?', 'Which field should I study?']],
     life: [['What’s my year about?', 'What is this year about for me?'], ['When is my big year?', 'When is my next big year?']]
   };
-  var DEFAULTS = [['What’s today like?', '@today', 1], ['My week', '@week'], ['Who I am', '@you'], ['Set a goal', '@goal'], ['Journal', '@journal'], ['Meditate', '@meditate'], ['My people', '@people'], ['Vision board', '@vision'], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['Will this year be good?', 'Will this year be good for me?'], ['Look back at my years', '@past'], ['My numbers', '@numbers']];
+  var DEFAULTS = [['What’s today like?', '@today', 1], ['Right now', '@now'], ['My week', '@week'], ['Who I am', '@you'], ['Set a goal', '@goal'], ['Journal', '@journal'], ['Meditate', '@meditate'], ['My people', '@people'], ['Vision board', '@vision'], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['Will this year be good?', 'Will this year be good for me?'], ['Look back at my years', '@past'], ['My numbers', '@numbers']];
   function chipsFor(ctx) {
     if (!ctx) return DEFAULTS;
     if (ctx.kind === 'past') return [['Show me today', '@skippast', 1]].concat(DEFAULTS.slice(1));
@@ -924,6 +927,7 @@
     busy = true;
     meText(label || v); logMsg({ t: 'me', s: label || v });
     var done = function () { busy = false; toBottom(); if (queue.length) { var nx = queue.shift(); setTimeout(function () { ask(nx[0], nx[1]); }, 250); } };
+    if (v === '@now') { setTimeout(function () { if (!feedCard()) kText('Nothing new right now.', true); done(); }, 300); return; }
     if (v === '@today') { setTimeout(function () { todayCard(true); logMsg({ t: 'today', d: tk() }); done(); }, 350); return; }
     if (v === '@tomorrow') { var tm = new Date(Date.now() + 864e5); setTimeout(function () { todayCard(true, tm); logMsg({ t: 'today', d: tk(tm), tomorrow: 1 }); done(); }, 350); return; }
     if (v.indexOf('@rec:') === 0) { var sc = +v.slice(5); P.record = P.record || {}; P.record[P.checking || tk(new Date(Date.now() - 864e5))] = sc; P.checking = null; persist(); tick(sc + 1);
@@ -1633,7 +1637,10 @@
   // the history comes back in pieces: the last few conversations, and the rest behind "Earlier" so the page stays light
   var SHOWN = 40;
   function replay() {
-    var from = Math.max(0, LOG.length - SHOWN);
+    // open on today: what you did today (at least the last few), everything older behind "Earlier"
+    var t0 = new Date(); t0.setHours(0, 0, 0, 0); var ft = LOG.length;
+    for (var j = LOG.length - 1; j >= 0 && LOG[j].at && LOG[j].at >= t0.getTime(); j--) ft = j;
+    var from = Math.max(0, LOG.length - SHOWN, Math.min(ft, LOG.length - 6));
     if (from > 0) {
       var eb = document.createElement('button'); eb.type = 'button'; eb.className = 'earlier'; eb.textContent = 'Earlier with kismat'; thread.appendChild(eb);
       eb.addEventListener('click', function () {
@@ -1670,6 +1677,38 @@
       else if (m.t === 'ans') { var res = O.compose(chart(), m.q); var hit = res && O.cached(chart().pid, res.key); if (res) { res.memo = m.memo || ''; answerCard(res, hit && hit.text, hit && hit.src, false); } }
     });
       }
+  // right now: a fresh feed each time you open, built from this hour, today's sky, your goals, your people
+  function hrs(t) { var m = /(\d+):(\d+)/.exec(t || ''); return m ? +m[1] + m[2] / 60 : null; }
+  function feedItems() {
+    var Dr = dayRead(), R = Dr.R; if (!R) return [];
+    var now = new Date(), h = now.getHours() + now.getMinutes() / 60, it = [], seed = O._fnv(chart().pid + tk() + '|' + Math.floor(h / 3));
+    var rk = (R.lucky.rahu || '').split('–').map(hrs), bh = (R.lucky.hour || '').split('–').map(hrs);
+    if (rk[0] != null && h >= rk[0] && h < rk[1]) it.push({ k: 'now', top: 'Right now', line: 'Rahu Kaal until ' + R.lucky.rahu.split('–')[1] + '. Start nothing new until then.', go: ['@today', 'What’s today like?'] });
+    else if (bh[0] != null && h < bh[0]) it.push({ k: 'now', top: 'Coming up', line: 'Your best hour is ' + R.lucky.hour + ', the hour of ' + R.lucky.hourLord + '. Save it for ' + R.lucky.hourFor + '.', go: ['@today', 'What’s today like?'] });
+    else if (bh[0] != null && h < bh[1]) it.push({ k: 'now', top: 'Right now', line: 'This is your best hour, until ' + R.lucky.hour.split('–')[1] + '. Use it for ' + R.lucky.hourFor + '.', go: ['@today', 'What’s today like?'] });
+    else if (R.avoid && R.avoid[0]) it.push({ k: 'now', top: 'Still today', line: 'Avoid ' + R.avoid[0].replace(/ \(Rahu Kaal\)$/, '') + '.', go: ['@today', 'What’s today like?'] });
+    var cd = T.draw(seed, 1)[0];
+    it.push({ k: 'card', top: ['This morning’s card', 'This afternoon’s card', 'Tonight’s card'][h < 12 ? 0 : h < 18 ? 1 : 2], line: T.title(cd) + '. ' + String(T.meaning(cd)).split(/[.;]/)[0] + '.', img: T.img ? T.img(cd) : '', go: ['@tarot', 'Draw a card'] });
+    var ar = R.areas.slice().sort(function (a, b) { return b.score - a.score; }), hi = ar[0], lo = ar[ar.length - 1];
+    it.push({ k: 'area', top: 'Lean on', line: hi.name + ' is at ' + hi.score + ' today. ' + (lo.score <= 2 ? 'Go easy on ' + lo.name.toLowerCase() + '.' : 'Nothing is low.'), go: ['@today', 'What’s today like?'] });
+    var gs = (P.goals || []).filter(function (g) { var pl = PLAN[g.topic] || PLAN.life; return g.step < pl.length; });
+    if (gs.length) { var g = gs[seed % gs.length]; it.push({ k: 'goal', top: cap(g.text.replace(/\.$/, '')), line: 'Next: ' + goalStep(g).charAt(0).toLowerCase() + goalStep(g).slice(1) + '.', go: ['@gopen:' + g.id, cap(g.text)] }); }
+    if ((P.people || []).length) { var pp = P.people[seed % P.people.length], n = first(pp.name); it.push({ k: 'person', top: n, line: 'Love is at ' + (R.areas.filter(function (a) { return a.k === 'love'; })[0] || { score: 3 }).score + ' today. A good day to ' + ['message ' + n + ' first', 'ask ' + n + ' how they really are', 'make a plan with ' + n][seed % 3] + '.', go: ['How are things with ' + n + ' today?', 'How are things with ' + n + ' today?'] }); }
+    it.push({ k: 'journal', top: 'Journal', line: h < 12 ? 'What do you want from today?' : h < 18 ? 'How is the day going, really?' : 'What went right today?', go: ['@journal', 'Journal'] });
+    var opens = (P.opens && P.opens.d === tk()) ? P.opens.n : 1, r = opens % it.length;
+    return it.slice(r).concat(it.slice(0, r));
+  }
+  function feedCard() {
+    var it = feedItems(); if (!it.length) return null;
+    var opens = (P.opens && P.opens.d === tk()) ? P.opens.n : 1, h = new Date().getHours();
+    var head = opens > 2 ? 'Back again. Here’s what’s new.' : h < 12 ? 'This morning.' : h < 18 ? 'This afternoon.' : 'Tonight.';
+    var html = '<div class="card"><div class="big">' + esc(head) + '</div><div class="feed">' + it.map(function (x, i) {
+      return '<button type="button" class="fd fd-' + x.k + '" data-go="' + esc(x.go[0]) + '" data-label="' + esc(x.go[1]) + '" style="--i:' + i + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="">' : '') +
+        '<span>' + esc(x.top) + '</span><b>' + esc(x.line) + '</b></button>'; }).join('') + '</div></div>';
+    var d = scene('milky', html, { kind: 'feed' }, 'arrive');
+    d.querySelector('.feed').addEventListener('click', function (ev) { var b = ev.target.closest('.fd'); if (!b) return; leaveHome(); ask(b.dataset.go, b.dataset.label); });
+    return d;
+  }
   // the story: who kismat is, the names of fate, whether it is fixed, and the belief that you can live the life you picture; one frame per screen
   var NAMES = [['Fate', 'What is set before you arrive.'], ['Destiny', 'Where you are headed, if you keep walking.'], ['Luck', 'The part nobody can plan.'], ['Fortune', 'Luck that decides to stay.'],
     ['Karma', 'What you give, coming back around.'], ['Prophecy', 'A future, said out loud.'], ['Qismat', 'Urdu and Arabic: your share, the part portioned to you.'], ['Bhagya', 'Sanskrit: what you have been given.'],
@@ -1776,6 +1815,9 @@
     if (P.fromProphexy && !LOG.length) { var wl = 'Welcome to kismat, ' + first(P.name) + '. I brought over what you told Prophexy' + (P.people.length ? ', including ' + P.people.map(function (x) { return first(x.name); }).slice(0, 3).join(', ') : '') + '.'; kText(wl, true); logMsg({ t: 'k', s: wl }); delete P.fromProphexy; persist(); }
     var yk = tk(new Date(Date.now() - 864e5)), sawY = LOG.some(function (m) { return m.t === 'today' && m.d === yk && !m.tomorrow; });
     markVisit(); pullAccount(false); swProfile();
+    P.opens = P.opens && P.opens.d === tk() ? { d: tk(), n: P.opens.n + 1 } : { d: tk(), n: 1 }; persist();
+    // the feed sits first, right under the opening screen: what's new now, before any history
+    if (todaySeen) setTimeout(function () { var fd = feedCard(); if (fd && HOME) { fd.classList.add('feedtop'); var hz = thread.querySelector(':scope > .hero'); thread.insertBefore(fd, hz ? hz.nextSibling : thread.firstChild); } }, 500);
     var showToday = function () {
       if (!todaySeen) { var st = streak(), gl = greetWord() + ', ' + first(P.name) + '.' + (st >= 2 ? ' Day ' + st + ' in a row.' : '') + ' Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); }
       var due = (P.goals || []).filter(function (g) { return (Date.now() - new Date(g.last + 'T12:00').getTime()) / 864e5 >= 2; })[0];
