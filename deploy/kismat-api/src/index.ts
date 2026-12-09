@@ -1,5 +1,6 @@
 // kismat-api: sign-in by emailed code, profile sync, and a daily payload-less Web Push.
 import { b64url, importVapidKey, isDue, sendPush, vapidJwt } from "./push.ts";
+import { getMemory, putMemory, wipeMemory } from "./memory.ts";
 
 interface Env {
   DB: D1Database;
@@ -234,6 +235,9 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (pathname === "/auth/logout" && m === "POST") return logout(req, env);
   if (pathname === "/me" && m === "GET") return getMe(req, env);
   if (pathname === "/me" && m === "PUT") return putMe(req, env);
+  if (pathname === "/memory" && m === "GET") { const u = await sessionUser(req, env, true); const since = Number(new URL(req.url).searchParams.get("since")) || 0; return json({ ...(await getMemory(env.DB, u.id, since)), now: Date.now() }); }
+  if (pathname === "/memory" && m === "POST") { const u = await sessionUser(req, env, true); return json(await putMemory(env.DB, u.id, await body(req, 1024 * 1024), Date.now())); }
+  if (pathname === "/memory/wipe" && m === "POST") { const u = await sessionUser(req, env, true); await wipeMemory(env.DB, u.id); return json({ ok: true }); }
   if (pathname === "/push/subscribe" && m === "POST") return subscribe(req, env);
   if (pathname === "/push/unsubscribe" && m === "POST") return unsubscribe(req, env);
   return json({ error: "not-found" }, 404);
