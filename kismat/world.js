@@ -162,6 +162,7 @@
       cta: { p: V3(0, 0.2, 7.5), l: V3(0, -2, 0), orbs: 0, core: 1.4, ring: 0, rails: 0.4, trio: 0, fut: 0, dim: 1, bloom: 1 },
       reel: { p: V3(0, 0.2, 8.5), l: V3(0, -1.6, 0), orbs: 0, core: 0, ring: 0, rails: 0.15, trio: 0, fut: 0, dim: 1, reel: 1 },
       rcard: { p: V3(0, 0.2, 8.5), l: V3(0, -1.6, 0), orbs: 0, core: 0, ring: 0, rails: 0.15, trio: 0, fut: 0, dim: 1, rcard: 1 },
+      think: { p: V3(0, 0.6, 6.2), l: V3(0, -0.4, 0), orbs: 0, core: 1.25, ring: 0, rails: 0.9, trio: 0, fut: 0, dim: 1, warp: 0.35, bloom: 1 },
       ambient: { p: V3(0, 0, 11), l: V3(0, 0, 0), orbs: 0, core: 0.5, ring: 0, rails: 0.3, trio: 0, fut: 0, dim: 0.45 }
     };
     var FRAME_MODES = ['names', 'written', 'both', 'three', 'coach', 'cta'];
@@ -172,6 +173,8 @@
       var fr = document.querySelectorAll('.story .frame'), mid = innerHeight / 2, best = null, bd = 1e9;
       for (var i = 0; i < fr.length; i++) { var r = fr[i].getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue; var d = Math.abs((r.top + r.bottom) / 2 - mid); if (d < bd) { bd = d; best = i % FRAME_MODES.length; } }
       if (best !== null && bd < innerHeight * 0.45) return FRAME_MODES[best];
+      // while kismat reads, the camera moves in on the sun in its glass and the planets circle it
+      var cs = document.querySelector('.msg.scene.consult'); if (cs) { var cr = cs.getBoundingClientRect(); if (cr.bottom > 0 && cr.top < innerHeight) return 'think'; }
       // the card whose top half is on screen owns the object; the object rides up with it as you scroll
       var rs = document.querySelectorAll('.msg.scene[data-orb], .msg.scene[data-card]'), rb = null;
       for (var j = rs.length - 1; j >= 0 && j >= rs.length - 40; j--) { var q = rs[j].getBoundingClientRect(); if (q.top < innerHeight * 0.55 && q.bottom > innerHeight * 0.35) { rb = rs[j]; reelTop = q.top; break; } }
