@@ -732,6 +732,33 @@
     c.stars.forEach(function (p) { var a = P2(p); o += '<circle class="at-st" cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="' + Math.max(0.9, 2.6 - p[2] * 0.45).toFixed(2) + '"/>'; });
     return o;
   }
+  // the chosen answer look (B + C): a true sky, then the dates, then plain words. Nothing drawn for decoration.
+  // the sky is drawn from data: a faint field, the real stars of the sign the planet is in, and the planet as one labelled point
+  function hash32(t) { var h = 2166136261; t = String(t || ''); for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function trueSky(planet, sign, seed) {
+    var r = hash32(seed || 'kismat'), rnd = function () { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; return r / 4294967296; }, o = '';
+    for (var i = 0; i < 240; i++) { var m = rnd(); o += '<circle cx="' + (rnd() * 66).toFixed(2) + '" cy="' + (rnd() * 100).toFixed(2) + '" r="' + (0.06 + m * m * 0.16).toFixed(2) + '" fill="#fff" opacity="' + (0.18 + m * 0.5).toFixed(2) + '"/>'; }
+    var c = window.KStars && sign && KStars.chart(sign), px = 40, py = 66;
+    if (c) {
+      c.stars.forEach(function (p) { o += '<circle cx="' + (9 + p[0] * 0.46).toFixed(2) + '" cy="' + (48 + p[1] * 0.36).toFixed(2) + '" r="' + Math.max(0.2, 0.55 - p[2] * 0.08).toFixed(2) + '" fill="#f4f1ea" opacity=".9"/>'; });
+      var mid = c.stars[Math.floor(c.stars.length / 2)]; px = Math.min(46, 9 + mid[0] * 0.46 + 3); py = 48 + mid[1] * 0.36 + 2.5;
+    }
+    if (planet && planet !== 'Sun') o += '<circle cx="' + px.toFixed(2) + '" cy="' + py.toFixed(2) + '" r=".75" fill="#ffe7b8"/><text x="' + (px + 2.4).toFixed(2) + '" y="' + (py + 1).toFixed(2) + '">' + esc(planet) + '</text>';
+    return '<svg class="ts-svg" viewBox="0 0 66 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' + o + '</svg>';
+  }
+  function dateRows(F) {
+    var out = [], P0 = F.planet, D = function (d) { d = new Date(d); return d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 3); };
+    if (P0 && P0 !== 'Sun' && P0 !== 'Moon') {
+      if (F.retro && F.retro.now) { out.push([0, 'Now', P0 + ' moving backwards']); if (F.retro.end) out.push([+new Date(F.retro.end), D(F.retro.end), P0 + ' moves forward again']); }
+      else if (F.pSign) out.push([0, 'Now', P0 + ' in ' + F.pSign]);
+      if (F.retro && !F.retro.now && F.retro.start) out.push([+new Date(F.retro.start), D(F.retro.start), P0 + ' starts moving backwards']);
+      if (F.ingress && F.ingress.date) out.push([+new Date(F.ingress.date), D(F.ingress.date), P0 + ' moves into ' + F.ingress.sign]);
+    }
+    if (F.mercury && F.mercury.now && F.mercury.end) out.push([+new Date(F.mercury.end), D(F.mercury.end), 'Mercury moves forward again']);
+    if (F.newMoon && F.newMoon.date) out.push([+new Date(F.newMoon.date), D(F.newMoon.date), 'New moon, for starting']);
+    if (F.window && F.window.month != null && F.window.year) out.push([+new Date(F.window.year, F.window.month, 15), MONTHS[F.window.month].slice(0, 3) + ' ' + F.window.year, 'Your best month for this']);
+    return out.sort(function (a, b) { return a[0] - b[0]; }).slice(0, 4).map(function (x) { return [x[1], x[2]]; });
+  }
   function answerCard(res, text, src, fresh) {
     var F = res.facts, rq = res.q, whenish = rq.kind === 'when' && F.when;
     // a question that asks for a day, or what to avoid, has a plain answer of its own: the card never takes over its headline
@@ -788,6 +815,20 @@
     var bigHtml = '<div class="big' + (big.length > 40 ? ' long' : '') + (big.length > 85 ? ' long2' : '') + (big.length > 150 ? ' long3' : '') + '">' + esc(big) + '</div>';
     var moveHtml = !text && mvText ? '<div class="move"><b>' + esc(cap(mvText.replace(/\.$/, ''))) + '.</b></div>' : '';
     var aiHtml = src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : '';
+    var html, night = document.documentElement.classList.contains('night');
+    if (night) {
+      var tl = (text ? [text] : (res.paras || [])).filter(function (x) { return x && x.length > 8 && x !== res.seen && firstSentence(x) !== big && !/^The day for it|^Do it (today|tomorrow)/.test(x); })
+        .map(function (x) { return res.sky ? x.replace(res.sky, '').replace(/\s{2,}/g, ' ').trim() : x; }).filter(function (x) { return x.length > 8; });
+      if (cardBig) tl = why.concat(tl);
+      var paras = [].concat(res.sky ? [res.sky] : [], res.seen ? [res.seen] : [], tl.slice(0, 2));
+      var rows = dateRows(F), skyName = F.planet === 'Moon' ? 'Moon' : F.planet, skySign = F.planet === 'Moon' ? F.moon : F.pSign;
+      html = '<div class="tsky">' + trueSky(skyName, skySign, qText || big) + '<div class="ts-top">' + (qText ? '<p class="ts-q">' + esc(qText) + '</p>' : '') + '<h2 class="ts-big big">' + esc(big) + '</h2></div></div>' +
+        '<div class="ts-body">' + (rows.length ? '<dl class="ts-dates">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
+        paras.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
+        (!text && mvText ? '<p class="ts-move">Your move: ' + esc(mvText.charAt(0).toLowerCase() + mvText.slice(1).replace(/\.$/, '')) + '.</p>' : '') +
+        (res.memo ? '<p class="ts-memo">' + esc(res.memo) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + '</div>';
+    } else {
+    var split = false;
     var split = document.documentElement.classList.contains('night');   // at night the answer is always a story of pages; star writing only changes how the headline is drawn
     if (split) {
       // the answer alone, written in the stars; everything else waits on the pages after it
@@ -810,21 +851,22 @@
       '<p>' + esc(firstSentence(T.meaning(F.card)) + (F.card.reversed ? ' Reversed: it is there, but blocked.' : '')) + '</p></div>');
     var sg = mySign();
     if (split && (moveHtml || res.memo)) pages.push('<div class="pg-at">' + atlas('art/lake/sky.webp', sg ? [{ a: -30, t: 'Your ' + sg }] : [], atlasStars(sg)) + '<h3 class="at-h">Your move</h3><div class="pg-move">' + moveHtml + (res.memo ? '<p class="qa-memo">' + esc(res.memo) + '</p>' : '') + aiHtml + '</div></div>');
-    var html = '<img class="qa-bg' + (res.card && res.card.reversed && pic === res.card.img ? ' rev' : '') + '" src="' + picSrc(pic) + '" alt="">' +
+    html = '<img class="qa-bg' + (res.card && res.card.reversed && pic === res.card.img ? ' rev' : '') + '" src="' + picSrc(pic) + '" alt="">' +
       (pages.length > 1 ? '<div class="bars">' + pages.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') +
       '<div class="card"><div class="pages">' + pages.map(function (x, i) { return '<section class="pg" aria-label="' + (i + 1) + ' of ' + pages.length + '">' + x + '</section>'; }).join('') + '</div></div>';
     // a real photograph for the moment you asked about, full bleed behind the answer
     var PLATE = { love: 'love', marriage: 'love', breakup: 'love', friends: 'family', job: 'career', career: 'career', work: 'career', study: 'career', money: 'money', move: 'move', home: 'move', health: 'sleep', family: 'family', conflict: 'family', self: 'self', life: 'today' };
     var wld = FLY[rq.topic] || 'sun'; html = (document.documentElement.classList.contains('night') ? '<div class="qa-plate lake pl-' + wld + '" aria-hidden="true"><i class="lk-sky"></i><img class="lk-pl" src="art/planets/' + wld + '.jpg" alt="" decoding="async"><img class="lk-rf" src="art/planets/' + wld + '.jpg" alt="" decoding="async"><i class="lk-fg"></i><i class="lk-shim"></i></div>' : '<img class="qa-plate" src="art/plates/a-' + (PLATE[rq.topic] || (F.person ? 'love' : 'today')) + '.jpg" alt="" decoding="async">') + html;
-    var d = node('<div class="body">' + html + '</div>', 'scene qaS' + (fresh ? ' arrive' : ''), { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] });
+    }
+    var d = node('<div class="body">' + html + '</div>', 'scene qaS' + (night ? ' qaT' : '') + (fresh ? ' arrive' : ''), { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] });
     d.style.setProperty('--qc', 'var(--' + col + ')');
     // what the 3D world shows behind this answer: the topic's planet in a glass orb, or the card itself
     (function () { var src = picSrc(pic).replace(/\?.*$/, ''), m = /^art\/(sky|photos)\/(.+)\.jpg$/.exec(src);
-      d.dataset.c = col; if (m) d.dataset.orb = 'art/orb/' + m[1] + '-' + m[2] + '.jpg'; else if (/^art\/cards\//.test(src)) d.dataset.card = src; })();
+      d.dataset.c = col; if (night) return; if (m) d.dataset.orb = 'art/orb/' + m[1] + '-' + m[2] + '.jpg'; else if (/^art\/cards\//.test(src)) d.dataset.card = src; })();
     pager(d);
     var say1 = spoken(res, text), hb = hearButton(d, say1);
     // it arrives sealed: tap the wax seal, it cracks, the flap lifts and the letter is yours
-    function opened() { stagger(d); verdictSound(res.tone); var hb = d.querySelector('.qa .big'); if (starsOn()) KStarText.write(hb); else deblur(hb); }
+    function opened() { stagger(d); verdictSound(res.tone); var hb = d.querySelector('.qa .big'); if (hb) deblur(hb); }
     if (fresh && !voiceTurn) {
       var env = document.createElement('button'); env.type = 'button'; env.className = 'env2';
       var dust = ''; for (var k = 0; k < 16; k++) dust += '<i style="--x:' + (Math.random() * 70 - 35).toFixed(0) + '%;--d:' + (Math.random() * 0.5).toFixed(2) + 's;--s:' + (0.4 + Math.random() * 0.9).toFixed(2) + '"></i>';
