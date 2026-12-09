@@ -31,6 +31,14 @@
     var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return { t: t, a: w / c.height };
   }
 
+  function textPair(T, s, size) {
+    var f = '500 ' + size + 'px Geist, system-ui, sans-serif', pad = size * 0.6;
+    function make(blur) { var c = document.createElement('canvas'), g = c.getContext('2d'); g.font = f; var w = Math.ceil(g.measureText(s).width + pad * 2); c.width = w; c.height = Math.ceil(size * 1.9);
+      g.font = f; g.fillStyle = '#f6ead6'; g.textBaseline = 'middle'; if (blur) g.filter = 'blur(' + blur + 'px)'; g.fillText(s, pad, c.height / 2);
+      var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return { t: t, a: w / c.height }; }
+    return { sharp: make(0), soft: make(size * 0.24) };
+  }
+
   function build(T, opt) {
     var canvas = document.createElement('canvas'); canvas.className = 'world'; canvas.setAttribute('aria-hidden', 'true');
     document.body.insertBefore(canvas, document.body.firstChild);
@@ -57,8 +65,8 @@
     var sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(pos, 3)); sg.setAttribute('seed', new T.BufferAttribute(seed, 1));
     var starU = { uTime: { value: 0 }, uSize: { value: 2.2 }, uCol: { value: new T.Color('#ffe9c4') } };
     var stars = new T.Points(sg, new T.ShaderMaterial({ uniforms: starU, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-      vertexShader: 'uniform float uTime,uSize;attribute float seed;varying float vA;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=uSize*(.5+1.2*fract(seed*7.13))*(300./-mv.z);vA=.45+.55*sin(uTime*(.5+seed*1.8)+seed*40.);gl_Position=projectionMatrix*mv;}',
-      fragmentShader: 'uniform vec3 uCol;varying float vA;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.0,d);gl_FragColor=vec4(uCol,a*vA);}' }));
+      vertexShader: 'uniform float uTime,uSize;attribute float seed;varying float vA;varying float vG;varying float vR;varying vec3 vC;void main(){vec3 p=position+vec3(sin(uTime*.07+seed*31.),cos(uTime*.05+seed*17.)*.6,sin(uTime*.06+seed*9.))*(1.2+seed*1.6);vec4 mv=modelViewMatrix*vec4(p,1.);float big=step(.93,fract(seed*13.7));float g=pow(max(0.,sin(uTime*(.18+fract(seed*5.3)*.5)+seed*60.)),18.);vG=g;vA=.22+.3*fract(seed*3.9)+g*.9;vR=fract(seed*2.1)>.5?.785:0.;float c=fract(seed*11.3);vC=c<.55?vec3(1.,.86,.6):c<.8?vec3(1.,.72,.68):vec3(.9,.93,1.);gl_PointSize=uSize*(.45+.9*fract(seed*7.13)+big*2.2+g*(2.+big*4.))*(300./-mv.z);gl_Position=projectionMatrix*mv;}',
+      fragmentShader: 'uniform vec3 uCol;varying float vA;varying float vG;varying float vR;varying vec3 vC;void main(){vec2 q=gl_PointCoord-.5;float cs=cos(vR),sn=sin(vR);q=mat2(cs,-sn,sn,cs)*q;float d=length(q);float core=smoothstep(.16,0.,d);float ray=(smoothstep(.035,0.,abs(q.x))*smoothstep(.5,0.,abs(q.y))+smoothstep(.035,0.,abs(q.y))*smoothstep(.5,0.,abs(q.x)))*(.25+vG*.9);float halo=smoothstep(.5,0.,d)*.18;float a=clamp(core+ray+halo,0.,1.);gl_FragColor=vec4(mix(vC,uCol,.25)+vG*.3,a*vA);}' }));
     S.add(stars);
 
     // soft coloured clouds far behind
@@ -79,7 +87,7 @@
     var sunTex = tex('art/orb/sky-sun.jpg');
     var coreIn = new T.Mesh(new T.SphereGeometry(0.62, 48, 48), new T.MeshStandardMaterial({ map: sunTex, emissive: '#ffb050', emissiveMap: sunTex, emissiveIntensity: 1.3, roughness: 0.6 }));
     var coreShell = glass(0.95); var halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex(T, 'rgba(255,214,140,1)', 'rgba(255,150,60,.35)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-    halo.scale.setScalar(5.5); core.add(halo, coreIn);
+    halo.scale.setScalar(5.5); core.add(halo); if (!opt.textSwirl) core.add(coreIn);
 
     // home: one glass orb per question, a little world inside each
     var orbs = new T.Group(); S.add(orbs);
@@ -87,6 +95,15 @@
     Q.forEach(function (q, i) {
       var g = new T.Group(), n = Q.length, y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * 2.39996, s = 0.75 + ((i * 37) % 10) / 24;
       // an object for the question floats inside the bubble (its black falls away); older lists still get a little textured world
+      if (opt.textSwirl) {
+        var tp = textPair(T, q[0], 110), h = 0.46;
+        var sharp = new T.Sprite(new T.SpriteMaterial({ map: tp.sharp.t, transparent: true, depthWrite: false }));
+        var soft = new T.Sprite(new T.SpriteMaterial({ map: tp.soft.t, transparent: true, depthWrite: false }));
+        sharp.scale.set(h * tp.sharp.a, h, 1); soft.scale.set(h * tp.soft.a, h, 1); g.add(soft, sharp);
+        var yy = 1.9 - (i + 0.5) / n * 3.8, rr = 2.3;
+        g.userData = { q: q[0], txt: 1, sharp: sharp, soft: soft, home: new T.Vector3(Math.cos(i * 2.39996) * rr * 0.55, yy * 1.15, Math.sin(i * 2.39996) * rr), spin: 0, inner: sharp, s: 1 };
+        g.position.copy(g.userData.home); sharp.userData.orb = g; soft.userData.orb = g; orbs.add(g); orbList.push(g); return;
+      }
       var inner;
       var solid = q[3] && /\.png$/.test(q[3]);
       if (q[3]) { inner = new T.Sprite(new T.SpriteMaterial({ map: tex(q[3]), transparent: true, depthWrite: false, blending: solid ? T.NormalBlending : T.AdditiveBlending })); inner.scale.setScalar(solid ? 1.25 : 0.98); inner.userData.sprite = 1; inner.userData.base = solid ? 1.25 : 0.98; }
@@ -237,6 +254,14 @@
       orbList.forEach(function (o, i) {
         var h = o.userData.home, spread = 1 + (1 - st.orbs) * 2.2;
         o.position.set(h.x * spread, h.y * spread + Math.sin(t * 0.8 + i) * 0.08, h.z * spread);
+        if (o.userData.txt) {
+          o.position.set(h.x * spread, h.y * spread + Math.sin(t * 0.6 + i) * 0.06, h.z * spread);
+          o.getWorldPosition(wp); var dz = Math.max(0, Math.min(1, (wp.z + 2.3) / 4.6)), vv = Math.min(1, st.orbs), foc = Math.pow(dz, 2.2);
+          o.userData.sharp.material.opacity = foc * vv; o.userData.soft.material.opacity = (1 - foc) * (0.35 + dz * 0.65) * vv;
+          var ts = (0.55 + dz * 0.75) * Math.max(0.001, st.orbs);
+          if (o === pulse) { pulseT += dt; ts *= 1 + Math.sin(Math.min(1, pulseT * 2.4) * Math.PI) * 0.25; }
+          o.scale.setScalar(ts); if (wp.z > fz) { fz = wp.z; front = o; } return;
+        }
         var inn = o.userData.inner; if (inn.userData.sprite) { inn.material.rotation = Math.sin(t * o.userData.spin + o.userData.s * 9) * 0.22; inn.position.y = Math.sin(t * 0.9 + o.userData.s * 7) * 0.04; } else inn.rotation.y += dt * o.userData.spin * sp;
         var sc = o.userData.s * Math.max(0.001, st.orbs);
         if (o === pulse) { pulseT += dt; var k = Math.min(1, pulseT * 2.4); sc *= 1 + Math.sin(k * Math.PI) * 0.3;

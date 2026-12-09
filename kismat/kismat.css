@@ -946,3 +946,4 @@ body.w3d .fd:not(.fd-now){background:rgba(255,255,255,.07);-webkit-backdrop-filt
 .env.open em{opacity:0;transition:opacity .2s}
 @keyframes envin{from{transform:translateY(40px) rotate(-3deg) scale(.92);opacity:0}}
 @keyframes waxbob{50%{transform:scale(1.06)}}
+.orb-q{display:none!important}

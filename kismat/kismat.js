@@ -1794,7 +1794,7 @@
       var oq = document.createElement('button'); oq.type = 'button'; oq.className = 'orb-q'; oq.innerHTML = '<i></i><span></span>'; h.appendChild(oq);
       oq.addEventListener('click', function () { var q = oq.dataset.q; if (q) { leaveHome(); ask(q, q); } });
       var lp = 7; try { if (P.dob) lp = chart().lifePath || lp; } catch (e) {}
-      KWorld.mount({ orbs: SWIRL_Q, names: NAMES, number: lp,
+      KWorld.mount({ textSwirl: true, orbs: SWIRL_Q, names: NAMES, number: lp,
         onAsk: function (q) { leaveHome(); ask(q, q); },
         onOrb: function (q) { if (!q) return; var c = (SWIRL_Q.filter(function (x) { return x[0] === q; })[0] || [])[1] || 'sky'; oq.dataset.q = q; oq.style.setProperty('--c', 'var(--' + c + ')');
           var sp = oq.querySelector('span'); oq.classList.remove('swap'); void oq.offsetWidth; oq.classList.add('swap'); sp.textContent = q; },
