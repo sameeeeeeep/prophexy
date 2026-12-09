@@ -913,3 +913,4 @@ body.w3d .fd:not(.fd-now){background:rgba(255,255,255,.07);-webkit-backdrop-filt
 :root:not(.night) body.w3d .fd:not(.fd-now){background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
 @keyframes fdin{from{opacity:0;transform:translateX(40px) rotateY(-14deg)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.fd{animation:none}}
+.feed{scroll-padding-inline:20px}

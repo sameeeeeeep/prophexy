@@ -1691,12 +1691,17 @@
     else if (bh[0] != null && h < bh[1]) it.push({ k: 'now', top: 'Right now', line: 'This is your best hour, until ' + R.lucky.hour.split('–')[1] + '. Use it for ' + R.lucky.hourFor + '.', go: ['@today', 'What’s today like?'] });
     else if (R.avoid && R.avoid[0]) it.push({ k: 'now', top: 'Still today', line: 'Avoid ' + R.avoid[0].replace(/ \(Rahu Kaal\)$/, '') + '.', go: ['@today', 'What’s today like?'] });
     var cd = T.draw(seed, 1)[0];
-    it.push({ k: 'card', top: ['This morning’s card', 'This afternoon’s card', 'Tonight’s card'][h < 12 ? 0 : h < 18 ? 1 : 2], line: T.title(cd) + '. ' + String(T.meaning(cd)).split(/[.;]/)[0] + '.', img: T.img ? T.img(cd) : '', go: ['@tarot', 'Draw a card'] });
+    it.push({ k: 'card', top: ['This morning’s card', 'This afternoon’s card', 'Tonight’s card'][h < 12 ? 0 : h < 18 ? 1 : 2], line: T.title(cd) + '. ' + String(T.meaning(cd)).split(/[.;]/)[0] + '.', img: T.img(cd.card || cd), go: ['@tarot', 'Draw a card'] });
     var ar = R.areas.slice().sort(function (a, b) { return b.score - a.score; }), hi = ar[0], lo = ar[ar.length - 1];
     it.push({ k: 'area', top: 'Lean on', line: hi.name + ' is at ' + hi.score + ' today. ' + (lo.score <= 2 ? 'Go easy on ' + lo.name.toLowerCase() + '.' : 'Nothing is low.'), go: ['@today', 'What’s today like?'] });
     var gs = (P.goals || []).filter(function (g) { var pl = PLAN[g.topic] || PLAN.life; return g.step < pl.length; });
     if (gs.length) { var g = gs[seed % gs.length]; it.push({ k: 'goal', top: cap(g.text.replace(/\.$/, '')), line: 'Next: ' + goalStep(g).charAt(0).toLowerCase() + goalStep(g).slice(1) + '.', go: ['@gopen:' + g.id, cap(g.text)] }); }
     if ((P.people || []).length) { var pp = P.people[seed % P.people.length], n = first(pp.name); it.push({ k: 'person', top: n, line: 'Love is at ' + (R.areas.filter(function (a) { return a.k === 'love'; })[0] || { score: 3 }).score + ' today. A good day to ' + ['message ' + n + ' first', 'ask ' + n + ' how they really are', 'make a plan with ' + n][seed % 3] + '.', go: ['How are things with ' + n + ' today?', 'How are things with ' + n + ' today?'] }); }
+    var C = chart(); if (C.msign) it.push({ k: 'moon', top: C.fr > 0.95 ? 'Full Moon' : C.fr < 0.05 ? 'New Moon' : 'The Moon', line: (C.fr > 0.95 ? 'Full tonight, in ' : C.fr < 0.05 ? 'New tonight, in ' : 'In ') + C.msign + ': ' + (MOONSAYS[C.msign] || 'the day turns inward') + '.', go: ['@today', 'What’s today like?'] });
+    var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    var mine = LOG.filter(function (m) { return m.t === 'me' && m.s && m.s.charAt(0) !== '@' && m.at && m.at >= t0.getTime() && Date.now() - m.at > 36e5 && /\?$/.test(m.s.trim()); }).pop();
+    if (mine) it.push({ k: 'again', top: 'Earlier you asked', line: '“' + mine.s.trim() + '” The hour has turned since. Ask again?', go: [mine.s.trim(), mine.s.trim()] });
+    var stk = streak(); if (stk >= 2) it.push({ k: 'streak', top: 'Day ' + stk, line: stk + ' days in a row with kismat. ' + (stk >= 7 ? 'This is a habit now.' : 'Keep it going tomorrow.'), go: ['@past', 'Look back at my years'] });
     it.push({ k: 'journal', top: 'Journal', line: h < 12 ? 'What do you want from today?' : h < 18 ? 'How is the day going, really?' : 'What went right today?', go: ['@journal', 'Journal'] });
     var opens = (P.opens && P.opens.d === tk()) ? P.opens.n : 1, r = opens % it.length;
     return it.slice(r).concat(it.slice(0, r));
