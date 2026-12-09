@@ -826,3 +826,9 @@ body.w3d .echo{display:none}
   body.w3d .dock{max-width:600px;left:0;right:0;margin:0 auto}
   body.w3d .orb-q{font-size:17px}
 }
+/* the 3D world by day: the answer stays a dark card, picture cards and your messages turn to light glass */
+:root:not(.night) body.w3d .scene.qaS{background:linear-gradient(180deg,rgba(24,18,12,.18),rgba(24,18,12,.55) 40%,rgba(18,14,10,.92));box-shadow:0 20px 60px rgba(60,40,10,.18)}
+:root:not(.night) body.w3d .msg.scene:is([data-orb],[data-card]):not(.qaS):not(.ob)::after{background:linear-gradient(180deg,transparent,rgba(255,255,255,.72) 90px,rgba(255,255,255,.86))}
+:root:not(.night) body.w3d .msg.me{background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+:root:not(.night) body.w3d .aura{opacity:.25}
+:root:not(.night) body.w3d .orb-q{color:#111;background:rgba(255,255,255,.7);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),0 8px 30px rgba(60,40,10,.12)}

@@ -137,7 +137,7 @@
     var rcardFront = new T.MeshStandardMaterial({ map: cardT, roughness: 0.4 }), rcard = new T.Mesh(new T.BoxGeometry(2.0, 3.0, 0.05), rcardMats.concat([rcardFront, new T.MeshStandardMaterial({ color: '#1b1430', metalness: 0.6, roughness: 0.3 })]));
     rcard.position.set(0, 1.0, 0); S.add(rcard);
     var texCache = {}; function texC(p) { return texCache[p] || (texCache[p] = tex(p)); }
-    var lastReel = null, reelTop = 76, reelY = 0;
+    var dayK = 1, lastReel = null, reelTop = 76, reelY = 0;
     function setReel(el) {
       if (el === lastReel) return; lastReel = el; if (!el) return;
       var c = new T.Color(COL[el.dataset.c] || '#ffffff');
@@ -215,7 +215,7 @@
       px = lerp(px, tx, k * 0.6); py = lerp(py, ty, k * 0.6);
       var want = M.p.clone().add(V3(px * 0.6 + Math.sin(t * 0.21) * 0.25, -py * 0.4 + Math.cos(t * 0.17) * 0.18, 0));
       cam.position.lerp(want, k * 0.8); look.lerp(M.l, k * 0.8); cam.lookAt(look);
-      starU.uTime.value = t; starU.uSize.value = 2.2 + st.warp * 3.5; stars.rotation.y += dt * 0.006 * sp * (1 + st.warp * 14); stars.rotation.x = Math.sin(t * 0.05) * 0.05;
+      starU.uTime.value = t; starU.uSize.value = (2.2 + st.warp * 3.5) * dayK; stars.rotation.y += dt * 0.006 * sp * (1 + st.warp * 14); stars.rotation.x = Math.sin(t * 0.05) * 0.05;
       clouds.forEach(function (c, i) { c.position.x = c.userData.base.x + Math.sin(t * 0.07 + i * 2) * 3; c.position.y = c.userData.base.y + Math.cos(t * 0.05 + i) * 2; c.material.rotation = t * 0.01 * (i % 2 ? 1 : -1); });
       // centre
       vis(core, st.core); var cs = Math.max(0.001, st.core) * (1 + Math.sin(t * 1.3) * 0.025 + st.bloom * (0.25 + Math.sin(t * 2) * 0.08));
@@ -266,6 +266,16 @@
       future.material.opacity = st.fut * (0.8 + Math.sin(t * 2) * 0.2); future.scale.setScalar(6 + st.fut * 8 + Math.sin(t * 1.5));
       R.render(S, cam);
     }
+    // daytime: the same world on a light page. glows that add light vanish on white, so they blend normally; the stars become gold dust
+    var ADD = []; S.traverse(function (o) { if (o.material && o.material.blending === T.AdditiveBlending) ADD.push([o.material, o.material.opacity]); });
+    function theme() {
+      var day = !document.documentElement.classList.contains('night');
+      ADD.forEach(function (a) { a[0].blending = day ? T.NormalBlending : T.AdditiveBlending; a[0].needsUpdate = true; });
+      clouds.forEach(function (c) { c.material.opacity = day ? 0.14 : 0.32; });
+      starU.uCol.value.set(day ? '#c4a05a' : '#ffe9c4'); dayK = day ? 0.55 : 1;
+      R.toneMappingExposure = day ? 1.2 : 1.05;
+    }
+    theme(); new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     document.body.classList.add('w3d');
     tick();
   }

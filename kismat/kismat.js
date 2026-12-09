@@ -726,7 +726,7 @@
       var ago = function (t) { if (!t) return ''; var d = Math.round((Date.now() - t) / 864e5); return d < 1 ? ' earlier today' : d === 1 ? ' yesterday' : d < 14 ? ' ' + d + ' days ago' : d < 60 ? ' ' + Math.round(d / 7) + ' weeks ago' : ' ' + Math.round(d / 30) + ' months ago'; };
       var subj = pn || (rq.topic === 'today' || rq.scope === 'day' ? 'your days' : (AREA_NAME[area] || 'this').toLowerCase());
       var qq = last ? last.s.replace(/\s+/g, ' ').trim() : ''; if (qq.length > 44) qq = qq.slice(0, 42).replace(/\s+\S*$/, '') + '…';
-      res.memo = !last ? '' : same.length >= 3 ? 'You keep coming back to ' + subj + ': ' + ORD(same.length + 1) + ' time. Last' + (ago(last.at) || ' time') + ' you asked “' + qq + '”' :
+      res.memo = !last ? '' : same.length >= 3 ? 'You keep coming back to ' + subj + ': ' + ORD(same.length + 1) + ' time. ' + (last.at ? cap(ago(last.at).trim()) : 'Last time') + ' you asked “' + qq + '”' :
         'You asked “' + qq + '”' + (ago(last.at) || ' before') + '.';
       void prior; void pc;
     }
@@ -1660,7 +1660,7 @@
     ];
     var w = document.createElement('section'); w.className = 'story';
     w.innerHTML = F.map(function (f) {
-      var w3 = !!(window.KWorld && document.documentElement.classList.contains('night')), above = /st-three/.test(f[3]) ? f[3] : '', below = above ? '' : f[3];
+      var w3 = !!(window.KWorld), above = /st-three/.test(f[3]) ? f[3] : '', below = above ? '' : f[3];
       if (w3) f = [''].concat(f.slice(1));
       return '<div class="frame">' + (f[0] ? '<img class="st-glow" src="' + f[0] + '" alt="">' : '') + '<div class="st-in">' + above +
         '<h2 class="st-h">' + f[1] + '</h2>' + (f[2] ? '<p class="st-p">' + f[2] + '</p>' : '') + below + '</div></div>';
@@ -1689,8 +1689,8 @@
     h.innerHTML = '<div class="echo" aria-hidden="true">Kismat. Fate. Destiny. Luck. Fortune.</div><div class="swirl"></div>' +
       '<div class="say"><h1 class="big">Hi, I’m kismat.</h1><p>Kismat means fate. I read yours from your stars, numbers and cards, and help you change it.</p></div>';
     thread.appendChild(h); swirl(h.querySelector('.swirl'));
-    // the 3D world behind the opening (night only): real glass orbs instead of pictures, the names on a ring, a camera that travels with the story
-    if (window.KWorld && document.documentElement.classList.contains('night')) {
+    // the 3D world behind the opening (day and night): real glass orbs instead of pictures, the names on a ring, a camera that travels with the story
+    if (window.KWorld) {
       var oq = document.createElement('button'); oq.type = 'button'; oq.className = 'orb-q'; oq.innerHTML = '<i></i><span></span>'; h.appendChild(oq);
       oq.addEventListener('click', function () { var q = oq.dataset.q; if (q) { leaveHome(); ask(q, q); } });
       var lp = 7; try { if (P.dob) lp = chart().lifePath || lp; } catch (e) {}
