@@ -86,8 +86,10 @@
     var Q = opt.orbs || [], orbList = [];
     Q.forEach(function (q, i) {
       var g = new T.Group(), n = Q.length, y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * 2.39996, s = 0.75 + ((i * 37) % 10) / 24;
-      var t = tex('art/orb/' + q[2].replace('/', '-') + '.jpg');
-      var inner = new T.Mesh(new T.SphereGeometry(0.42, 40, 40), new T.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.85, roughness: 0.5 }));
+      // an object for the question floats inside the bubble (its black falls away); older lists still get a little textured world
+      var inner;
+      if (q[3]) { inner = new T.Sprite(new T.SpriteMaterial({ map: tex(q[3]), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); inner.scale.setScalar(0.98); inner.userData.sprite = 1; }
+      else { var t = tex('art/orb/' + q[2].replace('/', '-') + '.jpg'); inner = new T.Mesh(new T.SphereGeometry(0.42, 40, 40), new T.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.85, roughness: 0.5 })); }
       var shell = glass(0.56, new T.Color(COL[q[1]] || '#fff').lerp(new T.Color('#fff'), 0.7));
       g.add(inner, shell); g.scale.setScalar(s);
       g.userData = { q: q[0], home: new T.Vector3(Math.cos(th) * r * 2.5, y * 2.1, Math.sin(th) * r * 2.5), spin: 0.2 + Math.random() * 0.4, inner: inner, s: s };
@@ -134,6 +136,7 @@
     var reelIn = new T.Mesh(new T.SphereGeometry(1.45, 64, 64), new T.MeshStandardMaterial({ map: sunTex, emissive: '#ffffff', emissiveMap: sunTex, emissiveIntensity: 0.8, roughness: 0.5 }));
     var reelHalo = new T.Sprite(new T.SpriteMaterial({ map: glowTex(T, 'rgba(255,255,255,.9)', 'rgba(255,255,255,.2)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
     reelHalo.scale.setScalar(7); reelG.add(reelHalo, reelIn, glass(1.75)); reelG.position.set(0, 0.9, 0);
+    var reelObj = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending })); reelObj.scale.setScalar(2.9); reelObj.visible = false; reelG.add(reelObj);
     var rcardMats = [0, 1, 2, 3].map(function () { return new T.MeshStandardMaterial({ color: '#c9a45c', metalness: 0.8, roughness: 0.3 }); });
     var rcardFront = new T.MeshStandardMaterial({ map: cardT, roughness: 0.4 }), rcard = new T.Mesh(new T.BoxGeometry(2.0, 3.0, 0.05), rcardMats.concat([rcardFront, new T.MeshStandardMaterial({ color: '#1b1430', metalness: 0.6, roughness: 0.3 })]));
     rcard.position.set(0, 1.0, 0); S.add(rcard);
@@ -143,6 +146,7 @@
       if (el === lastReel) return; lastReel = el; if (!el) return;
       var c = new T.Color(COL[el.dataset.c] || '#ffffff');
       reelHalo.material.color = c;
+      reelObj.visible = !!el.dataset.obj; reelIn.visible = !el.dataset.obj; if (el.dataset.obj) { reelObj.material.map = texC(el.dataset.obj); reelObj.material.needsUpdate = true; }
       if (el.dataset.orb) { var t = texC(el.dataset.orb); reelIn.material.map = t; reelIn.material.emissiveMap = t; reelIn.material.needsUpdate = true; }
       if (el.dataset.card) { rcardFront.map = texC(el.dataset.card); rcardFront.needsUpdate = true; }
     }
@@ -231,7 +235,7 @@
       orbList.forEach(function (o, i) {
         var h = o.userData.home, spread = 1 + (1 - st.orbs) * 2.2;
         o.position.set(h.x * spread, h.y * spread + Math.sin(t * 0.8 + i) * 0.08, h.z * spread);
-        o.userData.inner.rotation.y += dt * o.userData.spin * sp;
+        var inn = o.userData.inner; if (inn.userData.sprite) { inn.material.rotation = Math.sin(t * o.userData.spin + o.userData.s * 9) * 0.22; inn.position.y = Math.sin(t * 0.9 + o.userData.s * 7) * 0.04; } else inn.rotation.y += dt * o.userData.spin * sp;
         var sc = o.userData.s * Math.max(0.001, st.orbs);
         if (o === pulse) { pulseT += dt; sc *= 1 + Math.sin(Math.min(1, pulseT * 3) * Math.PI) * 0.35; }
         o.scale.setScalar(sc);

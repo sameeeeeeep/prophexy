@@ -101,11 +101,11 @@
   }
 
   // the home: a cluster of glass bubbles, each holding one of kismat's plates, turning slowly like a globe; tap one to ask its question
-  var SWIRL_Q = [['Will I find love this year?', 'rose', 'sky/venus'], ['Should I quit my job?', 'violet', 'sky/mercury'], ['When will money come?', 'gold', 'sky/jupiter'],
-    ['Does he still think of me?', 'rose', 'photos/03'], ['Is this the year I move?', 'sky', 'photos/07'], ['What is my week like?', 'teal', 'sky/sun'],
-    ['Will my startup work?', 'violet', 'sky/mars'], ['Which day is lucky for me?', 'gold', 'photos/12'], ['Why do I keep getting stuck?', 'sky', 'sky/saturn'],
-    ['Will I get the job?', 'violet', 'photos/05'], ['Is she the one?', 'rose', 'photos/09'], ['How do I fix my sleep?', 'teal', 'sky/moon'],
-    ['What does today hold?', 'gold', 'photos/04'], ['Who am I, really?', 'sky', 'sky/sky']];
+  var SWIRL_Q = [['Will I find love this year?', 'rose', 'sky/venus', 'art/orb/obj-00.jpg'], ['Should I quit my job?', 'violet', 'sky/mercury', 'art/orb/obj-01.jpg'], ['When will money come?', 'gold', 'sky/jupiter', 'art/orb/obj-02.jpg'],
+    ['Does he still think of me?', 'rose', 'photos/03', 'art/orb/obj-03.jpg'], ['Is this the year I move?', 'sky', 'photos/07', 'art/orb/obj-04.jpg'], ['What is my week like?', 'teal', 'sky/sun', 'art/orb/obj-05.jpg'],
+    ['Will my startup work?', 'violet', 'sky/mars', 'art/orb/obj-06.jpg'], ['Which day is lucky for me?', 'gold', 'photos/12', 'art/orb/obj-07.jpg'], ['Why do I keep getting stuck?', 'sky', 'sky/saturn', 'art/orb/obj-08.jpg'],
+    ['Will I get the job?', 'violet', 'photos/05', 'art/orb/obj-09.jpg'], ['Is she the one?', 'rose', 'photos/09', 'art/orb/obj-10.jpg'], ['How do I fix my sleep?', 'teal', 'sky/moon', 'art/orb/obj-11.jpg'],
+    ['What does today hold?', 'gold', 'photos/04', 'art/orb/obj-12.jpg'], ['Who am I, really?', 'sky', 'sky/sky', 'art/orb/obj-13.jpg']];
   function swirl(host) {
     var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, items = [], n = SWIRL_Q.length;
     SWIRL_Q.forEach(function (q, i) {
@@ -165,9 +165,12 @@
   function stagger(d) { [].forEach.call(d.querySelectorAll('.body .rule, .body .why, .body p, .body .move'), function (el, i) { el.style.setProperty('--i', i); }); }
   function picSrc(k) { return k.indexOf('/') > -1 ? k : 'art/photos/' + (PH[k] || PH.trails) + '.jpg?a=2'; }
   // in the 3D world a card's picture becomes an object behind it: a planet in a glass orb, or the card or sign standing and turning
+  // what floats in the answer's bubble: an object that means the topic, not a flat picture
+  var OBJ_FOR = { marigold: '00', candle: '08', astrolabe: '09', diya: '02', milky: '04', crystal: '11', moon: '11', crescent: '11', incense: '10', light: '06', trails: '13', hourglass: '12', palm: '07', draw: '07' };
   function worldPic(el, pic) {
     var src = picSrc(pic).replace(/\?.*$/, ''), m = /^art\/(sky|photos)\/(.+)\.jpg$/.exec(src);
     if (!el.dataset.c) el.dataset.c = 'gold';
+    var ob = OBJ_FOR[String(pic)]; if (ob) el.dataset.obj = 'art/orb/obj-' + ob + '.jpg';
     if (m) el.dataset.orb = 'art/orb/' + m[1] + '-' + m[2] + '.jpg'; else if (/^art\/(cards|zodiac)\//.test(src)) el.dataset.card = src;
     return el;
   }
@@ -1705,7 +1708,7 @@
     var html = '<div class="card"><div class="big">' + esc(head) + '</div><div class="feed">' + it.map(function (x, i) {
       return '<button type="button" class="fd fd-' + x.k + '" data-go="' + esc(x.go[0]) + '" data-label="' + esc(x.go[1]) + '" style="--i:' + i + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="">' : '') +
         '<span>' + esc(x.top) + '</span><b>' + esc(x.line) + '</b></button>'; }).join('') + '</div></div>';
-    var d = scene('milky', html, { kind: 'feed' }, 'arrive');
+    var d = scene('hourglass', html, { kind: 'feed' }, 'arrive');
     d.querySelector('.feed').addEventListener('click', function (ev) { var b = ev.target.closest('.fd'); if (!b) return; leaveHome(); ask(b.dataset.go, b.dataset.label); });
     return d;
   }
