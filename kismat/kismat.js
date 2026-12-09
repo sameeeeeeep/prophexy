@@ -934,6 +934,7 @@
     if (v === '@goal') { busy = false; var gq = (P.goals || []).length ? 'What else do you want? One line.' : 'What do you want most this year? One line, in your words.'; kText(gq, true, { kind: 'goalask' }); logMsg({ t: 'k', s: gq }); setChips([], 'goalask');
       startCapture('goal', 'I want to…', function (t) { meText(t); logMsg({ t: 'me', s: t }); var g = makeGoal(t); endCapture(); if (!g) return; setTimeout(function () { goalCard(g, true); logMsg({ t: 'goal', id: g.id }); setChips(chipsFor({ kind: 'goal', gid: g.id })); toBottom(); }, 450); }); toBottom(); return; }
     if (v === '@goals') { setTimeout(function () { if (!goalsCard()) { kText('No goals yet. Tell me one and I’ll make you a plan.', true); setChips([['Set a goal', '@goal', 1]]); } else logMsg({ t: 'goals' }); done(); }, 300); return; }
+    if (/^@gopen:/.test(v)) { var go = goalById(v.slice(7)); if (!go) { busy = false; return; } setTimeout(function () { goalCard(go, true); logMsg({ t: 'goal', id: go.id }); done(); }, 300); return; }
     if (/^@g(done|wip|not):/.test(v)) { var gm = /^@g(done|wip|not):(.+)$/.exec(v), gg = goalById(gm[2]); if (!gg) { busy = false; return; }
       setTimeout(function () { var gd = goalDay(gg), R0 = dayRead().R, out;
         if (gm[1] === 'done') { gg.step++; gg.done.push(tk()); out = 'Good. ' + gg.done.length + (gg.done.length === 1 ? ' step' : ' steps') + ' done. Next: ' + goalStep(gg).charAt(0).toLowerCase() + goalStep(gg).slice(1) + '.' + (gd ? ' The day for it: ' + gd.when + '.' : ''); chord([261.63, 329.63, 392, 523.25], 0.05, 1.8); }
@@ -1218,8 +1219,12 @@
   function goalById(id) { return (P.goals || []).filter(function (g) { return g.id === id; })[0]; }
   function goalsCard() {
     var gs = P.goals || []; if (!gs.length) return null;
-    var html = '<div class="card"><div class="big">Your goals.</div>' + gs.map(function (g) { var pl = PLAN[g.topic] || PLAN.life, pct = Math.round(Math.min(g.step, pl.length) / pl.length * 100);
-      return '<div class="goalrow"><b>' + esc(cap(g.text)) + '</b><div class="bar"><i style="width:' + pct + '%"></i></div><span>' + Math.min(g.step, pl.length) + ' of ' + pl.length + ' steps' + (g.when ? '. Window: ' + esc(g.when) : '') + '</span></div>'; }).join('') + '</div>';
+    // each goal is a tile you can open: a ring that fills with your steps, the next step, the days left to its window
+    var html = '<div class="card"><div class="big">Your goals.</div><div class="gtiles">' + gs.map(function (g, i) { var pl = PLAN[g.topic] || PLAN.life, n = Math.min(g.step, pl.length), f = n / pl.length;
+      var wd = g.when ? Date.parse(String(g.when).replace(/^(around|by|this month,)\s*/i, '')) : NaN, left = isNaN(wd) ? null : Math.ceil((wd - Date.now()) / 864e5);
+      var next = n >= pl.length ? 'All steps done.' : 'Next: ' + goalStep(g).charAt(0).toLowerCase() + goalStep(g).slice(1) + '.';
+      return '<button type="button" class="gtile" data-g="' + esc(g.id) + '" style="--i:' + i + '"><svg class="gring" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="24"/><circle class="on" cx="28" cy="28" r="24" style="--f:' + f.toFixed(3) + '"/></svg>' +
+        '<em>' + n + '/' + pl.length + '</em><b>' + esc(cap(g.text)) + '</b><span>' + esc(next) + '</span>' + (left != null && left >= 0 ? '<small>' + (left === 0 ? 'The window is today' : left + (left === 1 ? ' day' : ' days') + ' to the window') + '</small>' : '') + '</button>'; }).join('') + '</div></div>';
     return scene('astrolabe', html, { kind: 'goals' });
   }
 
@@ -1747,6 +1752,7 @@
       paint();
     }
     new MutationObserver(function (ms) { ms.forEach(function (mu) { [].forEach.call(mu.addedNodes, function (nd) { if (nd.querySelectorAll) [].forEach.call(nd.querySelectorAll('.week'), flow); }); }); }).observe(thread, { childList: true });
+    thread.addEventListener('click', function (ev) { var t = ev.target.closest('.gtile'); if (!t) return; var g = goalById(t.getAttribute('data-g')); if (g) ask('@gopen:' + g.id, cap(g.text)); });
     new MutationObserver(function (ms) { ms.forEach(function (mu) { [].forEach.call(mu.addedNodes, function (nd) { if (nd.querySelectorAll) [].forEach.call(nd.querySelectorAll('.m4:not(.lit)'), function (m) { io.observe(m); }); }); }); })
       .observe(thread, { childList: true });
   })();
