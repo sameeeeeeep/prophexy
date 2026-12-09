@@ -134,10 +134,10 @@
     var reelHalo = new T.Sprite(new T.SpriteMaterial({ map: glowTex(T, 'rgba(255,255,255,.9)', 'rgba(255,255,255,.2)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
     reelHalo.scale.setScalar(7); reelG.add(reelHalo, reelIn, glass(1.75)); reelG.position.set(0, 0.9, 0);
     var rcardMats = [0, 1, 2, 3].map(function () { return new T.MeshStandardMaterial({ color: '#c9a45c', metalness: 0.8, roughness: 0.3 }); });
-    var rcardFront = new T.MeshStandardMaterial({ map: cardT, roughness: 0.4 }), rcard = new T.Mesh(new T.BoxGeometry(1.9, 3.15, 0.05), rcardMats.concat([rcardFront, new T.MeshStandardMaterial({ color: '#1b1430', metalness: 0.6, roughness: 0.3 })]));
+    var rcardFront = new T.MeshStandardMaterial({ map: cardT, roughness: 0.4 }), rcard = new T.Mesh(new T.BoxGeometry(2.0, 3.0, 0.05), rcardMats.concat([rcardFront, new T.MeshStandardMaterial({ color: '#1b1430', metalness: 0.6, roughness: 0.3 })]));
     rcard.position.set(0, 1.0, 0); S.add(rcard);
     var texCache = {}; function texC(p) { return texCache[p] || (texCache[p] = tex(p)); }
-    var lastReel = null;
+    var lastReel = null, reelTop = 76, reelY = 0;
     function setReel(el) {
       if (el === lastReel) return; lastReel = el; if (!el) return;
       var c = new T.Color(COL[el.dataset.c] || '#ffffff');
@@ -172,9 +172,10 @@
       var fr = document.querySelectorAll('.story .frame'), mid = innerHeight / 2, best = null, bd = 1e9;
       for (var i = 0; i < fr.length; i++) { var r = fr[i].getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue; var d = Math.abs((r.top + r.bottom) / 2 - mid); if (d < bd) { bd = d; best = i % FRAME_MODES.length; } }
       if (best !== null && bd < innerHeight * 0.45) return FRAME_MODES[best];
-      var rs = document.querySelectorAll('.msg.scene.qaS, .scene.ob'), rb = null, rd = 1e9;
-      for (var j = rs.length - 1; j >= 0 && j >= rs.length - 30; j--) { var q = rs[j].getBoundingClientRect(); if (q.bottom < 0 || q.top > innerHeight) continue; var e = Math.abs((q.top + q.bottom) / 2 - mid); if (e < rd) { rd = e; rb = rs[j]; } }
-      if (rb && rd < innerHeight * 0.3) { setReel(rb); return rb.dataset.card ? 'rcard' : rb.dataset.orb ? 'reel' : 'ambient'; }
+      // the card whose top half is on screen owns the object; the object rides up with it as you scroll
+      var rs = document.querySelectorAll('.msg.scene[data-orb], .msg.scene[data-card]'), rb = null;
+      for (var j = rs.length - 1; j >= 0 && j >= rs.length - 40; j--) { var q = rs[j].getBoundingClientRect(); if (q.top < innerHeight * 0.55 && q.bottom > innerHeight * 0.35) { rb = rs[j]; reelTop = q.top; break; } }
+      if (rb) { setReel(rb); return rb.dataset.card ? 'rcard' : 'reel'; }
       return 'ambient';
     }
 
@@ -257,9 +258,10 @@
       card.rotation.y = Math.sin(t * 0.5) * 0.6 + 0.2; card.rotation.x = Math.sin(t * 0.4) * 0.12; card.position.y = Math.cos(t * 0.9) * 0.1;
       sunB.position.y = Math.sin(t * 0.8 + 2) * 0.1;
       // behind the answer
-      vis(reelG, st.reel); reelG.scale.setScalar(Math.max(0.001, st.reel) * (innerWidth < innerHeight ? 0.78 : 1.1)); reelIn.rotation.y += dt * 0.12 * sp; reelG.position.y = 0.9 + Math.sin(t * 0.7) * 0.08;
+      var vh = 2 * cam.position.distanceTo(look) * Math.tan(cam.fov * Math.PI / 360); reelY = lerp(reelY, Math.max(0, (76 - reelTop) / innerHeight) * vh, Math.min(1, k * 3));
+      vis(reelG, st.reel); reelG.scale.setScalar(Math.max(0.001, st.reel) * (innerWidth < innerHeight ? 0.78 : 1.1)); reelIn.rotation.y += dt * 0.12 * sp; reelG.position.y = 0.9 + reelY + Math.sin(t * 0.7) * 0.08;
       reelHalo.material.opacity = st.reel * (0.35 + Math.sin(t * 0.9) * 0.08);
-      vis(rcard, st.rcard); rcard.scale.setScalar(Math.max(0.001, st.rcard)); rcard.rotation.y = Math.sin(t * 0.45) * 0.45; rcard.rotation.x = Math.sin(t * 0.35) * 0.08; rcard.position.y = 1.0 + Math.cos(t * 0.8) * 0.08;
+      vis(rcard, st.rcard); rcard.scale.setScalar(Math.max(0.001, st.rcard)); rcard.rotation.y = Math.sin(t * 0.45) * 0.45; rcard.rotation.x = Math.sin(t * 0.35) * 0.08; rcard.position.y = 1.0 + reelY + Math.cos(t * 0.8) * 0.08;
       // the light ahead
       future.material.opacity = st.fut * (0.8 + Math.sin(t * 2) * 0.2); future.scale.setScalar(6 + st.fut * 8 + Math.sin(t * 1.5));
       R.render(S, cam);

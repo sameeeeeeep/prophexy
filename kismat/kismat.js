@@ -161,8 +161,15 @@
   // each paragraph of a fresh card comes in one after another
   function stagger(d) { [].forEach.call(d.querySelectorAll('.body .rule, .body .why, .body p, .body .move'), function (el, i) { el.style.setProperty('--i', i); }); }
   function picSrc(k) { return k.indexOf('/') > -1 ? k : 'art/photos/' + (PH[k] || PH.trails) + '.jpg?a=2'; }
+  // in the 3D world a card's picture becomes an object behind it: a planet in a glass orb, or the card or sign standing and turning
+  function worldPic(el, pic) {
+    var src = picSrc(pic).replace(/\?.*$/, ''), m = /^art\/(sky|photos)\/(.+)\.jpg$/.exec(src);
+    if (!el.dataset.c) el.dataset.c = 'gold';
+    if (m) el.dataset.orb = 'art/orb/' + m[1] + '-' + m[2] + '.jpg'; else if (/^art\/(cards|zodiac)\//.test(src)) el.dataset.card = src;
+    return el;
+  }
   function scene(pic, inner, ctx, cls) {
-    return node('<figure class="pic"><img src="' + picSrc(pic) + '" alt="" decoding="async"></figure><div class="body">' + inner + '</div>', 'scene ' + (cls || ''), ctx);
+    return worldPic(node('<figure class="pic"><img src="' + picSrc(pic) + '" alt="" decoding="async"></figure><div class="body">' + inner + '</div>', 'scene ' + (cls || ''), ctx), pic);
   }
   function kText(text, fresh, ctx, lead) { return node(esc(text), 'k' + (lead ? ' lead' : ''), ctx); }
   function meText(text) { return node(esc(text), 'me'); }

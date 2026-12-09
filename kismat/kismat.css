@@ -782,3 +782,9 @@ body.w3d .scene.qaS.deep{background:rgba(5,5,5,.5);-webkit-backdrop-filter:blur(
 body.w3d .scene.ob{min-height:calc(100svh - 76px - env(safe-area-inset-top) - var(--dockh));display:flex;flex-direction:column;justify-content:flex-end;text-align:center;align-items:center}
 body.w3d .scene.ob .pic{display:none}
 body.w3d .scene.ob .big{font-size:clamp(30px,8.5vw,52px);font-weight:400;letter-spacing:-.04em;text-wrap:balance}
+/* every picture card over the 3D world: its object floats above, the words start below it on dark glass */
+body.w3d .msg.scene:is([data-orb],[data-card]):not(.qaS):not(.ob){grid-template-columns:1fr;background:transparent;padding-top:min(44svh,420px);border-top:0;position:relative}
+body.w3d .msg.scene:is([data-orb],[data-card]):not(.qaS):not(.ob)>.pic{display:none}
+body.w3d .msg.scene:is([data-orb],[data-card]):not(.qaS):not(.ob)>.body{max-width:620px;margin:0 auto;width:100%;position:relative;z-index:1}
+body.w3d .msg.scene:is([data-orb],[data-card]):not(.qaS):not(.ob)::after{content:"";position:absolute;inset:min(38svh,380px) -16px 0;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(5,5,5,.7) 90px,rgba(5,5,5,.82));border-radius:28px 28px 0 0}
