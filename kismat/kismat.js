@@ -489,7 +489,7 @@
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () { if (img.complete && img.naturalWidth) draw(); else { img.onload = draw; img.onerror = draw; } });
   }
   function shareButton(d, Dr) {
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'hear';
+    var b = document.createElement('button'); b.type = "button"; b.className = "hear shareday";
     b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Share my day</span>';
     b.onclick = function () { shareDay(Dr, b); };
     var card = d.querySelector('.card'); var row = card.querySelector('.acts'); if (!row) { row = document.createElement('div'); row.className = 'acts'; card.appendChild(row); }
