@@ -1,6 +1,6 @@
 // kismat offline: the app shell is cached on install; pages and code come fresh from the network when there is one,
 // pictures come from the cache first. Readings are computed on the phone, so the app works with no signal.
-var V = 'kismat-101';
+var V = 'kismat-102';
 var CORE = ['./', 'index.html', 'kismat.css', 'kismat.js', 'voice.js', 'world.js', 'oracle.js', 'stars.js', 'memory.js', 'starwrite.js', 'sky.js', 'tarot.js', 'art/sky/sky.jpg?a=2', 'manifest.webmanifest', 'icon-192.png', 'art/cards/back.jpg?a=2', 'art/cards/back-s.jpg?a=2'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(V).then(function (c) { return c.addAll(CORE); }).catch(function () {})); self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== V && k !== 'kismat-profile'; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });

@@ -721,20 +721,9 @@
   // the chosen detail look (C): a page from a star atlas. A round plate of real sky, gold rings drawn over it,
   // and labelled points with leader lines; the rings draw themselves when you swipe to the page
   var MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  // a detail page shows one real picture: the planet that rules the question, or your own constellation. Nothing drawn for decoration.
   function atlas(img, labels, extra) {
-    var svg = '<svg class="at-svg" viewBox="0 0 100 100" aria-hidden="true">' +
-      '<circle class="at-r" pathLength="1" cx="50" cy="50" r="45"/><circle class="at-r at-r2" pathLength="1" cx="50" cy="50" r="38"/>' +
-      '<ellipse class="at-r at-o" pathLength="1" cx="50" cy="50" rx="49" ry="15" transform="rotate(-24 50 50)"/>' +
-      '<path class="at-t" d="M50 1v8M50 91v8M1 50h8M91 50h8"/>' + (extra || '');
-    var labs = '';
-    (labels || []).forEach(function (L, i) {
-      // each label lives in a corner of the plate, its leader running from a point on the ring out to it
-      var right = Math.cos(L.a * Math.PI / 180) >= 0, low = Math.sin(L.a * Math.PI / 180) > 0, an = (right ? (low ? 45 : -45) : (low ? 135 : -135)) * Math.PI / 180;
-      var px = 50 + 45 * Math.cos(an), py = 50 + 45 * Math.sin(an), ex = right ? 90 : 10, ey = low ? 92 : 8;
-      svg += '<circle class="at-p" style="--i:' + i + '" cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="1.3"/><path class="at-l" style="--i:' + i + '" pathLength="1" d="M' + px.toFixed(1) + ' ' + py.toFixed(1) + 'L' + ex + ' ' + ey + '"/>';
-      labs += '<span class="at-lab' + (right ? ' at-r' : ' at-left') + (low ? ' at-low' : '') + '" style="--i:' + i + '">' + esc(L.t) + '</span>';
-    });
-    return '<div class="atlas"><div class="at-disc" style="background-image:url(' + img + ')"></div>' + svg + '</svg>' + labs + '</div>';
+    return '<div class="atlas"><div class="at-disc" style="background-image:url(' + img + ')"></div>' + (extra ? '<svg class="at-svg" viewBox="0 0 100 100" aria-hidden="true">' + extra + '</svg>' : '') + '</div>';
   }
   function atlasStars(sign) {
     var c = window.KStars && sign && KStars.chart(sign); if (!c) return '';
@@ -814,7 +803,7 @@
     var long = (text ? [text] : (res.paras || [])).filter(function (x) { return x && x.length > 8 && x !== res.seen && firstSentence(x) !== big && !/^The day for it|^Do it (today|tomorrow)/.test(x); });
     if (cardBig) long = why.concat(long); if (split && res.sky) long = long.map(function (x) { return x.replace(res.sky, '').replace(/\s{2,}/g, ' ').trim(); }).filter(function (x) { return x.length > 8; });
     var whyLabs = []; if (F.py) whyLabs.push({ a: -35, t: 'Your ' + F.py + ' year' }); if (F.pyNext && F.daysLeft != null && F.daysLeft < 60) whyLabs.push({ a: 155, t: 'Next: ' + F.pyNext }); if (F.phase) whyLabs.push({ a: 60, t: /moon/i.test(F.phase) ? cap(F.phase) : 'Moon ' + F.phase });
-    if (long.length) pages.push(split ? '<div class="pg-at">' + atlas('art/feed/journal.webp', whyLabs) + '<h3 class="at-h">Why</h3><div class="pg-why">' + long.slice(0, 2).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div></div>'
+    if (long.length) pages.push(split ? '<div class="pg-at"><h3 class="at-h">Why</h3><div class="pg-why">' + long.slice(0, 2).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div></div>'
       : pill('Why') + '<div class="pg-why">' + long.slice(0, 3).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>');
     if (whenish) pages.push(pill('When') + '<div class="big long">' + esc(big) + '</div>' + timeline(F));
     if (res.card && F.card) pages.push(pill('Your card: ' + res.card.name) + '<div class="pg-card"><img class="' + (res.card.reversed ? 'rev' : '') + '" src="' + res.card.img + '" alt="' + esc(res.card.name) + '">' +

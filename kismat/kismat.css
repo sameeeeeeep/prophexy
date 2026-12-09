@@ -1200,3 +1200,6 @@ body.w3d .scene.qaS.deep .qa-plate.lake .lk-sky::after{background:linear-gradien
 .pg-at .qa-memo{color:rgba(246,234,214,.9);text-shadow:0 1px 8px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.8);font-size:15px}
 /* the lake picture is painted for a phone-shaped card: on wide screens the answer keeps that shape, like a story */
 @media (min-width:700px){body.w3d .scene.qaS:has(.qa-plate.lake){width:min(100%,calc((100dvh - 112px)*.5));max-width:none;margin-left:auto;margin-right:auto}}
+/* no decoration on the detail pages: the picture alone, no hairline */
+.at-h{border-top:0;padding-top:0}
+.pg-at>.at-h:first-child{margin-top:8px}
