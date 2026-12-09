@@ -979,15 +979,8 @@ body.w3d .scene.qaS .qa-plate{display:block;position:absolute;inset:0;width:100%
 body.w3d .scene.qaS::before{background:linear-gradient(180deg,rgba(20,10,6,.92) 0%,rgba(20,10,6,.75) 42%,rgba(20,10,6,.1) 72%,rgba(20,10,6,.35) 100%)!important}
 @keyframes platein{from{transform:scale(1.18);filter:blur(10px) brightness(.6)}}
 body.w3d .scene.qaS{justify-content:flex-start;padding-top:28px}
-/* the feed, to the reference: handmade paper cards laid on linen, set in a book serif */
-body.w3d .scene.feed-s .big,body.w3d .feedtop .big{font-size:clamp(40px,11vw,52px);line-height:1.04;font-weight:600;letter-spacing:-.025em;color:#f6ead6}
-body.w3d .fd,body.w3d .fd:not(.fd-now){background:url(art/plates/paper.webp) center/100% 100% no-repeat;border-radius:0;overflow:visible;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
-  filter:drop-shadow(0 14px 18px rgba(0,0,0,.45));padding:30px 28px 34px;min-height:196px;color:#3b2416}
-body.w3d .fd.fd-now{background-image:url(art/plates/paper-gold.webp)}
-body.w3d .fd b{font-family:Newsreader,Georgia,serif;font-weight:400;font-size:23px;line-height:1.22;color:#3b2416;letter-spacing:-.005em}
-body.w3d .fd span{font-size:13px;color:#7a5a40;letter-spacing:.01em}
-body.w3d .fd:nth-child(3n+1){rotate:-1.2deg}body.w3d .fd:nth-child(3n+2){rotate:1deg}body.w3d .fd:nth-child(3n){rotate:-.4deg}
-body.w3d .fd img{opacity:1;width:84px;right:14px;top:-16px;border-radius:6px;transform:rotate(7deg);box-shadow:0 10px 18px rgba(0,0,0,.4)}
+/* feed headline, to the reference */
+body.w3d .feedtop .big{font-size:clamp(40px,11vw,52px);line-height:1.04;font-weight:600;letter-spacing:-.025em;color:#f6ead6}
 /* the room from the reference: candle, brass bowl, rust linen, behind everything on the night side */
 :root.night body.w3d::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:#160c07 url(art/plates/bg-home.jpg) 50% 100%/cover no-repeat;animation:room 30s ease-in-out infinite alternate}
 @keyframes room{to{transform:scale(1.05) translate3d(-1.5%,-1%,0)}}

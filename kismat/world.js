@@ -282,7 +282,7 @@
       if (mode === 'names' && bestN !== lastName) { lastName = bestN; opt.onName && opt.onName(bestN); }
       ring.scale.setScalar(0.6 + st.ring * 0.4);
       // rails: every planet locked to its path; in "both", one leaves its path and spirals free with a trail
-      vis(rails, st.rails); rails.rotation.y = t * 0.03;
+      vis(rails, opt.textSwirl ? 0 : st.rails); rails.rotation.y = t * 0.03;
       planets.forEach(function (p, i) {
         p.a += dt * 0.25 * p.sp * sp; var x = Math.cos(p.a) * p.r, z = Math.sin(p.a) * p.r, y = 0;
         if (p === free && st.free > 0.01) { var f = st.free, w = t * 0.9; x += Math.cos(w * 1.7) * 1.4 * f; z += Math.sin(w * 1.3) * 1.1 * f; y = Math.sin(w) * 1.6 * f; }
