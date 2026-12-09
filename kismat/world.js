@@ -79,7 +79,7 @@
     var sunTex = tex('art/orb/sky-sun.jpg');
     var coreIn = new T.Mesh(new T.SphereGeometry(0.62, 48, 48), new T.MeshStandardMaterial({ map: sunTex, emissive: '#ffb050', emissiveMap: sunTex, emissiveIntensity: 1.3, roughness: 0.6 }));
     var coreShell = glass(0.95); var halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex(T, 'rgba(255,214,140,1)', 'rgba(255,150,60,.35)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-    halo.scale.setScalar(5.5); core.add(halo, coreIn, coreShell);
+    halo.scale.setScalar(5.5); core.add(halo, coreIn);
 
     // home: one glass orb per question, a little world inside each
     var orbs = new T.Group(); S.add(orbs);
@@ -88,10 +88,12 @@
       var g = new T.Group(), n = Q.length, y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * 2.39996, s = 0.75 + ((i * 37) % 10) / 24;
       // an object for the question floats inside the bubble (its black falls away); older lists still get a little textured world
       var inner;
-      if (q[3]) { inner = new T.Sprite(new T.SpriteMaterial({ map: tex(q[3]), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); inner.scale.setScalar(0.98); inner.userData.sprite = 1; }
+      var solid = q[3] && /\.png$/.test(q[3]);
+      if (q[3]) { inner = new T.Sprite(new T.SpriteMaterial({ map: tex(q[3]), transparent: true, depthWrite: false, blending: solid ? T.NormalBlending : T.AdditiveBlending })); inner.scale.setScalar(solid ? 1.25 : 0.98); inner.userData.sprite = 1; inner.userData.base = solid ? 1.25 : 0.98; }
       else { var t = tex('art/orb/' + q[2].replace('/', '-') + '.jpg'); inner = new T.Mesh(new T.SphereGeometry(0.42, 40, 40), new T.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.85, roughness: 0.5 })); }
-      var shell = glass(0.56, new T.Color(COL[q[1]] || '#fff').lerp(new T.Color('#fff'), 0.7));
-      g.add(inner, shell); g.scale.setScalar(s);
+      var shell = solid ? new T.Sprite(new T.SpriteMaterial({ map: glowTex(T, 'rgba(255,190,110,.55)', 'rgba(255,140,60,0)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending })) : glass(0.56, new T.Color(COL[q[1]] || '#fff').lerp(new T.Color('#fff'), 0.7));
+      if (solid) shell.scale.setScalar(1.5);
+      g.add(shell, inner); g.scale.setScalar(s);
       g.userData = { q: q[0], home: new T.Vector3(Math.cos(th) * r * 2.5, y * 2.1, Math.sin(th) * r * 2.5), spin: 0.2 + Math.random() * 0.4, inner: inner, s: s };
       g.position.copy(g.userData.home); shell.userData.orb = g; inner.userData.orb = g;
       orbs.add(g); orbList.push(g);
@@ -146,7 +148,7 @@
       if (el === lastReel) return; lastReel = el; if (!el) return;
       var c = new T.Color(COL[el.dataset.c] || '#ffffff');
       reelHalo.material.color = c;
-      reelObj.visible = !!el.dataset.obj; reelIn.visible = !el.dataset.obj; if (el.dataset.obj) { reelObj.material.map = texC(el.dataset.obj); reelObj.material.needsUpdate = true; }
+      reelObj.visible = !!el.dataset.obj; reelIn.visible = !el.dataset.obj; if (el.dataset.obj) { reelObj.material.map = texC(el.dataset.obj); reelObj.material.blending = /\.png$/.test(el.dataset.obj) ? T.NormalBlending : T.AdditiveBlending; reelObj.material.needsUpdate = true; }
       if (el.dataset.orb) { var t = texC(el.dataset.orb); reelIn.material.map = t; reelIn.material.emissiveMap = t; reelIn.material.needsUpdate = true; }
       if (el.dataset.card) { rcardFront.map = texC(el.dataset.card); rcardFront.needsUpdate = true; }
     }
@@ -202,7 +204,7 @@
       if (!tap || mode !== 'home') return;
       ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), cam);
       var hit = ray.intersectObjects(orbs.children, true)[0];
-      if (hit) { var o = hit.object.userData.orb || hit.object.parent.userData && hit.object.parent; if (o && o.userData.q) { pulse = o; pulseT = 0; setTimeout(function () { opt.onAsk && opt.onAsk(o.userData.q); }, 320); } }
+      if (hit) { var o = hit.object.userData.orb || hit.object.parent.userData && hit.object.parent; if (o && o.userData.q) { pulse = o; pulseT = 0; setTimeout(function () { opt.onAsk && opt.onAsk(o.userData.q); }, 480); } }
     }, { passive: true });
     addEventListener('deviceorientation', function (e) { if (e.gamma == null) return; tx = Math.max(-1, Math.min(1, e.gamma / 30)); ty = Math.max(-1, Math.min(1, (e.beta - 45) / 30)); }, { passive: true });
     var pulse = null, pulseT = 0;
@@ -237,7 +239,9 @@
         o.position.set(h.x * spread, h.y * spread + Math.sin(t * 0.8 + i) * 0.08, h.z * spread);
         var inn = o.userData.inner; if (inn.userData.sprite) { inn.material.rotation = Math.sin(t * o.userData.spin + o.userData.s * 9) * 0.22; inn.position.y = Math.sin(t * 0.9 + o.userData.s * 7) * 0.04; } else inn.rotation.y += dt * o.userData.spin * sp;
         var sc = o.userData.s * Math.max(0.001, st.orbs);
-        if (o === pulse) { pulseT += dt; sc *= 1 + Math.sin(Math.min(1, pulseT * 3) * Math.PI) * 0.35; }
+        if (o === pulse) { pulseT += dt; var k = Math.min(1, pulseT * 2.4); sc *= 1 + Math.sin(k * Math.PI) * 0.3;
+          if (inn.userData.base) { inn.scale.set(inn.userData.base * Math.cos(k * Math.PI * 2), inn.userData.base, 1); inn.position.y += Math.sin(k * Math.PI) * 0.35; } }
+        else if (inn.userData.base) inn.scale.set(inn.userData.base, inn.userData.base, 1);
         o.scale.setScalar(sc);
         o.getWorldPosition(wp); if (wp.z > fz) { fz = wp.z; front = o; }
       });

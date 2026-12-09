@@ -162,6 +162,21 @@
   var PH = { moon: '01', crescent: '02', palm: '03', candle: '04', astrolabe: '05', crystal: '06', light: '07', incense: '08', draw: '09', milky: '10', marigold: '11', diya: '12', hourglass: '13', trails: '14' };
   var TOPIC_PIC = { love: 'marigold', marriage: 'marigold', breakup: 'candle', job: 'astrolabe', career: 'astrolabe', money: 'diya', move: 'milky', health: 'crystal', family: 'incense', study: 'light', life: 'trails' };
   // each paragraph of a fresh card comes in one after another
+  function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms || 8); } catch (e) {} }
+  (function () {
+    var SEL = '.scene.qaS, .fd, .gtile, .gstep, .scene.today1, .today1, .chip, .env';
+    var cur = null;
+    function tilt(el, e) { var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      if (el.classList.contains('chip')) return; var amt = r.width > 300 ? 5 : 9;
+      el.style.setProperty('--rx', (-y * amt).toFixed(2) + 'deg'); el.style.setProperty('--ry', (x * amt).toFixed(2) + 'deg');
+      el.style.setProperty('--gx', ((x + 0.5) * 100).toFixed(1) + '%'); el.style.setProperty('--gy', ((y + 0.5) * 100).toFixed(1) + '%'); }
+    function rel() { if (!cur) return; var el = cur; cur = null; el.classList.remove('press'); el.classList.add('let');
+      el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); setTimeout(function () { el.classList.remove('let'); }, 500); }
+    document.addEventListener('pointerdown', function (e) { var el = e.target.closest && e.target.closest(SEL); if (!el) return; cur = el; el.classList.add('tact', 'press'); el.classList.remove('let'); tilt(el, e); buzz(6); }, { passive: true });
+    document.addEventListener('pointermove', function (e) { if (cur) { tilt(cur, e); if (Math.abs(e.movementX) + Math.abs(e.movementY) > 14) cur.classList.remove('press'); } }, { passive: true });
+    ['pointerup', 'pointercancel', 'blur'].forEach(function (t) { addEventListener(t, rel, { passive: true }); });
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('button, .chip')) buzz(10); }, { passive: true });
+  })();
   function stagger(d) { [].forEach.call(d.querySelectorAll('.body .rule, .body .why, .body p, .body .move'), function (el, i) { el.style.setProperty('--i', i); }); }
   function picSrc(k) { return k.indexOf('/') > -1 ? k : 'art/photos/' + (PH[k] || PH.trails) + '.jpg?a=2'; }
   // in the 3D world a card's picture becomes an object behind it: a planet in a glass orb, or the card or sign standing and turning
@@ -766,8 +781,16 @@
     (function () { var src = picSrc(pic).replace(/\?.*$/, ''), m = /^art\/(sky|photos)\/(.+)\.jpg$/.exec(src);
       d.dataset.c = col; if (m) d.dataset.orb = 'art/orb/' + m[1] + '-' + m[2] + '.jpg'; else if (/^art\/cards\//.test(src)) d.dataset.card = src; })();
     pager(d);
-    if (fresh) { stagger(d); verdictSound(res.tone); deblur(d.querySelector('.qa .big')); }
     var say1 = spoken(res, text), hb = hearButton(d, say1);
+    // it arrives sealed: tap the wax seal, it cracks, the flap lifts and the letter is yours
+    function opened() { stagger(d); verdictSound(res.tone); deblur(d.querySelector('.qa .big')); }
+    if (fresh && !voiceTurn) {
+      var env = document.createElement('button'); env.type = 'button'; env.className = 'env';
+      env.innerHTML = '<i class="flap"></i><b class="wax"><span>✶</span></b>' + (P.name ? '<strong>For ' + esc(first(P.name)) + '</strong>' : '') + '<em>Tap the seal</em>';
+      d.appendChild(env); d.classList.add('sealed');
+      env.addEventListener('click', function () { if (env.classList.contains('open')) return; env.classList.add('open'); buzz(18); whoosh();
+        setTimeout(function () { d.classList.remove('sealed'); opened(); }, 520); setTimeout(function () { env.remove(); }, 1100); });
+    } else if (fresh) opened();
     if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(say1, hb); }, 900); }
         return d;
   }
