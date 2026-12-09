@@ -1220,15 +1220,36 @@
     var byCard = 'Your card today is the ' + T.title(Dr.one) + ': ' + String(T.meaning(Dr.one)).split(/[.;]/)[0].toLowerCase() + '. Where do you see that in your life right now?';
     return seed % 2 ? byCard : byDay;
   }
+  // the journal is three taps, then words only if you want them: how you are, what it is about, what you want from today
+  var JQ = [['How are you, really?', [['Light', 1], ['Hopeful', 1], ['Steady', 0], ['Restless', -1], ['Tired', -1], ['Heavy', -1]]],
+    ['What is it about?', [['Love', 0], ['Work', 0], ['Money', 0], ['Family', 0], ['Myself', 0], ['Nothing in particular', 0]]],
+    ['What do you want from today?', [['To rest', 0], ['To push', 0], ['To be heard', 0], ['Clarity', 0], ['To be left alone', 0]]]];
   function journalOpen(fresh) {
-    var pr = journalPrompt();
-    var d = scene('incense', '<div class="card"><div class="dayhead"><span>' + DAYS[new Date().getDay()] + ' ' + new Date().getDate() + ' ' + MONTHS[new Date().getMonth()] + '</span></div><div class="big">Today’s page.</div><p>' + esc(pr) + '</p><p class="mute">Write as much as you like. It stays between us.</p></div>', { kind: 'journal' }, fresh ? 'arrive' : '');
-    if (fresh) stagger(d);
-    startCapture('journal', 'Write it here…', function (t) { journalSave(pr, t); });
+    var pr = journalPrompt(), picks = [];
+    var d = scene('incense', '<div class="card jtap"><p class="rule">' + DAYS[new Date().getDay()] + ' ' + new Date().getDate() + ' ' + MONTHS[new Date().getMonth()] + '</p><div class="jq"></div></div>', { kind: 'journal' }, fresh ? 'arrive' : '');
+    var box = d.querySelector('.jq');
+    function show(i) {
+      if (i >= JQ.length) return last();
+      var q = JQ[i];
+      box.innerHTML = '<div class="big">' + esc(q[0]) + '</div><div class="jopts">' + q[1].map(function (o, k) { return '<button type="button" class="jopt" style="--i:' + k + '">' + esc(o[0]) + '</button>'; }).join('') + '</div>';
+      deblur(box.querySelector('.big'));
+      [].forEach.call(box.querySelectorAll('.jopt'), function (b, k) { b.onclick = function () {
+        b.classList.add('on'); picks.push(q[1][k]);
+        box.classList.add('out'); setTimeout(function () { box.classList.remove('out'); show(i + 1); }, 380);
+      }; });
+    }
+    function sum() { return picks[0][0] + '. About ' + picks[1][0].toLowerCase().replace('nothing in particular', 'nothing in particular') + '. I want ' + picks[2][0].replace(/^To /, 'to ').toLowerCase() + '.'; }
+    function last() {
+      box.innerHTML = '<div class="big">' + esc(pr) + '</div><p class="mute">Say more below if you want. It stays between us.</p><div class="jopts"><button type="button" class="jopt jsave">Save as it is</button></div>';
+      deblur(box.querySelector('.big'));
+      box.querySelector('.jsave').onclick = function () { journalSave(pr, sum(), picks[0][1]); };
+      startCapture('journal', 'Write it here…', function (t) { journalSave(pr, sum() + ' ' + t); });
+    }
+    show(0);
     return d;
   }
-  function journalSave(pr, t) {
-    var R = dayRead().R, m = moodOf(t);
+  function journalSave(pr, t, mood) {
+    var R = dayRead().R, m = mood != null ? mood : moodOf(t);
     P.journal = (P.journal || []).concat([{ d: tk(), p: pr, t: t.slice(0, 4000), v: R ? R.verdict : '', m: m }]); persist();
     meText(t); logMsg({ t: 'me', s: t });
     var n = P.journal.length;
