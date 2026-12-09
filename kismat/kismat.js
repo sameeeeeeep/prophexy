@@ -1618,8 +1618,26 @@
   });
 
   /* ================= start ================= */
+  // the history comes back in pieces: the last few conversations, and the rest behind "Earlier" so the page stays light
+  var SHOWN = 40;
   function replay() {
-    LOG.forEach(function (m) {
+    var from = Math.max(0, LOG.length - SHOWN);
+    if (from > 0) {
+      var eb = document.createElement('button'); eb.type = 'button'; eb.className = 'earlier'; eb.textContent = 'Earlier with kismat'; thread.appendChild(eb);
+      eb.addEventListener('click', function () {
+        var to = from; from = Math.max(0, from - SHOWN);
+        var se = document.scrollingElement, h0 = se.scrollHeight, mark = thread.lastChild;
+        replayRange(from, to);
+        var added = []; for (var n = mark.nextSibling; n; n = n.nextSibling) added.push(n);
+        var frag = document.createDocumentFragment(); added.forEach(function (n) { frag.appendChild(n); }); thread.insertBefore(frag, eb.nextSibling);
+        se.scrollTop += se.scrollHeight - h0;
+        if (!from) eb.remove();
+      });
+    }
+    replayRange(from, LOG.length);
+  }
+  function replayRange(a, b) {
+    LOG.slice(a, b).forEach(function (m) {
       if (m.t === 'me') meText(m.s);
       else if (m.t === 'k' && /^A (\w+), life path (\d+)\. I can already see a lot\.$/.test(m.s)) { var mm = /^A (\w+), life path (\d+)/.exec(m.s); birthReveal(mm[1], mm[2], false); }
       else if (m.t === 'k') kText(m.s, false, m.ctx, m.lead);
