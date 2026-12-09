@@ -33,10 +33,12 @@
 
   function textPair(T, s, size) {
     var f = '500 ' + size + 'px Geist, system-ui, sans-serif', pad = size * 0.6;
-    function make(blur) { var c = document.createElement('canvas'), g = c.getContext('2d'); g.font = f; var w = Math.ceil(g.measureText(s).width + pad * 2); c.width = w; c.height = Math.ceil(size * 1.9);
-      g.font = f; g.fillStyle = '#f6ead6'; g.textBaseline = 'middle'; if (blur) g.filter = 'blur(' + blur + 'px)'; g.fillText(s, pad, c.height / 2);
+    var words = s.split(' '), best = [s], bd = 1e9;
+    if (words.length > 2) for (var k = 1; k < words.length; k++) { var a1 = words.slice(0, k).join(' '), a2 = words.slice(k).join(' '), d = Math.abs(a1.length - a2.length); if (d < bd) { bd = d; best = [a1, a2]; } }
+    function make(blur) { var c = document.createElement('canvas'), g = c.getContext('2d'); g.font = f; var w = Math.ceil(Math.max.apply(null, best.map(function (l) { return g.measureText(l).width; })) + pad * 2), lh = size * 1.08; c.width = w; c.height = Math.ceil(lh * best.length + pad * 1.2);
+      g.font = f; g.fillStyle = '#f6ead6'; g.textBaseline = 'middle'; if (blur) g.filter = 'blur(' + blur + 'px)'; best.forEach(function (l, j) { g.fillText(l, pad, pad * 0.6 + lh * (j + 0.5)); });
       var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return { t: t, a: w / c.height }; }
-    return { sharp: make(0), soft: make(size * 0.24) };
+    return { sharp: make(0), soft: make(size * 0.3) };
   }
 
   function build(T, opt) {
@@ -59,14 +61,14 @@
     var rim = new T.PointLight(0x8b7dff, 60, 30); rim.position.set(-6, -2, -4); S.add(rim);
 
     // stars: thousands of points that twinkle, in a shell around everything
-    var N = still ? 1500 : 3200, pos = new Float32Array(N * 3), seed = new Float32Array(N);
+    var N = still ? 600 : 1100, pos = new Float32Array(N * 3), seed = new Float32Array(N);
     for (var i = 0; i < N; i++) { var u = Math.random() * 2 - 1, th = Math.random() * 6.283, rr = 18 + Math.random() * 70, s1 = Math.sqrt(1 - u * u);
       pos[i * 3] = Math.cos(th) * s1 * rr; pos[i * 3 + 1] = u * rr * 0.7; pos[i * 3 + 2] = Math.sin(th) * s1 * rr; seed[i] = Math.random(); }
     var sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(pos, 3)); sg.setAttribute('seed', new T.BufferAttribute(seed, 1));
     var starU = { uTime: { value: 0 }, uSize: { value: 2.2 }, uCol: { value: new T.Color('#ffe9c4') } };
     var stars = new T.Points(sg, new T.ShaderMaterial({ uniforms: starU, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-      vertexShader: 'uniform float uTime,uSize;attribute float seed;varying float vA;varying float vG;varying float vR;varying vec3 vC;void main(){vec3 p=position+vec3(sin(uTime*.07+seed*31.),cos(uTime*.05+seed*17.)*.6,sin(uTime*.06+seed*9.))*(1.2+seed*1.6);vec4 mv=modelViewMatrix*vec4(p,1.);float big=step(.93,fract(seed*13.7));float g=pow(max(0.,sin(uTime*(.18+fract(seed*5.3)*.5)+seed*60.)),18.);vG=g;vA=.22+.3*fract(seed*3.9)+g*.9;vR=fract(seed*2.1)>.5?.785:0.;float c=fract(seed*11.3);vC=c<.55?vec3(1.,.86,.6):c<.8?vec3(1.,.72,.68):vec3(.9,.93,1.);gl_PointSize=uSize*(.45+.9*fract(seed*7.13)+big*2.2+g*(2.+big*4.))*(300./-mv.z);gl_Position=projectionMatrix*mv;}',
-      fragmentShader: 'uniform vec3 uCol;varying float vA;varying float vG;varying float vR;varying vec3 vC;void main(){vec2 q=gl_PointCoord-.5;float cs=cos(vR),sn=sin(vR);q=mat2(cs,-sn,sn,cs)*q;float d=length(q);float core=smoothstep(.16,0.,d);float ray=(smoothstep(.035,0.,abs(q.x))*smoothstep(.5,0.,abs(q.y))+smoothstep(.035,0.,abs(q.y))*smoothstep(.5,0.,abs(q.x)))*(.25+vG*.9);float halo=smoothstep(.5,0.,d)*.18;float a=clamp(core+ray+halo,0.,1.);gl_FragColor=vec4(mix(vC,uCol,.25)+vG*.3,a*vA);}' }));
+      vertexShader: 'uniform float uTime,uSize;attribute float seed;varying float vA;varying float vG;varying float vR;varying vec3 vC;void main(){vec3 p=position+vec3(sin(uTime*.07+seed*31.),cos(uTime*.05+seed*17.)*.6,sin(uTime*.06+seed*9.))*(1.2+seed*1.6);vec4 mv=modelViewMatrix*vec4(p,1.);float big=step(.93,fract(seed*13.7));float g=pow(max(0.,sin(uTime*(.18+fract(seed*5.3)*.5)+seed*60.)),18.);vG=g;vA=.22+.3*fract(seed*3.9)+g*.9;vR=fract(seed*2.1)>.5?.785:0.;float c=fract(seed*11.3);vC=c<.55?vec3(1.,.86,.6):c<.8?vec3(1.,.72,.68):vec3(.9,.93,1.);gl_PointSize=uSize*(.35+.6*fract(seed*7.13)+big*1.2+g*(1.2+big*2.5))*(300./-mv.z);gl_Position=projectionMatrix*mv;}',
+      fragmentShader: 'uniform vec3 uCol;varying float vA;varying float vG;varying float vR;varying vec3 vC;void main(){vec2 q=gl_PointCoord-.5;float cs=cos(vR),sn=sin(vR);q=mat2(cs,-sn,sn,cs)*q;float d=length(q);float core=smoothstep(.16,0.,d);float ray=(smoothstep(.018,0.,abs(q.x))*smoothstep(.5,0.,abs(q.y))+smoothstep(.018,0.,abs(q.y))*smoothstep(.5,0.,abs(q.x)))*(.25+vG*.9);float halo=smoothstep(.5,0.,d)*.18;float a=clamp(core+ray+halo,0.,1.);gl_FragColor=vec4(mix(vC,uCol,.25)+vG*.3,a*vA);}' }));
     S.add(stars);
 
     // soft coloured clouds far behind
@@ -91,17 +93,17 @@
 
     // home: one glass orb per question, a little world inside each
     var orbs = new T.Group(); S.add(orbs);
-    var Q = opt.orbs || [], orbList = [];
+    var Q = (opt.orbs || []).slice(0, opt.textSwirl ? 9 : 99), orbList = [];
     Q.forEach(function (q, i) {
       var g = new T.Group(), n = Q.length, y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * 2.39996, s = 0.75 + ((i * 37) % 10) / 24;
       // an object for the question floats inside the bubble (its black falls away); older lists still get a little textured world
       if (opt.textSwirl) {
-        var tp = textPair(T, q[0], 110), h = 0.46;
+        var tp = textPair(T, q[0], 120), h = 1.15;
         var sharp = new T.Sprite(new T.SpriteMaterial({ map: tp.sharp.t, transparent: true, depthWrite: false }));
         var soft = new T.Sprite(new T.SpriteMaterial({ map: tp.soft.t, transparent: true, depthWrite: false }));
         sharp.scale.set(h * tp.sharp.a, h, 1); soft.scale.set(h * tp.soft.a, h, 1); g.add(soft, sharp);
         var yy = 1.9 - (i + 0.5) / n * 3.8, rr = 2.3;
-        g.userData = { q: q[0], txt: 1, sharp: sharp, soft: soft, home: new T.Vector3(Math.cos(i * 2.39996) * rr * 0.55, yy * 1.15, Math.sin(i * 2.39996) * rr), spin: 0, inner: sharp, s: 1 };
+        g.userData = { q: q[0], txt: 1, sharp: sharp, soft: soft, home: new T.Vector3(Math.cos(i * 2.39996) * rr * 0.5, yy * 1.7 - 0.9, Math.sin(i * 2.39996) * rr), spin: 0, inner: sharp, s: 1 };
         g.position.copy(g.userData.home); sharp.userData.orb = g; soft.userData.orb = g; orbs.add(g); orbList.push(g); return;
       }
       var inner;
@@ -256,9 +258,9 @@
         o.position.set(h.x * spread, h.y * spread + Math.sin(t * 0.8 + i) * 0.08, h.z * spread);
         if (o.userData.txt) {
           o.position.set(h.x * spread, h.y * spread + Math.sin(t * 0.6 + i) * 0.06, h.z * spread);
-          o.getWorldPosition(wp); var dz = Math.max(0, Math.min(1, (wp.z + 2.3) / 4.6)), vv = Math.min(1, st.orbs), foc = Math.pow(dz, 2.2);
-          o.userData.sharp.material.opacity = foc * vv; o.userData.soft.material.opacity = (1 - foc) * (0.35 + dz * 0.65) * vv;
-          var ts = (0.55 + dz * 0.75) * Math.max(0.001, st.orbs);
+          o.getWorldPosition(wp); var dz = Math.max(0, Math.min(1, (wp.z + 2.3) / 4.6)), vv = Math.min(1, st.orbs), foc = Math.max(0, 1 - Math.abs(dz - 0.6) * 2.6);
+          o.userData.sharp.material.opacity = foc * vv; o.userData.soft.material.opacity = (1 - foc) * (0.3 + dz * 0.55) * vv;
+          var ts = (0.4 + dz * dz * 1.1) * Math.max(0.001, st.orbs);
           if (o === pulse) { pulseT += dt; ts *= 1 + Math.sin(Math.min(1, pulseT * 2.4) * Math.PI) * 0.25; }
           o.scale.setScalar(ts); if (wp.z > fz) { fz = wp.z; front = o; } return;
         }

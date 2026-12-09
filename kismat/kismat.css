@@ -947,3 +947,17 @@ body.w3d .fd:not(.fd-now){background:rgba(255,255,255,.07);-webkit-backdrop-filt
 @keyframes envin{from{transform:translateY(40px) rotate(-3deg) scale(.92);opacity:0}}
 @keyframes waxbob{50%{transform:scale(1.06)}}
 .orb-q{display:none!important}
+/* the reference: real dust drifting in a beam of light, a cream pill to ask */
+body.w3d::after{content:"";position:fixed;inset:-8%;z-index:-1;pointer-events:none;background:url(art/atmo/dust.jpg) center/cover no-repeat;mix-blend-mode:screen;opacity:.8;animation:dust 46s ease-in-out infinite alternate}
+@keyframes dust{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-3%,-4%,0) scale(1.06)}100%{transform:translate3d(2%,-7%,0) scale(1.1)}}
+body.w3d .composer:not(.listening){background:#f4e6cf;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+body.w3d .composer:not(.listening) input{color:#2a1a10}
+body.w3d .composer:not(.listening) input::placeholder{color:#6e5643}
+body.w3d .composer:not(.listening) .send{background:transparent;color:#2a1a10}
+body.w3d .composer:not(.listening) .mic{background:rgba(42,26,16,.08);color:#2a1a10}
+/* the reference: on home the pill sits in the middle of the swirl; scroll or ask and it glides down */
+body.w3d.home .dock{bottom:calc(50svh - 74px);background:transparent}
+body.w3d.home .dock .chips{opacity:0;pointer-events:none;transition:opacity .3s}
+body.w3d.home .hero .say{opacity:0;pointer-events:none}
+body.w3d .hero .say{transition:opacity .5s}
+body.w3d .composer{height:68px;font-size:18px}
