@@ -961,3 +961,14 @@ body.w3d.home .dock .chips{opacity:0;pointer-events:none;transition:opacity .3s}
 body.w3d.home .hero .say{opacity:0;pointer-events:none}
 body.w3d .hero .say{transition:opacity .5s}
 body.w3d .composer{height:68px;font-size:18px}
+/* the answer, to the reference: no glass box, a quiet question, the answer huge, one cream pill to act */
+body.w3d .scene.qaS{border:0;box-shadow:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+body.w3d .scene.qaS .qa-q{background:none;border:0;padding:0;box-shadow:none;font-size:17px;color:rgba(246,234,214,.78);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.w3d .scene.qaS .qa-q i{display:none}
+body.w3d .scene.qaS .qa .big{font-size:clamp(40px,11.5vw,54px);line-height:1.02;font-weight:600;letter-spacing:-.025em;color:#f6ead6;margin:14px 0 18px}
+body.w3d .scene.qaS .qa-rule{font-size:19px;line-height:1.35;color:rgba(246,234,214,.92)}
+body.w3d .scene.qaS .qa-memo{font-size:15px;color:rgba(246,234,214,.55)}
+body.w3d .scene.qaS .move{display:inline-block;background:#f4e6cf;color:#2a1a10;border:0;border-radius:99px;padding:15px 26px;margin-top:18px;box-shadow:0 14px 34px rgba(0,0,0,.4);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.w3d .scene.qaS .move b{font-weight:600;font-size:17px;color:inherit}
+body.w3d .scene.qaS .move{border-radius:22px;padding:16px 20px;max-width:100%}
+body.w3d .scene.qaS .move b{font-weight:500;font-size:16.5px;line-height:1.4}
