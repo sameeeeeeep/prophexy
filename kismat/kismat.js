@@ -1721,6 +1721,15 @@
     }
   }
 
+  // today's four scores fill in when they come into view: the bars grow, the numbers count up
+  (function () {
+    if (!('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (!e.isIntersecting) return; io.unobserve(e.target); var m = e.target; m.classList.add('lit');
+      [].forEach.call(m.querySelectorAll('b'), function (b, i) { var to = parseInt(b.textContent, 10); if (!(to > 0)) return; var n = 0; b.textContent = '0';
+        setTimeout(function step() { n++; b.textContent = n; if (n < to) setTimeout(step, 90); }, 200 + i * 120); }); }); }, { threshold: 0.6 });
+    new MutationObserver(function (ms) { ms.forEach(function (mu) { [].forEach.call(mu.addedNodes, function (nd) { if (nd.querySelectorAll) [].forEach.call(nd.querySelectorAll('.m4:not(.lit)'), function (m) { io.observe(m); }); }); }); })
+      .observe(thread, { childList: true });
+  })();
   hero();
   if (!(P.onboarded && P.dob)) story(false);
   if (P.onboarded && P.dob && !/[?&]today=1/.test(location.search)) { HOME = true; document.body.classList.add('home'); document.body.dataset.homeable = 1; if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; scrollTo(0, 0); }
