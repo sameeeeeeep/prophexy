@@ -162,6 +162,12 @@
   var PH = { moon: '01', crescent: '02', palm: '03', candle: '04', astrolabe: '05', crystal: '06', light: '07', incense: '08', draw: '09', milky: '10', marigold: '11', diya: '12', hourglass: '13', trails: '14' };
   var TOPIC_PIC = { love: 'marigold', marriage: 'marigold', breakup: 'candle', job: 'astrolabe', career: 'astrolabe', money: 'diya', move: 'milky', health: 'crystal', family: 'incense', study: 'light', life: 'trails' };
   // each paragraph of a fresh card comes in one after another
+  (function () { var n = document.querySelector('.neb'); if (!n) return; var raf = 0, px = 0, py = 0;
+    function put() { raf = 0; n.style.setProperty('--px', px.toFixed(3)); n.style.setProperty('--py', py.toFixed(3)); n.style.setProperty('--sy', Math.round(scrollY)); }
+    function q() { if (!raf) raf = requestAnimationFrame(put); }
+    addEventListener('pointermove', function (e) { px = e.clientX / innerWidth * 2 - 1; py = e.clientY / innerHeight * 2 - 1; q(); }, { passive: true });
+    addEventListener('deviceorientation', function (e) { if (e.gamma == null) return; px = Math.max(-1, Math.min(1, e.gamma / 30)); py = Math.max(-1, Math.min(1, (e.beta - 45) / 30)); q(); }, { passive: true });
+    addEventListener('scroll', q, { passive: true }); put(); })();
   function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms || 8); } catch (e) {} }
   (function () {
     var SEL = '.scene.qaS, .fd, .gtile, .gstep, .scene.today1, .today1, .chip, .env';
@@ -715,7 +721,9 @@
     // a question that asks for a day, or what to avoid, has a plain answer of its own: the card never takes over its headline
     var plain = rq.kind === 'day' || /^Avoid /.test(res.head || '');
     var lord = /^(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(F.planet || '') ? F.planet : '';
-    var big = whenish ? cap(F.when.replace(/^this month, /, '')) : !plain && res.card && F.card && !res.tone ? firstSentence(T.meaning(F.card)) : res.head;
+    // the card leads only when the question is about feelings or another person; how, should, gift and the rest keep their own answer
+    var feelQ = /\b(think|thinks|feel|feels|love me|like me|want me|miss me|miss me|intentions?|honest|cheat\w*|lying|trust|still (into|thinking))\b/i.test(res.norm || '') || ((rq.named || []).length > 0 && !/^(how|should|when|day)$/.test(rq.kind));
+    var big = whenish ? cap(F.when.replace(/^this month, /, '')) : feelQ && !plain && res.card && F.card && !res.tone ? firstSentence(T.meaning(F.card)) : res.head;
     var ym = !whenish && String(big).match(/(\d{4}) is an? \d+ year, (the year [^,.;]+)/); if (ym) big = ym[1] + ' is ' + ym[2] + '.';
     var rule = res.card && !plain && (!lord || (F.card && !res.tone && !whenish)) ? 'Your card: ' + res.card.name : lord ? lord + ' rules ' + (TOPIC_WORD[rq.topic] || 'this') : '';
     if (res.seen) rule = res.seen;
@@ -725,7 +733,7 @@
     if (!text) why = why.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return rank(a[0]) - rank(b[0]) || a[1] - b[1]; }).map(function (a) { return a[0]; });
     why = why.slice(0, 2);
     // the headline is the card: the reason explains the card, the move is the card's own advice (never a chart line that says something else)
-    var cardBig = !whenish && !plain && res.card && F.card && !res.tone, cmove = '';
+    var cardBig = feelQ && !whenish && !plain && res.card && F.card && !res.tone, cmove = '';
     if (cardBig) {
       var full = String(T.meaning(F.card)), restS = full.slice(full.indexOf(big.replace(/\.$/, '')) + big.replace(/\.$/, '').length).replace(/^[.;]\s*/, '').trim();
       var SW = { Cups: 'A Cups card, so this is about feelings', Wands: 'A Wands card, so this is about drive and work', Swords: 'A Swords card, so this is about words and choices', Pentacles: 'A Pentacles card, so this is about money and the body', Major: 'A major card, so this is bigger than one day' };
@@ -762,7 +770,7 @@
     var pill = function (t) { return '<p class="qa-q"><i></i>' + esc(t) + '</p>'; };
     var pages = [];
     pages.push('<div class="qa" style="--c:var(--' + col + ')">' + (qText ? pill(qText) : '') +
-      '<div class="big' + (big.length > 40 ? ' long' : '') + '">' + esc(big) + '</div>' +
+      '<div class="big' + (big.length > 40 ? ' long' : '') + (big.length > 85 ? ' long2' : '') + (big.length > 150 ? ' long3' : '') + '">' + esc(big) + '</div>' +
       (rule ? '<p class="qa-rule">' + esc(rule) + '</p>' : '') + (res.memo ? '<p class="qa-memo">' + esc(res.memo) + '</p>' : '') + '</div>' +
       (!text && mvText ? '<div class="move"><b>' + esc(cap(mvText.replace(/\.$/, ''))) + '.</b></div>' : '') +
       (src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : ''));
@@ -777,7 +785,7 @@
       '<div class="card"><div class="pages">' + pages.map(function (x, i) { return '<section class="pg" aria-label="' + (i + 1) + ' of ' + pages.length + '">' + x + '</section>'; }).join('') + '</div></div>';
     // a real photograph for the moment you asked about, full bleed behind the answer
     var PLATE = { love: 'love', marriage: 'love', breakup: 'love', friends: 'family', job: 'career', career: 'career', work: 'career', study: 'career', money: 'money', move: 'move', home: 'move', health: 'sleep', family: 'family', conflict: 'family', self: 'self', life: 'today' };
-    html = '<img class="qa-plate" src="art/plates/a-' + (PLATE[rq.topic] || (F.person ? 'love' : 'today')) + '.jpg" alt="" decoding="async">' + html;
+    var wld = FLY[rq.topic] || 'sun'; html = (document.documentElement.classList.contains('night') ? '<img class="qa-plate pl pl-' + wld + '" src="art/planets/' + wld + '.jpg" alt="" decoding="async">' : '<img class="qa-plate" src="art/plates/a-' + (PLATE[rq.topic] || (F.person ? 'love' : 'today')) + '.jpg" alt="" decoding="async">') + html;
     var d = node('<div class="body">' + html + '</div>', 'scene qaS' + (fresh ? ' arrive' : ''), { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] });
     d.style.setProperty('--qc', 'var(--' + col + ')');
     // what the 3D world shows behind this answer: the topic's planet in a glass orb, or the card itself
@@ -950,8 +958,33 @@
     ask(v, c[0]);
   }
   var queue = [];
+  // each question is a trip: warp, then a flyby of the world that rules it
+  var FLY = { love: 'venus', marriage: 'venus', breakup: 'venus', create: 'venus', children: 'jupiter', money: 'jupiter', luck: 'jupiter',
+    family: 'moon', home: 'moon', move: 'moon', moon: 'moon', friends: 'mercury', study: 'mercury', numbers: 'mercury', conflict: 'mars', job: 'saturn', career: 'saturn', health: 'sun' };
+  function worldFor(q) { var t = null; try { t = window.PXOracle && PXOracle.topicOf(q); } catch (e) {} var k = typeof t === 'string' ? t : t && t.k; return FLY[k] || 'sign'; }
+  function mySign() { try { return P.dob && PXOracle.sunOf(P.dob); } catch (e) { return ''; } }
+  // your own sign, from where its stars really are: each star a telescope starburst, the lines drawn in as you pass
+  function constellation(name) {
+    var c = window.KStars && KStars.chart(name); if (!c) return '';
+    var L = c.lines.map(function (l, i) { var a = c.stars[l[0]], b = c.stars[l[1]]; return '<line pathLength="1" style="--d:' + (0.5 + i * 0.12).toFixed(2) + 's" x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '"/>'; }).join('');
+    var S = c.stars.map(function (s, i) { var z = Math.max(5, 26 - s[2] * 5); return '<image href="art/neb/flare.jpg" style="--d:' + (0.15 + i * 0.09).toFixed(2) + 's" x="' + (s[0] - z / 2).toFixed(1) + '" y="' + (s[1] - z / 2).toFixed(1) + '" width="' + z.toFixed(1) + '" height="' + z.toFixed(1) + '"/>'; }).join('');
+    return '<div class="cst"><svg viewBox="-10 -10 120 120">' + L + S + '</svg><b>' + esc(name) + '</b></div>';
+  }
+  var flyT = [];
+  function warpTo(q) {
+    if (!document.body.classList.contains('w3d') || !document.documentElement.classList.contains('night')) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var f = document.getElementById('fly'); if (!f) return;
+    flyT.forEach(clearTimeout); flyT = [];
+    f.className = ''; var w0 = worldFor(q), sg = w0 === 'sign' ? mySign() : ''; if (w0 === 'sign' && !sg) w0 = 'sun';
+    f.innerHTML = '<i class="warp"></i>' + (sg ? constellation(sg) : '<img class="pl" src="art/planets/' + w0 + '.jpg" alt="" decoding="async">'); void f.offsetWidth;
+    f.className = 'go'; document.body.classList.add('warping'); buzz(18);
+    flyT.push(setTimeout(function () { document.body.classList.remove('warping'); buzz(8); }, 1050));
+    flyT.push(setTimeout(function () { f.className = ''; f.innerHTML = ''; }, sg ? 4300 : 3800));
+  }
   function ask(v, label) {
     if (HOME) leaveHome();
+    warpTo(label || v);
     if (busy) { queue.push([v, label]); return; }
     busy = true;
     meText(label || v); logMsg({ t: 'me', s: label || v });

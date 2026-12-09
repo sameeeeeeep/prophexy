@@ -68,7 +68,7 @@
     var starU = { uTime: { value: 0 }, uSize: { value: 2.2 }, uCol: { value: new T.Color('#ffe9c4') } };
     var stars = new T.Points(sg, new T.ShaderMaterial({ uniforms: starU, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       vertexShader: 'uniform float uTime,uSize;attribute float seed;varying float vA;varying float vG;varying float vR;varying vec3 vC;void main(){vec3 p=position+vec3(sin(uTime*.07+seed*31.),cos(uTime*.05+seed*17.)*.6,sin(uTime*.06+seed*9.))*(1.2+seed*1.6);vec4 mv=modelViewMatrix*vec4(p,1.);float big=step(.93,fract(seed*13.7));float g=pow(max(0.,sin(uTime*(.18+fract(seed*5.3)*.5)+seed*60.)),18.);vG=g;vA=.22+.3*fract(seed*3.9)+g*.9;vR=fract(seed*2.1)>.5?.785:0.;float c=fract(seed*11.3);vC=c<.55?vec3(1.,.86,.6):c<.8?vec3(1.,.72,.68):vec3(.9,.93,1.);gl_PointSize=uSize*(.35+.6*fract(seed*7.13)+big*1.2+g*(1.2+big*2.5))*(300./-mv.z);gl_Position=projectionMatrix*mv;}',
-      fragmentShader: 'uniform vec3 uCol;varying float vA;varying float vG;varying float vR;varying vec3 vC;void main(){vec2 q=gl_PointCoord-.5;float cs=cos(vR),sn=sin(vR);q=mat2(cs,-sn,sn,cs)*q;float d=length(q);float core=smoothstep(.16,0.,d);float ray=(smoothstep(.018,0.,abs(q.x))*smoothstep(.5,0.,abs(q.y))+smoothstep(.018,0.,abs(q.y))*smoothstep(.5,0.,abs(q.x)))*(.25+vG*.9);float halo=smoothstep(.5,0.,d)*.18;float a=clamp(core+ray+halo,0.,1.);gl_FragColor=vec4(mix(vC,uCol,.25)+vG*.3,a*vA);}' }));
+      fragmentShader: 'uniform vec3 uCol;varying float vA;varying float vG;varying float vR;varying vec3 vC;void main(){vec2 q=gl_PointCoord-.5;float d=length(q);float core=smoothstep(.16,0.,d);float ray=0.;for(int k=0;k<3;k++){float an=1.5708+float(k)*1.0472;vec2 dir=vec2(cos(an),sin(an));float al=dot(q,dir),ac=dot(q,vec2(-dir.y,dir.x));ray+=smoothstep(.014,0.,abs(ac))*smoothstep(.5,0.,abs(al));}ray+=.45*smoothstep(.01,0.,abs(q.y))*smoothstep(.32,0.,abs(q.x));ray*=(.25+vG*.9);float halo=smoothstep(.5,0.,d)*.18;float a=clamp(core+ray+halo,0.,1.);gl_FragColor=vec4(mix(vC,uCol,.25)+vG*.3,a*vA);}' }));
     S.add(stars);
 
     // soft coloured clouds far behind
@@ -185,6 +185,7 @@
       written: { p: V3(0, 9.5, 8), l: V3(0, -2.4, 0), orbs: 0, core: 0.8, ring: 0, rails: 1, trio: 0, fut: 0, dim: 1 },
       both: { p: V3(7.5, 2.6, 7.5), l: V3(0, -1.8, 0), orbs: 0, core: 0.8, ring: 0, rails: 1, trio: 0, fut: 0, dim: 1, free: 1 },
       three: { p: V3(0, 0.3, 9), l: V3(0, -2, 0), orbs: 0, core: 0, ring: 0, rails: 0, trio: 1, fut: 0, dim: 1 },
+      jump: { p: V3(0, 0.3, 4), l: V3(0, -0.4, -30), orbs: 0, core: 0, ring: 0, rails: 0, trio: 0, fut: 0, dim: 1, warp: 1.8 },
       coach: { p: V3(0, 0, -6), l: V3(0, -0.6, -30), orbs: 0, core: 0, ring: 0, rails: 0, trio: 0, fut: 1, dim: 1, warp: 1 },
       cta: { p: V3(0, 0.2, 7.5), l: V3(0, -2, 0), orbs: 0, core: 1.4, ring: 0, rails: 0.4, trio: 0, fut: 0, dim: 1, bloom: 1 },
       reel: { p: V3(0, 0.2, 8.5), l: V3(0, -1.6, 0), orbs: 0, core: 0, ring: 0, rails: 0.15, trio: 0, fut: 0, dim: 1, reel: 1 },
@@ -196,6 +197,7 @@
     var st = { orbs: 1, core: 1, ring: 0, rails: 0, trio: 0, fut: 0, dim: 1, free: 0, warp: 0, bloom: 0, reel: 0, rcard: 0 }, look = MODES.home.l.clone(), mode = 'home';
     cam.position.copy(MODES.home.p);
     function pickMode() {
+      if (document.body.classList.contains('warping')) return 'jump';
       if (document.body.classList.contains('home')) return 'home';
       var fr = document.querySelectorAll('.story .frame'), mid = innerHeight / 2, best = null, bd = 1e9;
       for (var i = 0; i < fr.length; i++) { var r = fr[i].getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue; var d = Math.abs((r.top + r.bottom) / 2 - mid); if (d < bd) { bd = d; best = i % FRAME_MODES.length; } }
