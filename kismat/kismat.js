@@ -771,17 +771,25 @@
     // a reel you can also swipe sideways: the answer first, then why, then when, then the card; bars at the top show how many
     var pill = function (t) { return '<p class="qa-q"><i></i>' + esc(t) + '</p>'; };
     var pages = [];
-    pages.push('<div class="qa" style="--c:var(--' + col + ')">' + (qText ? pill(qText) : '') +
-      '<div class="big' + (big.length > 40 ? ' long' : '') + (big.length > 85 ? ' long2' : '') + (big.length > 150 ? ' long3' : '') + '">' + esc(big) + '</div>' +
-      (rule ? '<p class="qa-rule">' + esc(rule) + '</p>' : '') + (res.memo ? '<p class="qa-memo">' + esc(res.memo) + '</p>' : '') + '</div>' +
-      (!text && mvText ? '<div class="move"><b>' + esc(cap(mvText.replace(/\.$/, ''))) + '.</b></div>' : '') +
-      (src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : ''));
+    var bigHtml = '<div class="big' + (big.length > 40 ? ' long' : '') + (big.length > 85 ? ' long2' : '') + (big.length > 150 ? ' long3' : '') + '">' + esc(big) + '</div>';
+    var moveHtml = !text && mvText ? '<div class="move"><b>' + esc(cap(mvText.replace(/\.$/, ''))) + '.</b></div>' : '';
+    var aiHtml = src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : '';
+    var split = starsOn() && document.documentElement.classList.contains('night');
+    if (split) {
+      // the answer alone, written in the stars; everything else waits on the pages after it
+      pages.push('<div class="qa qa-stars" style="--c:var(--' + col + ')">' + (qText ? pill(qText) : '') + bigHtml + '</div><p class="swipe-hint">Swipe for why</p>');
+      if (res.sky || rule) pages.push(pill('The sky behind it') + '<div class="pg-sky" data-world="' + (FLY[rq.topic] || 'sun') + '">' + (res.sky ? '<p class="sky-line">' + esc(res.sky) + '</p>' : '') + (rule ? '<p class="sky-rule">' + esc(rule) + '</p>' : '') + '</div>');
+    } else {
+      pages.push('<div class="qa" style="--c:var(--' + col + ')">' + (qText ? pill(qText) : '') + bigHtml +
+        (rule ? '<p class="qa-rule">' + esc(rule) + '</p>' : '') + (res.memo ? '<p class="qa-memo">' + esc(res.memo) + '</p>' : '') + '</div>' + moveHtml + aiHtml);
+    }
     var long = (text ? [text] : (res.paras || [])).filter(function (x) { return x && x.length > 8 && x !== res.seen && firstSentence(x) !== big && !/^The day for it|^Do it (today|tomorrow)/.test(x); });
-    if (cardBig) long = why.concat(long);
+    if (cardBig) long = why.concat(long); if (split && res.sky) long = long.map(function (x) { return x.replace(res.sky, '').replace(/\s{2,}/g, ' ').trim(); }).filter(function (x) { return x.length > 8; });
     if (long.length) pages.push(pill('Why') + '<div class="pg-why">' + long.slice(0, 3).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>');
     if (whenish) pages.push(pill('When') + '<div class="big long">' + esc(big) + '</div>' + timeline(F));
     if (res.card && F.card) pages.push(pill('Your card: ' + res.card.name) + '<div class="pg-card"><img class="' + (res.card.reversed ? 'rev' : '') + '" src="' + res.card.img + '" alt="' + esc(res.card.name) + '">' +
       '<p>' + esc(firstSentence(T.meaning(F.card)) + (F.card.reversed ? ' Reversed: it is there, but blocked.' : '')) + '</p></div>');
+    if (split && (moveHtml || res.memo)) pages.push(pill('Your move') + '<div class="pg-move">' + moveHtml + (res.memo ? '<p class="qa-memo">' + esc(res.memo) + '</p>' : '') + aiHtml + '</div>');
     var html = '<img class="qa-bg' + (res.card && res.card.reversed && pic === res.card.img ? ' rev' : '') + '" src="' + picSrc(pic) + '" alt="">' +
       (pages.length > 1 ? '<div class="bars">' + pages.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') +
       '<div class="card"><div class="pages">' + pages.map(function (x, i) { return '<section class="pg" aria-label="' + (i + 1) + ' of ' + pages.length + '">' + x + '</section>'; }).join('') + '</div></div>';

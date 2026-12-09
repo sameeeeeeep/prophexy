@@ -42,7 +42,7 @@
     { k: 'study', w: /\b(exam|study|studies|college|university|admission|course|degree|result|test|learn)\b/, cyc: 7 },
     { k: 'create', w: /\b(write|book|art|music|creative|create|design|content|famous|audience|followers|viral|post)\b/, cyc: 3 },
     { k: 'luck', w: /\b(luck|lucky|lottery|win|chance|fortune|blessing)\b/, cyc: 1 },
-    { k: 'self', w: /\b(who am i|my purpose|my nature|trust my gut|my intuition|personality|strength|weakness|i keep|why do i|what am i)\b/, cyc: 7 },
+    { k: 'self', w: /\b(who am i|my purpose|my nature|trust my gut|my intuition|personality|strengths?|weakness(es)?|i keep|why do i|what am i|my gifts?|my talents?|good at|superpower|holds? me back|holding me back|blocks? me|my shadow|blind spot|my fears?|sabotag\w*|meant to|my calling|my path|what am i here)\b/, cyc: 7 },
     { k: 'today', w: /\b(today|tonight|this morning|this evening|right now)\b/, cyc: 0 }
   ];
   var TOPIC_WORD = { marriage: 'marriage', breakup: 'an ending', love: 'love', children: 'a child', family: 'family', friends: 'your people', conflict: 'this rift',
@@ -51,6 +51,8 @@
   function readQuestion(n, people) {
     var topic = null;
     for (var i = 0; i < TOPICS.length; i++) if (TOPICS[i].w.test(n)) { topic = TOPICS[i]; break; }
+    // questions about the person themselves win over the work and money words inside them
+    if (/\b(my purpose|my gifts?|my talents?|my strengths?|my weakness(es)?|holds? me back|holding me back|my calling|who am i|what am i here)\b/.test(n)) topic = TOPICS.filter(function (t) { return t.k === 'self'; })[0];
     var kind = /\b(which|what|best|good|right|lucky|auspicious) (day|date)\b|\bmuhurat\w*/.test(n) ? 'day'
       : /^(when|how long|how soon|what (year|month|time)|by when)\b/.test(n) || /\b(when will|how long until|how soon)\b/.test(n) ? 'when'
       : /^(should i|shall i|is it (a )?(good|right|wise)|do i|would it be wise)\b/.test(n) ? 'should'
@@ -339,6 +341,42 @@
     return s >= 4 ? pick(r, yes) : s >= 1.5 ? pick(r, lean) : s >= -0.5 ? pick(r, wait) : pick(r, no);
   }
 
+
+  // who you are, by Sun sign: the gift and what trips it
+  var GIFT = { Aries: 'Your gift is starting. You go first when everyone else is still deciding, and that courage pulls people with you.',
+    Taurus: 'Your gift is staying power. What you build, you build to last, and people trust you because you do not wobble.',
+    Gemini: 'Your gift is connection. You link people and ideas faster than anyone in the room, and you make hard things sound simple.',
+    Cancer: 'Your gift is care that people can feel. You make others safe, and safe people do their best work around you.',
+    Leo: 'Your gift is warmth with a spotlight. When you show up fully, the room lifts, and people remember how you made them feel.',
+    Virgo: 'Your gift is making things better. You see the fix nobody else noticed, and you quietly make it work.',
+    Libra: 'Your gift is balance. You see every side, you make things beautiful and fair, and people come to you to settle what is stuck.',
+    Scorpio: 'Your gift is depth. You see through people and situations, you never quit halfway, and you can rebuild anything from the ground.',
+    Sagittarius: 'Your gift is the big picture. You see the open road where others see walls, and your honesty frees people.',
+    Capricorn: 'Your gift is turning ambition into structure. You climb slowly and you do not fall, and others can lean on what you make.',
+    Aquarius: 'Your gift is seeing the future early. You think in ways others catch up to years later, and you stand by it.',
+    Pisces: 'Your gift is feeling what others cannot say. Your imagination and empathy turn into art, healing and the right word at the right time.' };
+  var SHADOW = { Aries: 'Impatience. You quit what does not move fast enough, and the slow things are often the ones that would have paid.',
+    Taurus: 'Holding on too long. Comfort keeps you in places, jobs and habits you outgrew a while ago.',
+    Gemini: 'Scattering. Ten open doors and none walked through; you lose interest right before it gets good.',
+    Cancer: 'Protecting yourself before anyone hurts you. You pull back first, and people read it as not caring.',
+    Leo: 'Needing to be seen to keep going. When nobody claps, you doubt work that was good.',
+    Virgo: 'Waiting until it is perfect. You fix the draft forever and never send it.',
+    Libra: 'Keeping the peace at your own cost. You choose what keeps everyone happy, then wonder why you are not.',
+    Scorpio: 'Trusting nobody. You test people so hard that the good ones give up before they get in.',
+    Sagittarius: 'Running before it gets real. The moment something asks for commitment, the horizon starts calling.',
+    Capricorn: 'Making everything work. You postpone joy until you have earned it, and the finish line keeps moving.',
+    Aquarius: 'Distance. You keep feelings at arm\u2019s length, so people admire you but cannot reach you.',
+    Pisces: 'Escaping. When life gets heavy you drift, avoid or dream it away instead of saying the hard thing.' };
+  var PURPOSE = { 1: 'You are here to lead and to start things on your own terms.', 2: 'You are here to bring people together and make partnerships work.', 3: 'You are here to express: to speak, write, make and lift people with it.',
+    4: 'You are here to build something solid that outlasts you.', 5: 'You are here to live freely and show others what change can give.', 6: 'You are here to care for people and make a home of the world around you.',
+    7: 'You are here to understand: to dig until you find what is true.', 8: 'You are here to build power and wealth, and use it well.', 9: 'You are here to give back: to finish things and leave people better.',
+    11: 'You are here to inspire, to say out loud what others only sense.', 22: 'You are here to build something big that serves many people.', 33: 'You are here to teach and heal through the way you love.' };
+  function selfHead(F, n) {
+    if (/\b(gifts?|talents?|strengths?|good at|superpower)\b/.test(n) && GIFT[F.sun]) return { head: GIFT[F.sun].split('. ')[0] + '.', body: GIFT[F.sun].split('. ').slice(1).join('. ') };
+    if (/\b(holds? me back|holding me back|blocks?|weakness(es)?|shadow|blind spot|fears?|sabotag\w*|i keep|why do i)\b/.test(n) && SHADOW[F.sun]) return { head: SHADOW[F.sun].split('. ')[0] + '.', body: SHADOW[F.sun].split('. ').slice(1).join('. ') };
+    if (/\b(purpose|meant to|calling|path|here for|here to)\b/.test(n) && PURPOSE[F.lifePath]) return { head: PURPOSE[F.lifePath], body: 'That is your life path, ' + F.lifePath + '.' };
+    return null;
+  }
   // the year, said with the calendar in mind
   function yearLine(F, rq, r) {
     var tw = TOPIC_WORD[rq.topic] || 'this', y = F.now.getFullYear();
@@ -355,6 +393,7 @@
 
   // the planet for this question, where it is relative to their Sun, and when that changes
   function skyLine(F, rq, r) {
+    if (F._sky) return F._sky;
     if (!F.pSign) return '';
     var REL = {
       conj: 'right on your ' + F.sun + ' Sun, so this is personal',
@@ -374,7 +413,7 @@
       var better = relScore(F.nextRel, F.planet, rq.topic) > (F.relScore || 0), worse = relScore(F.nextRel, F.planet, rq.topic) < (F.relScore || 0);
       s += '. On ' + dayStr(F.ingress.date, F.now) + ' it moves into ' + F.ingress.sign + (better ? ', and things get easier from there' : worse ? ', and this easy stretch closes' : '');
     }
-    return s + '.';
+    return (F._sky = s + '.');
   }
 
   // this month, and the next new moon
@@ -493,6 +532,9 @@
     } else if (F.card && rq.kind === 'what' && /\b(think|feel|feels|want|wants)\b/.test(n)) {
       head = TAROT().meaning(F.card).split('. ')[0].replace(/\.$/, '') + '.';
       paras.push(card.slice(0, card.indexOf('. ' + TAROT().meaning(F.card)) + 1), skyLine(F, rq, r));
+    } else if (rq.topic === 'self' && selfHead(F, n)) {
+      var SH = selfHead(F, n); head = SH.head;
+      paras.push(SH.body, V ? birthStarLine(V) : '', 'Your life path is ' + F.lifePath + '. ' + yearLine(F, rq, r), card);
     } else if (rq.topic === 'self' && (rq.kind === 'who' || rq.kind === 'what')) {
       head = V ? 'Your birth star is ' + V.birthName + '.' : yearLine(F, rq, r);
       paras.push(V ? birthStarLine(V) + ' Your Moon sits in ' + V.moonSign + ' in the Vedic chart, and your Sun is in ' + F.sun + ' in the Western one.' : '', 'Your life path is ' + F.lifePath + '. ' + yearLine(F, rq, r), dashaLine(V, now), card);
@@ -516,7 +558,8 @@
     else if (F.newMoon && (F.newMoon.date - now) / 864e5 < 21 && F.affMonth >= 0 && rq.scope !== 'day') move = move.replace(/\.$/, '') + (F.newMoon.date.toDateString() === now.toDateString() ? '. Start today: it is the new moon, the day for beginnings.' : '. Start on the new moon, ' + dayStr(F.newMoon.date, now) + ', the day for beginnings.');
     var body = paras.join(' ');
     var tone = rq.kind === 'yesno' || rq.kind === 'should' ? (F.score >= 1.5 ? 'yes' : F.score >= -0.5 ? 'hold' : 'no') : null;
-    return { key: key, text: head + ' ' + body + ' Do this: ' + move, head: head, seen: seen, body: body, paras: paras, move: move, tone: tone, facts: F, q: rq, norm: n, bucket: bucket,
+    var skyTxt = ''; try { if (F.planet) skyTxt = skyLine(F, rq, r); } catch (e) {}
+    return { key: key, sky: skyTxt, text: head + ' ' + body + ' Do this: ' + move, head: head, seen: seen, body: body, paras: paras, move: move, tone: tone, facts: F, q: rq, norm: n, bucket: bucket,
       card: F.card ? { img: TAROT().img(F.card.card), name: TAROT().title(F.card), reversed: F.card.reversed } : null, next: nextFor(rq, F, ctx) };
   }
 
