@@ -801,3 +801,6 @@ body.w3d .msg.scene:is([data-orb],[data-card]):not(.qaS):not(.ob)::after{content
 .jsave{background:#fff!important;color:#000!important}
 @keyframes jin{from{opacity:0;transform:translateY(14px) scale(.96);filter:blur(8px)}}
 .jtap .big,.jtap .rule{animation:none!important;opacity:1!important}
+/* kismat's short lines over the 3D world: spoken, not a bubble */
+body.w3d .msg.k:not(.lead){font-size:clamp(22px,6vw,28px);font-weight:400;letter-spacing:-.025em;line-height:1.2;max-width:min(100%,600px);text-wrap:pretty;padding:8px 0}
+body.w3d .msg.me{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}

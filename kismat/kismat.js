@@ -171,7 +171,8 @@
   function scene(pic, inner, ctx, cls) {
     return worldPic(node('<figure class="pic"><img src="' + picSrc(pic) + '" alt="" decoding="async"></figure><div class="body">' + inner + '</div>', 'scene ' + (cls || ''), ctx), pic);
   }
-  function kText(text, fresh, ctx, lead) { return node(esc(text), 'k' + (lead ? ' lead' : ''), ctx); }
+  // kismat's short lines are spoken: big, light, and they arrive word by word like the answers
+  function kText(text, fresh, ctx, lead) { var el = node(esc(text), 'k' + (lead ? ' lead' : ''), ctx); if (fresh && !lead) deblur(el); return el; }
   function meText(text) { return node(esc(text), 'me'); }
   function typing() { return node('<span class="orbw"><span class="orb"></span><span class="mute">Reading your stars…</span></span>', 'k'); }
 
@@ -960,6 +961,10 @@
     var pm = /\b(?:me and|you and|compatib\w* with|match with|fit with|how do i get on with|me n)\s+(\w+)/.exec(n) || /^(\w+) and me\b/.exec(n);
     if (pm && personIdx(pm[1]) >= 0) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@pair:' + personIdx(pm[1]), label || v); }
     if (/^(journal|my journal|write|diary|journal entry)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@journal', label || v); }
+    // small talk gets a short line back, not a reading
+    var SMALL = /^(hi|hello|hey|hii+|yo|namaste|good (morning|evening|night|afternoon))\b/.test(n) ? ['Hello, ' + (first(P.name || '') || 'you') + '. Ask me anything, or tap a card below.', 'I’m here. What’s on your mind?', 'Hello. The sky is quiet tonight. What do you want to know?'] :
+      /^(thanks|thank you|thx|ty|ok|okay|cool|nice|great|got it|alright)\b/.test(n) && n.split(' ').length <= 4 ? ['Any time. I’m here when you need the next step.', 'Go well. Come back tomorrow, your card changes.', 'Always. Want me to look at your week?'] : null;
+    if (SMALL) { var sl = SMALL[O._fnv(n + tk()) % SMALL.length]; setTimeout(function () { kText(sl, true, { kind: 'small' }); logMsg({ t: 'k', s: sl, ctx: { kind: 'small' } }); done(); setChips(chipsFor({ kind: 'small' })); toBottom(); }, 400); return; }
     if (/^(meditate|meditation|breathe|calm me down)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@meditate', label || v); }
     if (/\b(vision board|my vision)\b/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@vision', label || v); }
     if (/^(set a goal|new goal|my goals?|goals)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask(/my goals?|^goals$/.test(n) ? '@goals' : '@goal', label || v); }
