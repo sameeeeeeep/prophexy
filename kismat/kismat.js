@@ -775,6 +775,9 @@
     var html = '<img class="qa-bg' + (res.card && res.card.reversed && pic === res.card.img ? ' rev' : '') + '" src="' + picSrc(pic) + '" alt="">' +
       (pages.length > 1 ? '<div class="bars">' + pages.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') +
       '<div class="card"><div class="pages">' + pages.map(function (x, i) { return '<section class="pg" aria-label="' + (i + 1) + ' of ' + pages.length + '">' + x + '</section>'; }).join('') + '</div></div>';
+    // a real photograph for the moment you asked about, full bleed behind the answer
+    var PLATE = { love: 'love', marriage: 'love', breakup: 'love', friends: 'family', job: 'career', career: 'career', work: 'career', study: 'career', money: 'money', move: 'move', home: 'move', health: 'sleep', family: 'family', conflict: 'family', self: 'self', life: 'today' };
+    html = '<img class="qa-plate" src="art/plates/a-' + (PLATE[rq.topic] || (F.person ? 'love' : 'today')) + '.jpg" alt="" decoding="async">' + html;
     var d = node('<div class="body">' + html + '</div>', 'scene qaS' + (fresh ? ' arrive' : ''), { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] });
     d.style.setProperty('--qc', 'var(--' + col + ')');
     // what the 3D world shows behind this answer: the topic's planet in a glass orb, or the card itself

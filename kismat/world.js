@@ -79,6 +79,7 @@
     var loader = new T.TextureLoader();
     function tex(p) { var t = loader.load(p); t.colorSpace = T.SRGBColorSpace; return t; }
     function glass(r, tint) {
+      if (opt.textSwirl) { var nb = new T.Object3D(); return nb; }
       // clear like a soap bubble: mostly see-through, the room reflected on its skin, a rainbow sheen at the edges
       return new T.Mesh(new T.SphereGeometry(r, 48, 48), new T.MeshPhysicalMaterial({ color: tint || '#ffffff', metalness: 0.1, roughness: 0.04,
         iridescence: 1, iridescenceIOR: 1.8, iridescenceThicknessRange: [220, 900], clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.4, transparent: true, opacity: 0.32, depthWrite: false }));
@@ -167,7 +168,7 @@
       if (el === lastReel) return; lastReel = el; if (!el) return;
       var c = new T.Color(COL[el.dataset.c] || '#ffffff');
       reelHalo.material.color = c;
-      reelObj.visible = !!el.dataset.obj; reelIn.visible = !el.dataset.obj; if (el.dataset.obj) { reelObj.material.map = texC(el.dataset.obj); reelObj.material.blending = /\.png$/.test(el.dataset.obj) ? T.NormalBlending : T.AdditiveBlending; reelObj.material.needsUpdate = true; }
+      reelObj.visible = !!el.dataset.obj && !opt.textSwirl; reelIn.visible = !el.dataset.obj; if (el.dataset.obj) { reelObj.material.map = texC(el.dataset.obj); reelObj.material.blending = /\.png$/.test(el.dataset.obj) ? T.NormalBlending : T.AdditiveBlending; reelObj.material.needsUpdate = true; }
       if (el.dataset.orb) { var t = texC(el.dataset.orb); reelIn.material.map = t; reelIn.material.emissiveMap = t; reelIn.material.needsUpdate = true; }
       if (el.dataset.card) { rcardFront.map = texC(el.dataset.card); rcardFront.needsUpdate = true; }
     }
@@ -245,10 +246,10 @@
       var want = M.p.clone().add(V3(px * 0.6 + Math.sin(t * 0.21) * 0.25, -py * 0.4 + Math.cos(t * 0.17) * 0.18, 0));
       cam.position.lerp(want, k * 0.8); look.lerp(M.l, k * 0.8); cam.lookAt(look);
       starU.uTime.value = t; starU.uSize.value = (2.2 + st.warp * 3.5) * dayK; stars.rotation.y += dt * 0.006 * sp * (1 + st.warp * 14); stars.rotation.x = Math.sin(t * 0.05) * 0.05;
-      clouds.forEach(function (c, i) { c.position.x = c.userData.base.x + Math.sin(t * 0.07 + i * 2) * 3; c.position.y = c.userData.base.y + Math.cos(t * 0.05 + i) * 2; c.material.rotation = t * 0.01 * (i % 2 ? 1 : -1); });
+      clouds.forEach(function (c, i) { if (opt.textSwirl) c.visible = false; c.position.x = c.userData.base.x + Math.sin(t * 0.07 + i * 2) * 3; c.position.y = c.userData.base.y + Math.cos(t * 0.05 + i) * 2; c.material.rotation = t * 0.01 * (i % 2 ? 1 : -1); });
       // centre
       vis(core, st.core); var cs = Math.max(0.001, st.core) * (1 + Math.sin(t * 1.3) * 0.025 + st.bloom * (0.25 + Math.sin(t * 2) * 0.08));
-      core.scale.setScalar(cs); coreIn.rotation.y += dt * 0.15 * sp; halo.material.opacity = Math.min(1, st.core) * (0.55 + Math.sin(t * 0.9) * 0.12 + st.bloom * 0.4); halo.scale.setScalar(5.5 + st.bloom * 6);
+      core.scale.setScalar(cs); coreIn.rotation.y += dt * 0.15 * sp; halo.material.opacity = Math.min(1, st.core) * (opt.textSwirl ? 0.18 : 1) * (0.55 + Math.sin(t * 0.9) * 0.12 + st.bloom * 0.4); halo.scale.setScalar(5.5 + st.bloom * 6);
       // orbs: a turning cluster, spun by your finger, the front one named under it
       spinV *= Math.pow(0.12, dt); spinA += (0.12 * sp + spinV * 60) * dt;
       vis(orbs, st.orbs); orbs.rotation.y = spinA; orbs.rotation.x = Math.sin(t * 0.13) * 0.12;
