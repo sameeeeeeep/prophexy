@@ -33,7 +33,7 @@
     { k: 'family', w: /\b(mom|mum|mother|dad|father|parents?|brother|sister|sibling|family|in laws?|grand\w+)\b/, cyc: 4 },
     { k: 'friends', w: /\b(friends?|friendship|bestie|social|lonely|loneliness)\b/, cyc: 3 },
     { k: 'conflict', w: /\b(fight|argu\w*|angry|upset with|enemy|conflict|forgive|apolog\w*|hurt me|betray\w*)\b/, cyc: 2 },
-    { k: 'job', w: /\b(jobs?|interview|hired|offer letter|resign|quit|fired|layoff|laid off|boss|manager|promotion|raise|appraisal|colleagues?|coworkers?|office|switch jobs?|teams?|role|position|workplace|hr|notice period|transfer|department|new joiner|onboarding|probation)\b/, cyc: 8 },
+    { k: 'job', w: /\b(jobs?|interview|hired|offer letter|resign|quit|fired|layoff|laid off|boss|manager|promot\w*|raises?|hike|increment|pay rise|appraisal|colleagues?|coworkers?|office|switch jobs?|teams?|role|position|workplace|hr|notice period|transfer|department|new joiner|onboarding|probation)\b/, cyc: 8 },
     { k: 'career', w: /\b(career|calling|purpose|path|work|profession|startup|business|company|founder|launch|clients?|customers?|product)\b/, cyc: 8 },
     { k: 'money', w: /\b(money|rich|wealth|debt|loan|salary|income|invest\w*|savings?|afford|financ\w*|paid|funding|raise money|crypto|stocks?)\b/, cyc: 8 },
     { k: 'home', w: /\b(house|home|flat|apartment|buy a|property|rent|mortgage|land|flatmates?|roommates?|landlord)\b/, cyc: 4 },
@@ -551,7 +551,7 @@
     paras.push(personLine(F, rq, r));
     paras = paras.filter(function (x) { return x && x.trim(); });
     var move = KV ? KV.move(rq.topic, rv) : pick(r, MOVES[rq.topic] || MOVES.life);
-    var seen = KV && F.sun && !R0 && rq.topic !== 'today' && rq.scope !== 'day' ? KV.seen(rq.topic, F.sun, rv) : '';
+    var seen = KV && F.sun && !R0 && rq.topic !== 'today' && rq.scope !== 'day' ? KV.seen(rq.topic === 'job' && /\b(promot\w*|raises?|hike|increment|pay rise|appraisal|recogni[sz]\w*|lead the team|grow here)\b/.test(n) ? 'jobgrow' : rq.topic, F.sun, rv) : '';
     if (seen) paras.unshift(seen);
     var gday = goodDayShort(V, now);
     if ((rq.kind === 'should' || rq.kind === 'day' || rq.kind === 'how') && gday) move = move + (gday === 'today' || gday === 'tomorrow' ? ' Do it ' + gday + '.' : ' The day for it: ' + gday + '.');

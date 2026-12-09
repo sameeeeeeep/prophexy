@@ -31,12 +31,12 @@
     cv.style.left = -pad + 'px'; cv.style.top = -pad + 'px'; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     cv.width = W * DPR; cv.height = H * DPR;
     var size = parseFloat(cs.fontSize), off = document.createElement('canvas'); off.width = W; off.height = H;
-    var o = off.getContext('2d', { willReadFrequently: true }); o.font = cs.fontStyle + ' 250 ' + cs.fontSize + ' ' + cs.fontFamily;   // thin strokes: one line of stars per stroke, like a constellation o.fillStyle = '#fff';
+    var o = off.getContext('2d', { willReadFrequently: true }); o.font = cs.fontStyle + (parseFloat(cs.fontSize) < 44 ? ' 400 ' : ' 250 ') + cs.fontSize + ' ' + cs.fontFamily;   // thin strokes: one line of stars per stroke, like a constellation o.fillStyle = '#fff';
     var m = o.measureText('Hg'), asc = m.fontBoundingBoxAscent || size * 0.8, desc = m.fontBoundingBoxDescent || size * 0.2;
     var list = chars(el);
     list.forEach(function (c) { var x = c.b.left - box.left + pad, y = c.b.top - box.top + pad + (c.b.height - (asc + desc)) / 2 + asc; o.fillText(c.ch, x, y); });
     // dots spaced evenly along each stroke (a Poisson sample of the ink), joined to their neighbours: connect-the-dots letters
-    var gap = Math.max(3.4, size / 12.5), gap2 = gap * gap, link2 = Math.pow(gap * 1.45, 2), img = o.getImageData(0, 0, W, H).data, pts = [], letters = [];
+    var gap = Math.max(2.7, size / (size < 44 ? 11.5 : 12.5)), gap2 = gap * gap, link2 = Math.pow(gap * 1.45, 2), img = o.getImageData(0, 0, W, H).data, pts = [], letters = [];
     list.forEach(function (c, ci) {
       var x0 = Math.max(0, Math.floor(c.b.left - box.left + pad - 3)), x1 = Math.min(W, Math.ceil(c.b.right - box.left + pad + 3)), y0 = Math.max(0, Math.floor(c.b.top - box.top + pad - 6)), y1 = Math.min(H, Math.ceil(c.b.bottom - box.top + pad + 6));
       var ink = [], mine = [];
