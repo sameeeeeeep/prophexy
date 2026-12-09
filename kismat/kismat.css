@@ -1156,3 +1156,45 @@ body.w3d .scene.qaS .qa.qa-stars .big.long3{font-size:clamp(28px,7.6vw,36px)}
 .pg-sky .sky-line,.pg-move .qa-memo{font-size:20px;line-height:1.35;color:#f6ead6}
 .pg-move{display:flex;flex-direction:column;gap:18px}
 .pg-sky .sky-rule{font-size:16px;line-height:1.4;color:rgba(246,234,214,.66);margin-top:14px}
+/* star atlas detail pages (the chosen C) */
+.pg-at{display:flex;flex-direction:column}
+.atlas{position:relative;width:min(78%,300px);aspect-ratio:1;margin:4px auto 18px;--g:rgba(226,186,120,.75)}
+.at-disc{position:absolute;inset:9%;border-radius:50%;background:50%/cover;opacity:0;transform:scale(.88);transition:opacity 1.2s ease,transform 1.6s cubic-bezier(.2,.8,.2,1);
+  -webkit-mask:radial-gradient(closest-side,#000 82%,transparent);mask:radial-gradient(closest-side,#000 82%,transparent)}
+.at-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.at-svg *{fill:none;stroke:var(--g);stroke-width:.35;vector-effect:non-scaling-stroke}
+.at-svg .at-r,.at-svg .at-l,.at-svg .at-cl{stroke-dasharray:1;stroke-dashoffset:1;stroke-width:1}
+.at-svg .at-r2{stroke-opacity:.45}
+.at-svg .at-o{stroke-opacity:.5}
+.at-svg .at-t{stroke-width:1;opacity:0;transition:opacity .8s .9s}
+.at-svg .at-p{fill:#f6d9a6;stroke:none;opacity:0;transition:opacity .4s calc(1.2s + var(--i)*.25s)}
+.at-svg .at-st{fill:#fff4dd;stroke:none;opacity:0;filter:drop-shadow(0 0 1.5px #ffd79a);transition:opacity .6s .6s}
+.at-svg .at-cl{stroke:rgba(255,226,170,.85)}
+.at-lab{position:absolute;transform:translateY(-120%);font-size:13px;line-height:1.1;white-space:nowrap;color:#f6ead6;opacity:0;transition:opacity .6s calc(1.5s + var(--i)*.25s)}
+.at-lab.at-left{text-align:right}
+.atlas.in .at-disc{opacity:1;transform:none}
+.atlas.in .at-r{stroke-dashoffset:0;transition:stroke-dashoffset 1.6s cubic-bezier(.4,0,.2,1)}
+.atlas.in .at-r2{transition-delay:.2s}.atlas.in .at-o{transition:stroke-dashoffset 2.2s .4s cubic-bezier(.4,0,.2,1)}
+.atlas.in .at-l{stroke-dashoffset:0;transition:stroke-dashoffset .6s calc(1.2s + var(--i)*.25s)}
+.atlas.in .at-cl{stroke-dashoffset:0;transition:stroke-dashoffset .5s calc(.9s + var(--i)*.12s)}
+.atlas.in .at-t,.atlas.in .at-p,.atlas.in .at-st,.atlas.in .at-lab{opacity:1}
+.at-h{font:600 28px/1.1 Geist,system-ui,sans-serif;letter-spacing:-.02em;color:#f6ead6;margin:0 0 10px;padding-top:14px;border-top:1px solid rgba(226,186,120,.35)}
+.pg-at .sky-line,.pg-at .pg-why p{font-size:17px;line-height:1.42;color:rgba(246,234,214,.92);margin:0 0 10px}
+.pg-at .sky-rule{font-size:15px;margin-top:4px}
+.pg-at .pg-move .move{margin:4px 0 0}
+/* on the detail pages the lake keeps its ridge and water, but the planet moves into the atlas */
+body.w3d .scene.qaS.deep .qa-plate.lake .lk-pl,body.w3d .scene.qaS.deep .qa-plate.lake .lk-rf{opacity:0;transition:opacity .5s}
+body.w3d .scene.qaS.deep .qa-plate.lake .lk-sky::after{background:linear-gradient(180deg,rgba(3,7,10,.86),rgba(3,7,10,.7) 60%,rgba(3,7,10,.3) 72%,transparent 80%)}
+@media (prefers-reduced-motion:reduce){.atlas *{transition:none !important}}
+.atlas{width:min(66%,270px);margin:0 auto 12px}
+.at-lab{transform:none;white-space:normal;max-width:52%;font-size:12.5px;line-height:1.2}
+.at-lab.at-left{left:-14%;top:-6%;text-align:left}
+.at-lab.at-r{right:-14%;top:-6%;text-align:right}
+.at-lab.at-low{top:auto;bottom:-6%}
+.at-h{font-size:24px;padding-top:12px;margin-bottom:8px}
+.pg-at .sky-line,.pg-at .pg-why p{font-size:16px;line-height:1.4}
+.at-svg *{vector-effect:none;stroke-width:.42}
+.at-svg .at-r,.at-svg .at-l,.at-svg .at-cl{stroke-width:.42}
+.at-svg .at-t{stroke-width:.42}
+.at-svg .at-cl{stroke-width:.5}
+.pg-at .qa-memo{color:rgba(246,234,214,.9);text-shadow:0 1px 8px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.8);font-size:15px}

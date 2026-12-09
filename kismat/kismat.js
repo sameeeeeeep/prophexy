@@ -714,9 +714,34 @@
   // sideways pages inside a reel: the bars follow the swipe, a tap on the right half goes forward, and the first time it shows it nudges once
   function pager(d) {
     var pg = d.querySelector('.pages'), bars = d.querySelectorAll('.bars i'); if (!pg || bars.length < 2) return;
-    pg.addEventListener('scroll', function () { var k = Math.round(pg.scrollLeft / pg.clientWidth); [].forEach.call(bars, function (b, i) { b.classList.toggle('on', i <= k); }); d.classList.toggle('deep', k > 0); }, { passive: true });
+    pg.addEventListener('scroll', function () { var k = Math.round(pg.scrollLeft / pg.clientWidth); [].forEach.call(bars, function (b, i) { b.classList.toggle('on', i <= k); }); d.classList.toggle('deep', k > 0); var at = pg.children[k] && pg.children[k].querySelector('.atlas'); if (at) at.classList.add('in'); }, { passive: true });
     if (!localStorage.getItem('kismat.swiped')) { setTimeout(function () { if (!pg.isConnected || pg.scrollLeft) return; pg.scrollTo({ left: 70, behavior: 'smooth' }); setTimeout(function () { pg.scrollTo({ left: 0, behavior: 'smooth' }); }, 650); }, 2600);
       pg.addEventListener('scroll', function once() { if (pg.scrollLeft > pg.clientWidth * 0.5) { localStorage.setItem('kismat.swiped', 1); pg.removeEventListener('scroll', once); } }, { passive: true }); }
+  }
+  // the chosen detail look (C): a page from a star atlas. A round plate of real sky, gold rings drawn over it,
+  // and labelled points with leader lines; the rings draw themselves when you swipe to the page
+  var MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function atlas(img, labels, extra) {
+    var svg = '<svg class="at-svg" viewBox="0 0 100 100" aria-hidden="true">' +
+      '<circle class="at-r" pathLength="1" cx="50" cy="50" r="45"/><circle class="at-r at-r2" pathLength="1" cx="50" cy="50" r="38"/>' +
+      '<ellipse class="at-r at-o" pathLength="1" cx="50" cy="50" rx="49" ry="15" transform="rotate(-24 50 50)"/>' +
+      '<path class="at-t" d="M50 1v8M50 91v8M1 50h8M91 50h8"/>' + (extra || '');
+    var labs = '';
+    (labels || []).forEach(function (L, i) {
+      // each label lives in a corner of the plate, its leader running from a point on the ring out to it
+      var right = Math.cos(L.a * Math.PI / 180) >= 0, low = Math.sin(L.a * Math.PI / 180) > 0, an = (right ? (low ? 45 : -45) : (low ? 135 : -135)) * Math.PI / 180;
+      var px = 50 + 45 * Math.cos(an), py = 50 + 45 * Math.sin(an), ex = right ? 90 : 10, ey = low ? 92 : 8;
+      svg += '<circle class="at-p" style="--i:' + i + '" cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="1.3"/><path class="at-l" style="--i:' + i + '" pathLength="1" d="M' + px.toFixed(1) + ' ' + py.toFixed(1) + 'L' + ex + ' ' + ey + '"/>';
+      labs += '<span class="at-lab' + (right ? ' at-r' : ' at-left') + (low ? ' at-low' : '') + '" style="--i:' + i + '">' + esc(L.t) + '</span>';
+    });
+    return '<div class="atlas"><div class="at-disc" style="background-image:url(' + img + ')"></div>' + svg + '</svg>' + labs + '</div>';
+  }
+  function atlasStars(sign) {
+    var c = window.KStars && sign && KStars.chart(sign); if (!c) return '';
+    var P2 = function (p) { return [16 + p[0] * 0.68, 16 + p[1] * 0.68]; }, o = '';
+    c.lines.forEach(function (l, i) { var a = P2(c.stars[l[0]]), b = P2(c.stars[l[1]]); o += '<line class="at-cl" style="--i:' + i + '" pathLength="1" x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '"/>'; });
+    c.stars.forEach(function (p) { var a = P2(p); o += '<circle class="at-st" cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="' + Math.max(0.9, 2.6 - p[2] * 0.45).toFixed(2) + '"/>'; });
+    return o;
   }
   function answerCard(res, text, src, fresh) {
     var F = res.facts, rq = res.q, whenish = rq.kind === 'when' && F.when;
@@ -778,18 +803,24 @@
     if (split) {
       // the answer alone, written in the stars; everything else waits on the pages after it
       pages.push('<div class="qa qa-stars" style="--c:var(--' + col + ')">' + (qText ? pill(qText) : '') + bigHtml + '</div><p class="swipe-hint">Swipe for why</p>');
-      if (res.sky || rule) pages.push(pill('The sky behind it') + '<div class="pg-sky" data-world="' + (FLY[rq.topic] || 'sun') + '">' + (res.sky ? '<p class="sky-line">' + esc(res.sky) + '</p>' : '') + (rule ? '<p class="sky-rule">' + esc(rule) + '</p>' : '') + '</div>');
+      var w1 = FLY[rq.topic] || 'sun', pl = F.planet || cap(w1), skyLabs = [{ a: -150, t: pl }];
+      if (F.pSign) skyLabs.push({ a: 25, t: 'in ' + F.pSign });
+      if (F.ingress && F.ingress.date) { var ig = new Date(F.ingress.date); skyLabs.push({ a: 140, t: ig.getDate() + ' ' + MON3[ig.getMonth()] + ': ' + F.ingress.sign }); }
+      if (res.sky || rule) pages.push('<div class="pg-at">' + atlas('art/planets/' + w1 + '.jpg', skyLabs) + '<h3 class="at-h">The sky behind it</h3>' + (res.sky ? '<p class="sky-line">' + esc(res.sky) + '</p>' : '') + (rule ? '<p class="sky-rule">' + esc(rule) + '</p>' : '') + '</div>');
     } else {
       pages.push('<div class="qa" style="--c:var(--' + col + ')">' + (qText ? pill(qText) : '') + bigHtml +
         (rule ? '<p class="qa-rule">' + esc(rule) + '</p>' : '') + (res.memo ? '<p class="qa-memo">' + esc(res.memo) + '</p>' : '') + '</div>' + moveHtml + aiHtml);
     }
     var long = (text ? [text] : (res.paras || [])).filter(function (x) { return x && x.length > 8 && x !== res.seen && firstSentence(x) !== big && !/^The day for it|^Do it (today|tomorrow)/.test(x); });
     if (cardBig) long = why.concat(long); if (split && res.sky) long = long.map(function (x) { return x.replace(res.sky, '').replace(/\s{2,}/g, ' ').trim(); }).filter(function (x) { return x.length > 8; });
-    if (long.length) pages.push(pill('Why') + '<div class="pg-why">' + long.slice(0, 3).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>');
+    var whyLabs = []; if (F.py) whyLabs.push({ a: -35, t: 'Your ' + F.py + ' year' }); if (F.pyNext && F.daysLeft != null && F.daysLeft < 60) whyLabs.push({ a: 155, t: 'Next: ' + F.pyNext }); if (F.phase) whyLabs.push({ a: 60, t: /moon/i.test(F.phase) ? cap(F.phase) : 'Moon ' + F.phase });
+    if (long.length) pages.push(split ? '<div class="pg-at">' + atlas('art/feed/journal.webp', whyLabs) + '<h3 class="at-h">Why</h3><div class="pg-why">' + long.slice(0, 2).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div></div>'
+      : pill('Why') + '<div class="pg-why">' + long.slice(0, 3).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>');
     if (whenish) pages.push(pill('When') + '<div class="big long">' + esc(big) + '</div>' + timeline(F));
     if (res.card && F.card) pages.push(pill('Your card: ' + res.card.name) + '<div class="pg-card"><img class="' + (res.card.reversed ? 'rev' : '') + '" src="' + res.card.img + '" alt="' + esc(res.card.name) + '">' +
       '<p>' + esc(firstSentence(T.meaning(F.card)) + (F.card.reversed ? ' Reversed: it is there, but blocked.' : '')) + '</p></div>');
-    if (split && (moveHtml || res.memo)) pages.push(pill('Your move') + '<div class="pg-move">' + moveHtml + (res.memo ? '<p class="qa-memo">' + esc(res.memo) + '</p>' : '') + aiHtml + '</div>');
+    var sg = mySign();
+    if (split && (moveHtml || res.memo)) pages.push('<div class="pg-at">' + atlas('art/lake/sky.webp', sg ? [{ a: -30, t: 'Your ' + sg }] : [], atlasStars(sg)) + '<h3 class="at-h">Your move</h3><div class="pg-move">' + moveHtml + (res.memo ? '<p class="qa-memo">' + esc(res.memo) + '</p>' : '') + aiHtml + '</div></div>');
     var html = '<img class="qa-bg' + (res.card && res.card.reversed && pic === res.card.img ? ' rev' : '') + '" src="' + picSrc(pic) + '" alt="">' +
       (pages.length > 1 ? '<div class="bars">' + pages.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') +
       '<div class="card"><div class="pages">' + pages.map(function (x, i) { return '<section class="pg" aria-label="' + (i + 1) + ' of ' + pages.length + '">' + x + '</section>'; }).join('') + '</div></div>';
