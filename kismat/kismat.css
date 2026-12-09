@@ -816,3 +816,13 @@ body.w3d .msg.me{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgb
 .st-ends{display:flex;justify-content:space-between;font-size:15px;opacity:.6}
 .st-says{min-height:2.6em;margin:6px 0 0;font-size:17px;opacity:.85}
 .st-dream{justify-content:center;margin-top:22px;max-width:440px}
+/* desktop: the 3D world fills the screen, the words keep to one phone-width column down the middle */
+body.w3d .echo{display:none}
+@media (min-width:760px){
+  body.w3d #thread{max-width:600px;margin-left:auto;margin-right:auto;padding-left:24px;padding-right:24px}
+  body.w3d .hero .say{max-width:560px;margin-left:auto;margin-right:auto;text-align:center}
+  body.w3d .hero .say p{margin-left:auto;margin-right:auto;font-size:19px}
+  body.w3d .scene.qaS,body.w3d .msg.scene{max-width:none}
+  body.w3d .dock{max-width:600px;left:0;right:0;margin:0 auto}
+  body.w3d .orb-q{font-size:17px}
+}
