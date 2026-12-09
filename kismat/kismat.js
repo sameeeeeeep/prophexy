@@ -788,7 +788,7 @@
     var bigHtml = '<div class="big' + (big.length > 40 ? ' long' : '') + (big.length > 85 ? ' long2' : '') + (big.length > 150 ? ' long3' : '') + '">' + esc(big) + '</div>';
     var moveHtml = !text && mvText ? '<div class="move"><b>' + esc(cap(mvText.replace(/\.$/, ''))) + '.</b></div>' : '';
     var aiHtml = src === 'ai' ? '<p class="mute">Worded by your Claude, from your chart.</p>' : '';
-    var split = starsOn() && document.documentElement.classList.contains('night');
+    var split = document.documentElement.classList.contains('night');   // at night the answer is always a story of pages; star writing only changes how the headline is drawn
     if (split) {
       // the answer alone, written in the stars; everything else waits on the pages after it
       pages.push('<div class="qa qa-stars" style="--c:var(--' + col + ')">' + (qText ? pill(qText) : '') + bigHtml + '</div><p class="swipe-hint">Swipe for why</p>');
