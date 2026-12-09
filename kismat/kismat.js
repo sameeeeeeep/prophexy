@@ -33,7 +33,7 @@
   function persist() { P.updated = Date.now(); save('kismat.profile', P); try { if (typeof syncSoon === 'function') syncSoon(); } catch (e) {} swProfile(); }
   // the morning notification is written by the service worker, which can't read localStorage: give it the chart
   function swProfile() { try { if (window.caches && P.dob) caches.open('kismat-profile').then(function (c) { c.put('profile', new Response(JSON.stringify({ name: P.name, dob: P.dob, tob: P.tob || '', pid: pidOf(P), rw: Object.keys(P.changes || {}).sort().slice(-40), goals: (P.goals || []).map(function (g) { var pl = PLAN[g.topic] || PLAN.life; return g.step < pl.length ? { topic: g.topic, next: pl[g.step] } : null; }).filter(Boolean) }))); }); } catch (e) {} }
-  function logMsg(m) { LOG.push(m); if (LOG.length > 400) LOG = LOG.slice(-400); save('kismat.thread', LOG); }
+  function logMsg(m) { if (!m.at) m.at = Date.now(); LOG.push(m); if (LOG.length > 400) LOG = LOG.slice(-400); save('kismat.thread', LOG); }
 
   /* ================= the chart ================= */
   function red(n) { while (n > 9 && n !== 11 && n !== 22) n = String(n).split('').reduce(function (a, c) { return a + +c; }, 0); return n; }
@@ -721,7 +721,14 @@
       var prior = LOG.filter(function (m) { return m.t === 'me' && m.s && m.s.charAt(0) !== '@' && m.s !== qText && TOPIC_AREA[O.topicOf(m.s, P.people)] === area; }).length;
       var pn = F.person && new RegExp('\\b' + first(F.person.name) + '\\b', 'i').test(qText) ? first(F.person.name) : '', pc = pn ? LOG.filter(function (m) { return m.t === 'me' && m.s && m.s !== qText && new RegExp('\\b' + pn + '\\b', 'i').test(m.s); }).length : 0;
       var ORD = function (n) { return n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'); };
-      res.memo = pc ? 'Your ' + ORD(pc + 1) + ' question about ' + pn + '.' : prior ? 'Your ' + ORD(prior + 1) + ' question about ' + (rq.topic === 'today' || rq.scope === 'day' ? 'your days' : (AREA_NAME[area] || 'this').toLowerCase()) + '.' : '';
+      // kismat remembers: the last thing you asked in this area, and how often it comes back
+      var same = LOG.filter(function (m) { return m.t === 'me' && m.s && m.s.charAt(0) !== '@' && m.s.length > 6 && m.s !== qText && (pn ? new RegExp('\\b' + pn + '\\b', 'i').test(m.s) : TOPIC_AREA[O.topicOf(m.s, P.people)] === area); }), last = same[same.length - 1];
+      var ago = function (t) { if (!t) return ''; var d = Math.round((Date.now() - t) / 864e5); return d < 1 ? ' earlier today' : d === 1 ? ' yesterday' : d < 14 ? ' ' + d + ' days ago' : d < 60 ? ' ' + Math.round(d / 7) + ' weeks ago' : ' ' + Math.round(d / 30) + ' months ago'; };
+      var subj = pn || (rq.topic === 'today' || rq.scope === 'day' ? 'your days' : (AREA_NAME[area] || 'this').toLowerCase());
+      var qq = last ? last.s.replace(/\s+/g, ' ').trim() : ''; if (qq.length > 44) qq = qq.slice(0, 42).replace(/\s+\S*$/, '') + '…';
+      res.memo = !last ? '' : same.length >= 3 ? 'You keep coming back to ' + subj + ': ' + ORD(same.length + 1) + ' time. Last' + (ago(last.at) || ' time') + ' you asked “' + qq + '”' :
+        'You asked “' + qq + '”' + (ago(last.at) || ' before') + '.';
+      void prior; void pc;
     }
     // the move: your own goal in this area comes before a stock move (a drawn card keeps its own advice)
     var goalMv = '';
