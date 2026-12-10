@@ -1356,4 +1356,8 @@ body.tabs .msg.day .xa-msg{margin-top:0}
 .pd-card.pd-old .pd-say{font-size:40px;padding:12px 0}
 .pd-link{margin:0 0 14px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.07);font-size:17px;line-height:1.35;color:#f4f1ea}
 html:has(body.tabs){scroll-snap-type:y proximity}
-body.tabs .msg.day:has(.pd-card){scroll-snap-align:start}
+body.tabs .msg.day:has(.pd-card,.pd-more){scroll-snap-align:start}
+.pd-more .pd-quote{margin:6px 0 8px;font-size:19px;line-height:1.3;color:#f4f1ea}
+.pd-row{padding:14px 0;border-top:1px solid rgba(255,255,255,.1)}
+.pd-row b{display:block;font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;font-size:24px;letter-spacing:.02em;text-transform:uppercase;color:#f2c46b;margin-bottom:4px}
+.pd-row p{margin:0;font-size:18px;line-height:1.4;color:#f4f1ea}

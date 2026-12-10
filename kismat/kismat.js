@@ -153,7 +153,7 @@
   // a new card lands with its top under the bar, so you read it from the start; short replies just follow the thread
   function toBottom(smooth) { if (HOME) return; requestAnimationFrame(function () {
     var bottom = document.documentElement.scrollHeight - innerHeight, top = bottom, sc = null, k = 0;
-    for (var e = thread.lastElementChild; e && k < 3; e = e.previousElementSibling, k++) { if (e.classList.contains('scene') || (e.classList.contains('day') && e.querySelector('.pd-card'))) { sc = e; break; } if (e.classList.contains('me')) break; }
+    for (var e = thread.lastElementChild; e && k < 3; e = e.previousElementSibling, k++) { if (e.classList.contains('scene') || (e.classList.contains('day') && e.querySelector('.pd-card,.pd-more'))) { sc = e; break; } if (e.classList.contains('me')) break; }
     if (sc) { var bar = (document.querySelector('.top') || {}).offsetHeight || 64; top = Math.min(bottom, sc.getBoundingClientRect().top + scrollY - bar - 12); }
     // far away: jump to just short of the answer, then glide the last bit, so you never ride through your whole history
     top = Math.max(0, top); var gap = top - scrollY;
@@ -244,15 +244,27 @@
     health: { hi: ['You have more energy tonight than at noon.', 'Your body says yes today to the thing you keep skipping.', 'Sleep comes easily tonight.'], lo: ['You run out of steam by mid-afternoon today.', 'Your body asks you to slow down today.', 'A skipped meal catches up with you today.'] },
     pd: { 1: 'Something new begins today, smaller than it looks.', 2: 'Someone comes to you today. You do not have to chase.', 3: 'Something you say today travels further than you think.', 4: 'One dull task today turns out to matter.', 5: 'Plans change today, and the change suits you.', 6: 'Someone at home needs you today.', 7: 'The answer comes today when you stop looking for it.', 8: 'You get a chance to name your price today.', 9: 'Something ends today, and it is a relief.', 11: 'Your first hunch today is right.', 22: 'A small decision today lasts for years.' }
   };
+  // more about each prediction, line for line with PRED: how it tends to show up, and what to look for
+  var PMORE = {
+    love: { hi: ['It comes as words, not a gesture: a text, a call or a line said in passing. It may be from someone you did not expect.', 'It is a reply, not a new person. It will be shorter than you hoped, and it still counts.', 'Look for it in tone: a longer reply, a question about you, an offer to meet.'],
+      lo: ['It will be a text or a joke read in the wrong mood. It clears if you say it again out loud.', 'They are busy with their own thing. One light message is enough; do not send three.', 'It comes up over something small: lateness, a tone, a chore. The real subject is older than today.'] },
+    money: { hi: ['Think refund, repayment, cashback or a bill that comes in lower. It is likely a small amount.', 'A client, a boss or family raises it first. That is your opening to say your number.', 'It is something you put your own time or skill into, not luck or a tip from someone.'],
+      lo: ['A fee, a fare or a repair. Check the bill before you pay it.', 'The reply is late, not a no. Do not follow up before tomorrow.', 'It will look like a treat you have earned. Put it in the basket and decide tomorrow.'] },
+    work: { hi: ['It may be one line of praise, or your work quoted back to you. It comes from someone senior to you or outside your team.', 'A reply, an intro or a second look at something you sent. It is a small opening; answer the same day.', 'Start it before lunch. The first twenty minutes are the only hard part.'],
+      lo: ['A meeting moves or someone asks for more time. Nothing is lost by it.', 'It is their day, not your work. Keep replies short and in writing.', 'This is about the thing you want off your desk. Check it once more before you send it.'] },
+    health: { hi: ['The lift comes after sunset. Keep the evening free for the thing you want to do well.', 'The walk, the stretch, the early night: it feels easy today. Do it once and do not make a plan out of it.', 'You will feel it by ten. Put the phone in another room.'],
+      lo: ['It hits between two and four. Put the hard thing before lunch.', 'A stiff neck, heavy eyes, a short temper: that is the sign. Cut one thing from today.', 'It shows as a headache or a mood. Eat before you decide anything.'] },
+    pd: { 1: 'It looks like a small yes: a first message, a first page, a sign-up. It does not need to be big today.', 2: 'A call, a visit or a request for help. Say yes to the first one.', 3: 'A post, a comment or a thing said in a meeting. Say it plainly; someone repeats it.', 4: 'Paperwork, a fix, a form. Do the one you have been putting off.', 5: 'A cancelled plan or a new invite. Take the new one.', 6: 'A parent, a partner or a child. It is about time, not money.', 7: 'It comes on a walk, in the shower or just before sleep. Keep something to write on.', 8: 'A rate, a salary or a favour owed. Say the number once and stop talking.', 9: 'A task, a chat thread or a habit. Let it close without a speech.', 11: 'It is the thought you have before you start reasoning. Write it down in the morning.', 22: 'It will feel routine: a yes, a booking, a purchase. Take ten extra minutes over it.' }
+  };
   function dayPrediction(Dr) {
-    Dr = Dr || dayRead(); var C = Dr.C, R = Dr.R, seed = O._fnv(C.pid + '|' + C.day + '|pred'), text = PRED.pd[C.pd] || PRED.pd[5], why = 'Your personal day is ' + C.pd + '.', area = 'day';
+    Dr = Dr || dayRead(); var C = Dr.C, R = Dr.R, seed = O._fnv(C.pid + '|' + C.day + '|pred'), text = PRED.pd[C.pd] || PRED.pd[5], why = 'Your personal day is ' + C.pd + '.', area = 'day', more = PMORE.pd[PRED.pd[C.pd] ? C.pd : 5];
     if (R && R.areas && R.areas.length) {
       var hi = R.areas.slice().sort(function (a, b) { return b.score - a.score; })[0], lo = R.areas.slice().sort(function (a, b) { return a.score - b.score; })[0], pick = null;
       if (hi.score >= 4 && (R.verdict !== 'wait' || lo.score > 2)) pick = [hi, 'hi']; else if (lo.score <= 2) pick = [lo, 'lo'];
-      if (pick && PRED[pick[0].k]) { var l = PRED[pick[0].k][pick[1]]; text = l[seed % l.length]; area = pick[0].k; why = pick[0].name + ' is ' + pick[0].score + ' of 5 for you today.'; }
+      if (pick && PRED[pick[0].k]) { var l = PRED[pick[0].k][pick[1]]; text = l[seed % l.length]; more = PMORE[pick[0].k][pick[1]][seed % l.length]; area = pick[0].k; why = pick[0].name + ' is ' + pick[0].score + ' of 5 for you today.'; }
     }
     var sky = R && R.systems && R.systems[0] && R.systems[0].line;
-    return { text: text, why: why, sky: sky || '', area: area, day: C.day };
+    return { text: text, why: why, more: more, sky: sky || '', area: area, day: C.day };
   }
   function record() { var r = P.record || {}, ks = Object.keys(r), right = ks.filter(function (k) { return r[k] >= 1; }).length; return { n: ks.length, right: right }; }
   // one move per area that lifts it: the coach's half of the prediction
@@ -994,7 +1006,7 @@
   var DEFAULTS = [['What’s today like?', '@today', 1], ['Right now', '@now'], ['My week', '@week'], ['Who I am', '@you'], ['Set a goal', '@goal'], ['Journal', '@journal'], ['Meditate', '@meditate'], ['My people', '@people'], ['Vision board', '@vision'], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['Will this year be good?', 'Will this year be good for me?'], ['Look back at my years', '@past'], ['My numbers', '@numbers']];
   function chipsFor(ctx) {
     if (!ctx) return DEFAULTS;
-    if (ctx.kind === 'pred') return predChips().filter(function (c) { return c[1] !== '@p' + ctx.asked; }).map(function (c, i) { return i === 0 ? [c[0], c[1], 1] : [c[0], c[1]]; });
+    if (ctx.kind === 'pred') return predChips().filter(function (c) { return c[1] !== '@p' + ctx.asked && !(ctx.asked === 'more' && /^@p(who|when|do)$/.test(c[1])); }).map(function (c, i) { return i === 0 ? [c[0], c[1], 1] : [c[0], c[1]]; });
     if (ctx.kind === 'past') return [['Show me today', '@skippast', 1]].concat(DEFAULTS.slice(1));
     if (ctx.kind === 'check') return [['Spot on', '@rec:2', 1], ['Partly', '@rec:1'], ['Not really', '@rec:0']];
     if (ctx.kind === 'week') return [['Tomorrow?', '@tomorrow', 1], ['Draw a card', '@tarot'], ['Look back at my years', '@past'], ['When will money come?', 'When will money come in?']];
@@ -1087,6 +1099,7 @@
     busy = true;
     meText(label || v); logMsg({ t: 'me', s: label || v });
     var done = function () { busy = false; toBottom(); if (queue.length) { var nx = queue.shift(); setTimeout(function () { ask(nx[0], nx[1]); }, 250); } };
+    if (v === '@pmore') { setTimeout(function () { predMore(); logMsg({ t: 'pmore', d: tk() }); done(); setChips(chipsFor({ kind: 'pred', asked: 'more' })); }, 450); return; }
     if (/^@p(why|when|who|do)$/.test(v)) { var pk = v.slice(2); setTimeout(function () { var pa = predAnswer(pk); kText(pa, true, { kind: 'pred', asked: pk }); logMsg({ t: 'k', s: pa, ctx: { kind: 'pred', asked: pk } }); done(); setChips(predChips().filter(function (c) { return c[1] !== v; }), 'pred' + pk); }, 450); return; }
     if (v === '@now') { setTimeout(function () { if (!feedCard()) kText('Nothing new right now.', true); done(); }, 300); return; }
     if (v === '@today') { setTimeout(function () { todayCard(true); logMsg({ t: 'today', d: tk() }); done(); }, 350); return; }
@@ -1147,7 +1160,7 @@
     if (/\b(my numbers|numerology|life path)\b/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@numbers', label || v); }
     if (/^(my people|people|who do you know)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@people', label || v); }
     if (/^(add (someone|a person)|add person)/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@addperson', label || v); }
-    var pt = /\bwhy\b.*\b(prediction|you say|you said)\b|\bwhat (do|did) you mean\b/.test(n) ? 'why' : /\bwhen\b.*\b(prediction|it happen|today)\b/.test(n) && /prediction|it happen/.test(n) ? 'when' : /\bwho\b.*\b(prediction|is it|thinks? of me|thinking of me)\b/.test(n) ? 'who' : '';
+    var pt = /^(tell me more|more|more details?|details?|explain|what does (it|that) mean)$/.test(n) || /\b(more|details?|explain)\b.*\bprediction\b/.test(n) ? 'more' : /\bwhy\b.*\b(prediction|you say|you said)\b|\bwhat (do|did) you mean\b/.test(n) ? 'why' : /\bwhen\b.*\b(prediction|it happen|today)\b/.test(n) && /prediction|it happen/.test(n) ? 'when' : /\bwho\b.*\b(prediction|is it|thinks? of me|thinking of me)\b/.test(n) ? 'who' : '';
     if (pt) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@p' + pt, label || v); }
     var res = O.compose(chart(), v);
     if (!res) { busy = false; return; }
@@ -1246,7 +1259,7 @@
     P.onboarded = 1; P.step = null; step = null; persist();
     if (P.dream) { try { makeGoal(P.dream); } catch (e) {} delete P.dream; persist(); }
     chipMode = 'chat'; setInput('text'); renderWho();
-    var line = 'That is today’s prediction, ' + first(P.name) + '. A new one comes every morning. Ask me about it, or anything else: love, work, money, a person, a date.';
+    var line = 'That is today’s prediction, ' + first(P.name) + '. A new one comes every morning. Tap “Tell me more”, or ask me anything else: love, work, money, a person, a date.';
     var showDay = function () {
       if (!TABS) startTabs();
       setTimeout(function () { kText(line, true, { kind: 'pred' }); logMsg({ t: 'k', s: line, ctx: { kind: 'pred' } }); setChips(predChips(), 'pred'); }, 900);
@@ -1839,6 +1852,7 @@
       else if (m.t === 'tarot') tarotCard(m.topic, m.d);
       else if (m.t === 'ans') { var res = O.compose(chart(), m.q); var hit = res && O.cached(chart().pid, res.key); if (res) { res.memo = m.memo || ''; answerCard(res, hit && hit.text, hit && hit.src, false); linkPred(m.pl); } }
       else if (m.t === 'day') dayBlock(m.d, false);
+      else if (m.t === 'pmore') predMore(m.d === tk() ? undefined : new Date(m.d + 'T12:00'));
     });
       }
   // right now: a fresh feed each time you open, built from this hour, today's sky, your goals, your people
@@ -2049,8 +2063,21 @@
     if (today && fresh) { var ck = checkHtml(); if (ck) node(ck, 'day'); }
     return el;
   }
+  // "tell me more": the prediction's details as one card: how it shows up, when, who, what to do, what gets in the way
+  function predMore(date) {
+    var Dr = dayRead(date), R = Dr.R, Pd = dayPrediction(Dr), L = R && R.lucky, rows = [['How it shows up', Pd.more]];
+    if (L) rows.push(['When', cap(hours(L.hour)) + ' is the likeliest hour. Least likely ' + hours(L.rahu) + '.']);
+    if (Pd.area === 'love' || C_PD_PEOPLE[Dr.C.pd]) { var pp = (P.people || []).filter(function (x) { return Pd.area !== 'love' || /partner|crush|ex|wife|husband|girlfriend|boyfriend/i.test(x.role || ''); })[0] || (P.people || [])[0];
+      rows.push(['Who', pp ? 'I cannot see a name. Of the people you have told me about, look at ' + first(pp.name) + ' first.' : 'I cannot see a name. Tell me who is on your mind and I will look at the two of you.']); }
+    var dos = R && R.dos || [], av = R && R.avoid || [];
+    if (dos[0]) rows.push(['What to do', cap(dos[0]) + '.' + (dos[1] ? ' ' + cap(dos[1]) + '.' : '')]);
+    if (av[0]) rows.push(['What gets in the way', cap(av[0]) + '.']);
+    rows.push(['Tomorrow', 'I will ask you if it happened, and keep count.']);
+    return node('<section class="pd-box pd-more"><h2>More on today</h2><p class="pd-quote">“' + esc(Pd.text) + '”</p>' + rows.map(function (r) { return '<div class="pd-row"><b>' + r[0] + '</b><p>' + esc(r[1]) + '</p></div>'; }).join('') + '</section>', 'day', { kind: 'pred', asked: 'more' });
+  }
+  var C_PD_PEOPLE = { 2: 1, 6: 1 };
   function predChips() {
-    var Pd = dayPrediction(), c = [['Why this prediction?', '@pwhy', 1], ['When today?', '@pwhen'], ['What should I do about it?', '@pdo']];
+    var Pd = dayPrediction(), c = [['Tell me more', '@pmore', 1], ['When today?', '@pwhen'], ['What should I do about it?', '@pdo'], ['Why this?', '@pwhy']];
     if (Pd.area === 'love') c.splice(1, 0, ['Who is it?', '@pwho']);
     return c.concat([['My week', '@week'], ['My month', 'How will this month go for me?'], ['My year', 'Will this year be good for me?'], ['Draw a card', '@tarot'], ['Journal', '@journal'], ['Vision board', '@vision'], ['Set a goal', '@goal'], ['My people', '@people']]);
   }
