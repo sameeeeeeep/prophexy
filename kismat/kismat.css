@@ -1348,3 +1348,12 @@ body.tabs .qaT .tsky{overflow:hidden}
 .xa-name{font-size:clamp(64px,18vw,84px);line-height:.92}
 #vYou .xa-card h2{font-size:34px;line-height:1;margin-bottom:6px}
 .pd-box p,.pd-box li,.xa-msg>p{font-weight:400;letter-spacing:.002em}
+/* chat is home: the day's prediction is the first thing kismat says */
+.tabbar{grid-template-columns:repeat(2,1fr)}
+body.tabs .msg.day{display:block;max-width:560px;width:100%;margin:0 auto 14px;padding:0;background:none;box-shadow:none;border-radius:0;filter:none;opacity:1;transform:none;animation:none}
+body.tabs .msg.day .xa-msg{margin-top:0}
+.pd-card.pd-old{min-height:0;padding:18px 20px}
+.pd-card.pd-old .pd-say{font-size:40px;padding:12px 0}
+.pd-link{margin:0 0 14px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.07);font-size:17px;line-height:1.35;color:#f4f1ea}
+html:has(body.tabs){scroll-snap-type:y proximity}
+body.tabs .msg.day:has(.pd-card){scroll-snap-align:start}
