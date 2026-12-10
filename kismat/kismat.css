@@ -1383,3 +1383,17 @@ body.tabs .scene.ritual .slot span{color:rgba(255,255,255,.7)}
 [data-go]{cursor:pointer}
 .pd-about{margin:4px 0 6px!important;font-size:15px!important;line-height:1.3;color:rgba(244,241,234,.62)!important}
 .pd-more .pd-row ul{margin:0}.pd-more .pd-row li{border-top:0;padding:4px 0 4px 22px}.pd-more .pd-row li::before{top:calc(4px + .5em)}
+
+/* soft grooves: the page settles on a card's top, or on the very bottom, only when you stop near one */
+/* the week: no empty picture; the day in the middle is described below */
+body.tabs .scene.wk .pic{display:none}
+.week.flow button.cur{outline:3px solid #fff;outline-offset:3px}.week.flow button.best:not(.cur){outline:0}
+.wk-detail{margin-top:18px}
+.wk-detail h3{margin:0 0 4px;font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;font-size:30px;letter-spacing:.03em;color:#f2c46b}
+.wk-detail ul{list-style:none;margin:0;padding:0}
+.wk-detail li{position:relative;padding:12px 0 12px 22px;border-top:1px solid rgba(255,255,255,.1);font-size:19px;line-height:1.3;color:#f4f1ea}
+.wk-detail li::before{content:"";position:absolute;left:2px;top:calc(12px + .5em);width:8px;height:8px;border-radius:50%;background:#f2c46b}
+.wk-read{margin-top:12px;padding:12px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:transparent;color:#fff;font:inherit;font-size:16px}
+.wk-read::after{content:" ›"}
+body.tabs .scene.wk{padding-top:8px!important;min-height:0!important;background-image:none!important}
+body.tabs .scene.wk::before,body.tabs .scene.wk::after{display:none!important}

@@ -151,10 +151,25 @@
   /* ================= rendering the thread ================= */
   function node(html, cls, ctx) { var d = document.createElement('div'); d.className = 'msg ' + (cls || ''); d.innerHTML = html; if (ctx) d.dataset.ctx = JSON.stringify(ctx); thread.appendChild(d); watch(d); return d; }
   // a new card lands with its top under the bar, so you read it from the start; short replies just follow the thread
+  var PIN = true;
+  addEventListener('scroll', function () { PIN = scrollY + innerHeight >= document.documentElement.scrollHeight - 90; }, { passive: true });
+  ['wheel', 'touchmove'].forEach(function (ev) { addEventListener(ev, function () { PIN = false; }, { passive: true }); });
+  if ('ResizeObserver' in window) new ResizeObserver(function () { if (PIN && !HOME && thread.offsetParent) scrollTo(0, document.documentElement.scrollHeight); }).observe(thread);
+  // soft grooves: when your finger is off and the page has stopped with a card's top close to the bar, ease it into place. Never near the bottom, never far.
+  (function () { var t = 0, touching = false, easing = false;
+    addEventListener('touchstart', function () { touching = true; }, { passive: true }); addEventListener('touchend', function () { touching = false; settle(); }, { passive: true });
+    function settle() { clearTimeout(t); t = setTimeout(function () { if (touching || easing || HOME || !TABS || !thread.offsetParent) return;
+      var bottom = document.documentElement.scrollHeight - innerHeight; if (bottom - scrollY < 140) return;
+      var bar = ((document.querySelector('.top') || {}).offsetHeight || 64) + 12, best = null;
+      [].forEach.call(thread.querySelectorAll('.msg.scene, .msg.day .pd-card, .msg.day .pd-box'), function (e) { var d = e.getBoundingClientRect().top - bar; if (Math.abs(d) < 70 && (!best || Math.abs(d) < Math.abs(best))) best = d; });
+      if (best != null && Math.abs(best) > 3) { easing = true; scrollBy({ top: best, behavior: 'smooth' }); setTimeout(function () { easing = false; }, 500); } }, 160); }
+    addEventListener('scroll', settle, { passive: true }); })();
   function toBottom(smooth) { if (HOME) return; requestAnimationFrame(function () {
     var bottom = document.documentElement.scrollHeight - innerHeight, top = bottom, sc = null, k = 0;
     for (var e = thread.lastElementChild; e && k < 3; e = e.previousElementSibling, k++) { if (e.classList.contains('scene') || (e.classList.contains('day') && e.querySelector('.pd-card,.pd-more'))) { sc = e; break; } if (e.classList.contains('me')) break; }
-    if (sc) { var bar = (document.querySelector('.top') || {}).offsetHeight || 64; top = Math.min(bottom, sc.getBoundingClientRect().top + scrollY - bar - 12); }
+    var bar = (document.querySelector('.top') || {}).offsetHeight || 64, dock = (document.querySelector('.dock') || {}).offsetHeight || 150, tabh = ($('tabbar') || {}).offsetHeight || 0;
+    if (sc && sc.offsetHeight > innerHeight - bar - dock - tabh - 24) top = Math.min(bottom, sc.getBoundingClientRect().top + scrollY - bar - 12);
+    PIN = top === bottom;
     // far away: jump to just short of the answer, then glide the last bit, so you never ride through your whole history
     top = Math.max(0, top); var gap = top - scrollY;
     if (smooth !== false && Math.abs(gap) > innerHeight * 1.5) window.scrollTo({ top: top - Math.sign(gap) * innerHeight * 0.5, behavior: 'auto' });
@@ -493,6 +508,9 @@
     return dc;
   }
   // the week ahead: every day read the same way, the best and the hardest picked out
+  function wkShow(w, t) { if (!t || t.classList.contains('cur')) return; [].forEach.call(w.children, function (c) { c.classList.toggle('cur', c === t); });
+    var det = w.parentNode.querySelector('.wk-detail'), a; try { a = JSON.parse(t.dataset.info); } catch (e) { return; } if (!det) return;
+    det.innerHTML = '<h3>' + esc(a[0]) + ' · ' + esc(a[1]) + '</h3><ul><li>' + esc(a[2]) + '</li><li>' + esc(a[3]) + '</li><li>' + esc(a[4]) + '</li></ul><button type="button" class="wk-read">Read ' + esc(a[0].replace(/^(Today|Tomorrow)$/, function (x) { return x.toLowerCase(); })) + ' in full</button>'; }
   function weekCard(fresh) {
     var now = new Date(), days = [];
     for (var i = 0; i < 7; i++) { var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 12), Dr = dayRead(i ? d : undefined);
@@ -510,12 +528,14 @@
     var DO = { love: 'say the thing you have been holding back', money: 'ask for money: a raise, a fee, a deal', work: 'push the hard piece of work', health: 'train hard and sleep early' };
     var dn = function (x) { return x.i === 0 ? 'Today' : x.i === 1 ? 'Tomorrow' : DAYS[x.d.getDay()]; };
     var html = '<div class="card"><p class="rule">Your week</p><div class="big">' + esc(dn(best)) + ' is your ' + FOR[best.k].toLowerCase() + ' day.</div>' +
-      '<div class="week">' + days.map(function (x) { return '<button type="button" class="k-' + x.k + (x.R.verdict === 'mixed' ? ' soft' : '') + (x === best ? ' best' : '') + '" data-d="' + tk(x.d) + '"><span>' + (x.i === 0 ? 'Today' : DAYS[x.d.getDay()].slice(0, 3)) + '</span><b>' + x.d.getDate() + '</b><i>' + (x.k === 'rest' ? 'Rest' : FOR[x.k]) + '</i></button>'; }).join('') + '</div>' +
-      '<p class="why"><b>' + esc(dn(best)) + ':</b> ' + esc(DO[best.k] || best.R.dos[0]) + ', ' + esc(best.R.lucky.hour) + '.</p>' +
-      (worst !== best ? '<p class="why"><b>' + esc(dn(worst)) + ':</b> keep it light. Avoid ' + esc(worst.R.avoid[0].replace(/ \(Rahu Kaal\)$/, '').replace(/^avoid /i, '')) + '.</p>' : '') +
-      '<p class="mute">Tap a day to read it.</p></div>';
-    var d0 = scene('art/zodiac/' + SIGN_N[chart().sun] + '.jpg?a=2', html, { kind: 'week' }, 'tarot sign' + (fresh ? ' arrive' : ''));
-    d0.addEventListener('click', function (ev) { var b = ev.target.closest('.week button'); if (!b) return; var dd = b.getAttribute('data-d'); ask(dd === tk() ? '@today' : '@day:' + dd, 'Show me ' + b.querySelector('span').textContent.replace('Today', 'today')); });
+      '<div class="week">' + days.map(function (x) { return '<button type="button" class="k-' + x.k + (x.R.verdict === 'mixed' ? ' soft' : '') + (x === best ? ' best' : '') + '" data-d="' + tk(x.d) + '" data-info="' + esc(JSON.stringify([x.i === 0 ? 'Today' : x.i === 1 ? 'Tomorrow' : DAYS[x.d.getDay()] + ' ' + x.d.getDate(), x.k === 'rest' ? 'Rest day' : FOR[x.k] + ' day', x.k === 'rest' ? 'Keep it light' : cap(DO[x.k] || x.R.dos[0]), 'Best around ' + hours(x.R.lucky.hour), 'Go easy on ' + x.R.avoid[0].replace(/ \(Rahu Kaal\)$/, '').replace(/^avoid /i, '').split(';')[0].replace(/^anything important between .*/, 'big decisions')])) + '"><span>' + (x.i === 0 ? 'Today' : DAYS[x.d.getDay()].slice(0, 3)) + '</span><b>' + x.d.getDate() + '</b><i>' + (x.k === 'rest' ? 'Rest' : FOR[x.k]) + '</i></button>'; }).join('') + '</div>' +
+      '<div class="wk-detail"></div></div>';
+    var d0 = scene('art/zodiac/' + SIGN_N[chart().sun] + '.jpg?a=2', html, { kind: 'week' }, 'tarot sign wk' + (fresh ? ' arrive' : ''));
+    wkShow(d0.querySelector('.week'), d0.querySelector('.week .best'));
+    d0.addEventListener('click', function (ev) { var b = ev.target.closest('.week button'), w = d0.querySelector('.week');
+      if (b && !b.classList.contains('cur')) { w.scrollTo({ left: b.offsetLeft - (w.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); wkShow(w, b); return; }
+      if (!b && ev.target.closest('.wk-read')) b = w.querySelector('.cur');
+      if (!b) return; var dd = b.getAttribute('data-d'); ask(dd === tk() ? '@today' : '@day:' + dd, 'Show me ' + b.querySelector('span').textContent.replace('Today', 'today')); });
     if (fresh) { stagger(d0); chord([261.63, 329.63, 392], 0.04, 1.8); }
     var wt2 = dn(best) + ' is your ' + FOR[best.k].toLowerCase() + ' day. ' + cap(DO[best.k] || best.R.dos[0]) + '. Keep ' + nm(worst) + ' light.'; var hb = hearButton(d0, wt2);
     if (fresh && voiceTurn) { voiceTurn = false; setTimeout(function () { talk(wt2, hb); }, 900); }
@@ -1015,7 +1035,7 @@
     if (ctx.kind === 'pred') return predChips().filter(function (c) { return c[1] !== '@p' + ctx.asked; }).map(function (c, i) { return i === 0 ? [c[0], c[1], 1] : [c[0], c[1]]; });
     if (ctx.kind === 'past') return [['Show me today', '@skippast', 1]].concat(DEFAULTS.slice(1));
     if (ctx.kind === 'check') return [['Spot on', '@rec:2', 1], ['Partly', '@rec:1'], ['Not really', '@rec:0']];
-    if (ctx.kind === 'week') return [['Tomorrow?', '@tomorrow', 1], ['Draw a card', '@tarot'], ['Look back at my years', '@past'], ['When will money come?', 'When will money come in?']];
+    if (ctx.kind === 'week') return [['Tomorrow?', '@tomorrow', 1], ['My month', 'How will this month go for me?'], ['My year', 'Will this year be good for me?'], ['Back to today', '@pmore']];
     if (ctx.kind === 'today') return [['My week', '@week', 1], ['Tomorrow?', '@tomorrow'], ['What to avoid today?', 'What should I avoid today?'], ['Draw a card', '@tarot'], ['Will today go well?', 'Will today go well?'], ['My numbers', '@numbers']];
     if (ctx.kind === 'tarot' && ctx.topic) return [['When will it happen?', TOPICQ[ctx.topic] ? TOPICQ[ctx.topic][0][1] : 'When will things change for me?', 1], ['Which day to act?', 'Which day is best for ' + (TOPIC_NAME[ctx.topic] || 'it') + '?'], ['Three cards on love', '@spread:love'], ['Three cards on work', '@spread:career']];
     if (ctx.kind === 'tarot') return [['Three cards on love', '@spread:love', 1], ['Three cards on work', '@spread:career'], ['Three cards on money', '@spread:money'], ['Ask a question', '@focus']];
@@ -2002,8 +2022,9 @@
     function flow(w) {
       if (w.dataset.flow) return; w.dataset.flow = 1; w.classList.add('flow');
       var tiles = [].slice.call(w.children), raf = 0;
-      function paint() { raf = 0; var r = w.getBoundingClientRect(), mid = r.left + r.width / 2;
+      function paint() { raf = 0; var r = w.getBoundingClientRect(), mid = r.left + r.width / 2, near = null; clearTimeout(w._st); w._st = setTimeout(function () { if (near && w.scrollLeft > 4) wkShow(w, near[1]); }, 90);
         tiles.forEach(function (t) { var q = t.getBoundingClientRect(), d = (q.left + q.width / 2 - mid) / q.width, a = Math.max(-1.6, Math.min(1.6, d));
+          if (!near || Math.abs(d) < near[0]) near = [Math.abs(d), t];
           t.style.transform = 'rotateY(' + (-a * 24).toFixed(1) + 'deg) translateZ(' + (-Math.abs(a) * 40).toFixed(0) + 'px) scale(' + (1 - Math.min(0.12, Math.abs(a) * 0.06)).toFixed(3) + ')'; t.style.opacity = (1 - Math.min(0.45, Math.abs(a) * 0.18)).toFixed(2); }); }
       w.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
       var best = w.querySelector('.best');
@@ -2096,7 +2117,9 @@
   function predChips() {
     var Pd = dayPrediction(), c = [['Tell me more', '@pmore', 1], ['When today?', '@pwhen'], ['What should I do about it?', '@pdo'], ['Why this?', '@pwhy']];
     if (Pd.area === 'love') c.splice(1, 0, ['Who is it?', '@pwho']);
-    return c.concat([['My week', '@week'], ['My month', 'How will this month go for me?'], ['My year', 'Will this year be good for me?'], ['Draw a card', '@tarot'], ['Journal', '@journal'], ['Vision board', '@vision'], ['Set a goal', '@goal'], ['My people', '@people']]);
+    c = c.concat([['My week', '@week'], ['My month', 'How will this month go for me?'], ['My year', 'Will this year be good for me?']]);
+    if (new Date().getHours() >= 19) c.push(['Write tonight’s journal', '@journal']);
+    return c;
   }
   // questions about today's prediction get answered from the same day's chart, so the answer and the prediction agree
   function predCard(kind, text) {
