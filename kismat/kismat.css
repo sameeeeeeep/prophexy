@@ -1306,3 +1306,20 @@ body.tabs .qaT .tsky{aspect-ratio:auto!important;height:auto}
 body.tabs .dock{background:#000!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-top:1px solid var(--line)}
 body.tabs .chips button{background:var(--fill)!important;color:#f4f1ea!important;box-shadow:none!important}
 body.tabs .qaT .tsky{overflow:hidden}
+/* Today: one prediction a day on a real space photograph, then the details as illustrated rows and chat cards */
+#vToday{padding-top:calc(60px + env(safe-area-inset-top));padding-left:16px;padding-right:16px}
+.pd-card{position:relative;display:flex;flex-direction:column;min-height:min(62svh,520px);padding:22px 22px 20px;border-radius:28px;overflow:hidden;background:#0b0b0c 50% 50%/cover no-repeat;isolation:isolate}
+.pd-card::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,.34) 38%,rgba(0,0,0,.3) 62%,rgba(0,0,0,.62))}
+.pd-date,.pd-why{font-size:15px;line-height:1.35;color:rgba(244,241,234,.86)}
+.pd-say{margin:auto 0;padding:18px 0;font-family:Newsreader,Georgia,serif;font-weight:400;font-size:clamp(36px,10.4vw,50px);line-height:1.05;letter-spacing:-.012em;color:#f7f3ea;text-wrap:balance;text-shadow:0 1px 24px rgba(0,0,0,.45)}
+.pd-credit{margin:10px 6px 0;font-size:13px;line-height:1.35;color:rgba(244,241,234,.42)}
+.pd-rows{margin-top:18px;padding:6px 16px;border-radius:22px;background:var(--fill)}
+.pd-row{display:grid;grid-template-columns:52px 1fr;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.pd-row:last-child{border-bottom:0}
+.pd-row img{width:52px;height:52px;border-radius:12px;background:#000;object-fit:cover}
+.pd-row p{font-size:17px;line-height:1.32;color:#f4f1ea}
+.pd-row p span{display:block;font-size:14px;color:var(--mute);margin-bottom:1px}
+.pd-row p i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.xa-msg{margin-top:12px;margin-right:28px;border-radius:22px 22px 22px 8px}
+.xa-msg>p{font-size:17px;line-height:1.4}
+#vToday .xa-yn button{height:44px;font-size:16px}

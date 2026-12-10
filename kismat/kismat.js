@@ -236,6 +236,24 @@
     var h = HEAD[C.pd] || HEAD[5], head = R && R.verdict === 'wait' ? ['Hold back today.', 'Keep today small.', 'Not today. Soon.'][seed % 3] : h[seed % h.length];
     return { C: C, dd: dd, one: one, R: R, head: head };
   }
+  // one prediction a day: taken from whichever part of your day the chart marks strongest (or weakest), the same all day for one person
+  var PRED = {
+    love: { hi: ['Someone thinks of you today, and says so.', 'A message you stopped waiting for arrives today.', 'Someone is warmer to you today than you expect.'], lo: ['A small thing gets taken the wrong way today.', 'Someone close goes quiet today. It is not about you.', 'You will want to say the sharp thing today. Wait an hour.'] },
+    money: { hi: ['Money you forgot about shows up today.', 'Someone brings up money today before you do.', 'A small bet on yourself pays off today.'], lo: ['Something costs more than it should today.', 'A reply about money runs late today.', 'You will want to buy your way out of a mood today.'] },
+    work: { hi: ['Someone notices work you thought went unseen.', 'A door you knocked on weeks ago opens a little today.', 'The hard task goes faster today than you fear.'], lo: ['A plan slips by a day. Let it.', 'Someone above you is short with you today.', 'What you rush today will need redoing.'] },
+    health: { hi: ['You have more energy tonight than at noon.', 'Your body says yes today to the thing you keep skipping.', 'Sleep comes easily tonight.'], lo: ['You run out of steam by mid-afternoon today.', 'Your body asks you to slow down today.', 'A skipped meal catches up with you today.'] },
+    pd: { 1: 'Something new begins today, smaller than it looks.', 2: 'Someone comes to you today. You do not have to chase.', 3: 'Something you say today travels further than you think.', 4: 'One dull task today turns out to matter.', 5: 'Plans change today, and the change suits you.', 6: 'Someone at home needs you today.', 7: 'The answer comes today when you stop looking for it.', 8: 'You get a chance to name your price today.', 9: 'Something ends today, and it is a relief.', 11: 'Your first hunch today is right.', 22: 'A small decision today lasts for years.' }
+  };
+  function dayPrediction(Dr) {
+    Dr = Dr || dayRead(); var C = Dr.C, R = Dr.R, seed = O._fnv(C.pid + '|' + C.day + '|pred'), text = PRED.pd[C.pd] || PRED.pd[5], why = 'Your personal day is ' + C.pd + '.', area = 'day';
+    if (R && R.areas && R.areas.length) {
+      var hi = R.areas.slice().sort(function (a, b) { return b.score - a.score; })[0], lo = R.areas.slice().sort(function (a, b) { return a.score - b.score; })[0], pick = null;
+      if (hi.score >= 4 && (R.verdict !== 'wait' || lo.score > 2)) pick = [hi, 'hi']; else if (lo.score <= 2) pick = [lo, 'lo'];
+      if (pick && PRED[pick[0].k]) { var l = PRED[pick[0].k][pick[1]]; text = l[seed % l.length]; area = pick[0].k; why = pick[0].name + ' is ' + pick[0].score + ' of 5 for you today.'; }
+    }
+    var sky = R && R.systems && R.systems[0] && R.systems[0].line;
+    return { text: text, why: why, sky: sky || '', area: area, day: C.day };
+  }
   function record() { var r = P.record || {}, ks = Object.keys(r), right = ks.filter(function (k) { return r[k] >= 1; }).length; return { n: ks.length, right: right }; }
   // one move per area that lifts it: the coach's half of the prediction
   var LIFT = {
@@ -1972,23 +1990,51 @@
   var PYWORD = { 1: 'a year of starting', 2: 'a year of patience', 3: 'a year of saying it', 4: 'a year of building', 5: 'a year of change', 6: 'a year of home and care', 7: 'a year of insight', 8: 'a year of money and power', 9: 'a year of endings', 11: 'a year of insight', 22: 'a year of building big' };
   function span(t) { return String(t || '').replace(/\s*[–-]\s*/, ' to '); }
   function rows(list) { return '<dl class="xa-rows">' + list.filter(Boolean).map(function (r) { return '<div' + (r[2] ? ' data-go="' + esc(r[2]) + '" data-label="' + esc(r[0]) + '" role="button" tabindex="0"' : '') + '><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>'; }
+  // real photographs from the newest Webb and Hubble releases; one a day, named and credited under the card
+  var STILLS = [
+    ['carina-planetary', 'a dying star in the Carina Nebula', 'Webb', '3 Dec 2026', 'ESA/Webb, NASA & CSA, M. Reiter'],
+    ['cats-head', 'the Cat’s Head Nebula', 'Webb', '29 Oct 2026', 'NASA, ESA, CSA, STScI, J. DePasquale'],
+    ['carina-protostar', 'a newborn star in the Carina Nebula', 'Webb', '3 Dec 2026', 'ESA/Webb, NASA & CSA, M. Reiter'],
+    ['cas-a', 'Cassiopeia A, what is left of an exploded star', 'Webb', '23 Nov 2026', 'NASA, ESA, CSA, T. Temim, R. Arendt, D. Milisavljevic'],
+    ['superbubble', 'a star nursery in the Large Magellanic Cloud', 'Hubble', '3 Sep 2026', 'ESA/Hubble & NASA, D. Gouliermis'],
+    ['carina-stars', 'the heart of the Carina Nebula', 'Webb', '3 Dec 2026', 'ESA/Webb, NASA & CSA, M. Reiter'],
+    ['ngc7129', 'the young star cluster NGC 7129', 'Webb', '6 Oct 2026', 'NASA, ESA, CSA, STScI, A. Pagan'],
+    ['cluster', 'the star cluster Messier 30', 'Hubble', '5 Nov 2026', 'ESA/Hubble & NASA, M. Libralato, G. Piotto, A. Sarajedini'],
+    ['carina-pillars', 'pillars of gas in the Carina Nebula', 'Webb', '3 Dec 2026', 'ESA/Webb, NASA & CSA, M. Reiter'],
+    ['n159', 'the nebula N159', 'Webb', '22 Oct 2026', 'ESA/Webb, NASA & CSA, E. Sabbi, M. Zamani'],
+    ['ngc4394', 'the galaxy NGC 4394', 'Hubble', '24 Nov 2026', 'ESA/Hubble & NASA, E. Peng, D. Thilker, MAUVE-HST Team'],
+    ['carina-globule', 'a young star in the Carina Nebula', 'Webb', '3 Dec 2026', 'ESA/Webb, NASA & CSA, M. Reiter'],
+    ['spiral', 'the galaxy NGC 4698', 'Hubble', '18 Sep 2026', 'ESA/Hubble & NASA, D. Thilker, MAUVE-HST Team']
+  ];
+  function stillFor(d) { d = d || new Date(); return STILLS[Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime() / 864e5) % STILLS.length]; }
+  function clock(t) { var m = /(\d+):(\d+)/.exec(t || ''); if (!m) return ['', '']; var h = +m[1]; return [(h % 12 || 12) + (+m[2] ? ':' + m[2] : ''), h < 12 ? 'am' : 'pm', h]; }
+  function hours(r) { var p = String(r || '').split(/\s*[–-]\s*/), a = clock(p[0]), b = clock(p[1]); if (!a[0] || !b[0]) return span(r); return a[0] + (a[1] !== b[1] ? ' ' + a[1] : '') + ' to ' + b[0] + ' ' + b[1]; }
+  function pdRows(list) { return '<div class="pd-rows">' + list.filter(Boolean).map(function (r) { return '<div class="pd-row"><img src="art/spot/' + r[0] + '.webp?v=1" alt="" width="52" height="52" loading="lazy"><p><span>' + esc(r[1]) + '</span>' + (r[3] ? '<i style="background:' + esc(r[3]) + '"></i>' : '') + esc(r[2]) + '</p></div>'; }).join('') + '</div>'; }
   function todayView() {
-    var v = $('vToday'), Dr = dayRead(), C = Dr.C, R = Dr.R, now = new Date();
-    var L = [['Now', 'Moon in ' + C.msign + ', ' + (C.fr > 0.95 || C.fr < 0.05 ? (C.fr < 0.05 ? 'new' : 'full') : C.waxing ? 'waxing' : 'waning')]];
+    var v = $('vToday'), Dr = dayRead(), C = Dr.C, R = Dr.R, now = new Date(), Pd = dayPrediction(Dr), st = stillFor(now);
+    try { window.KMem && KMem.daily && KMem.daily(Pd.day, Pd.text, Pd.area); } catch (e) {}
+    var moon = 'Moon in ' + C.msign + ', ' + (C.fr > 0.95 || C.fr < 0.05 ? (C.fr < 0.05 ? 'new' : 'full') : C.waxing ? 'waxing' : 'waning');
+    var html = '<article class="pd-card" style="background-image:url(art/nasa/' + st[0] + '.webp?v=1)"><p class="pd-date">' + DAYS[now.getDay()] + ' ' + now.getDate() + ' ' + MONTHS[now.getMonth()] + '</p><h1 class="pd-say">' + esc(Pd.text) + '</h1><p class="pd-why">' + esc(Pd.why) + ' ' + esc(moon) + '.</p></article>';
+    html += '<p class="pd-credit">The photo is ' + esc(st[1]) + ', taken by ' + st[2] + ' and released ' + st[3] + '. ' + esc(st[4]) + '.</p>';
+    var L = [];
     if (R) {
-      L.push([span(R.lucky.hour), 'Your best hour: ' + R.lucky.hourFor]);
-      L.push([span(R.lucky.rahu), 'Avoid starting anything']);
-      L.push(['Do', cap(R.dos[0])]);
-      var av = R.avoid.filter(function (a) { return !/\d:\d/.test(a); })[0]; if (av) L.push(['Don’t', cap(av)]);
+      var dos = R.dos || [], av = (R.avoid || []).filter(function (a) { return !/\d:\d/.test(a); })[0];
+      L.push(['hour', 'Best hour', hours(R.lucky.hour) + ', for ' + R.lucky.hourFor]);
+      if (dos[0]) L.push(['do', 'Do', cap(dos[0])]);
+      if (dos.length > 1) L.push(['travel', 'Try', cap(dos[dos.length - 1])]);
+      L.push(['avoid', 'Avoid', (av ? cap(av.split(';')[0]) + '. ' : '') + 'Nothing new from ' + hours(R.lucky.rahu)]);
+      L.push(['colour', 'Lucky colour', cap(R.lucky.colour), R.lucky.hex]);
+      L.push(['number', 'Lucky number', String(R.lucky.number)]);
+      if (R.lucky.stone) L.push(['stone', 'Your stone', cap(R.lucky.stone)]);
     }
-    L.push(['Tonight', cap(MOONSAYS[C.msign] || 'the day turns inward')]);
-    var gs = (P.goals || []).filter(function (g) { var pl = PLAN[g.topic] || PLAN.life; return !g.archived && g.step < pl.length; });
-    var html = '<div class="xa-head">' + trueSky('Moon', C.msign, C.pid + C.day) + '<div class="xa-ht"><p class="xa-date">' + DAYS[now.getDay()] + ' ' + now.getDate() + ' ' + MONTHS[now.getMonth()] + '</p><h1 class="xa-big">' + esc(Dr.head) + '</h1></div></div>' + rows(L);
+    L.push(['moon', 'Tonight', cap(MOONSAYS[C.msign] || 'the day turns inward')]);
+    html += pdRows(L);
     var ck = null; try { ck = window.KMem && KMem.due()[0]; } catch (e) {}
-    if (ck) { var dd = new Date(ck.at); html += '<div class="xa-card xa-check" data-pred="' + esc(ck.id) + '"><p><b>Did it happen?</b> On ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()].slice(0, 3) + ' you asked “' + esc(ck.data.q) + '”. I said: ' + esc(ck.data.head) + '</p><div class="xa-yn"><button type="button" data-said="yes">Yes</button><button type="button" data-said="notyet">Not yet</button><button type="button" data-said="no">No</button></div></div>'; }
-    if (gs.length) { var g = gs[0]; html += '<div class="xa-card" data-go="@gopen:' + esc(g.id) + '" role="button" tabindex="0"><p><b>' + esc(cap(g.text.replace(/\.$/, ''))) + '.</b> Next: ' + esc(goalStep(g).charAt(0).toLowerCase() + goalStep(g).slice(1)) + '.</p></div>'; }
+    if (ck) { var dd = new Date(ck.at), dl = ck.data.kind === 'daily'; html += '<div class="xa-card xa-msg xa-check" data-pred="' + esc(ck.id) + '"><p>' + (dl ? (tk(dd) === tk(new Date(Date.now() - 864e5)) ? 'Yesterday' : 'On ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()].slice(0, 3)) + ' I said: “' + esc(ck.data.head) + '” ' : 'On ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()].slice(0, 3) + ' you asked “' + esc(ck.data.q) + '”. I said: ' + esc(ck.data.head) + ' ') + '<b>Did it happen?</b></p><div class="xa-yn"><button type="button" data-said="yes">Yes</button><button type="button" data-said="notyet">Not yet</button><button type="button" data-said="no">No</button></div></div>'; }
+    var gs = (P.goals || []).filter(function (g) { var pl = PLAN[g.topic] || PLAN.life; return !g.archived && g.step < pl.length; });
+    if (gs.length) { var g = gs[0]; html += '<div class="xa-card xa-msg" data-go="@gopen:' + esc(g.id) + '" role="button" tabindex="0"><p>For your goal, ' + esc(g.text.replace(/\.$/, '').charAt(0).toLowerCase() + g.text.replace(/\.$/, '').slice(1)) + ': ' + esc(goalStep(g).charAt(0).toLowerCase() + goalStep(g).slice(1)) + '.</p></div>'; }
     html += '<form class="xa-ask"><input type="text" enterkeyhint="send" placeholder="Ask anything…" aria-label="Ask anything"></form>';
-    html += '<div class="xa-more">' + [['My week', '@week'], ['Draw a card', '@tarot'], ['When will I find love?', 'When will I find love?'], ['Should I change jobs?', 'Should I change jobs?']].map(function (c) { return '<button type="button" data-go="' + esc(c[1]) + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>';
+    html += '<div class="xa-more">' + [['Why this prediction?', 'What’s today like?', '@today'], ['My week', 'My week', '@week'], ['Draw a card', 'Draw a card', '@tarot']].map(function (c) { return '<button type="button" data-go="' + esc(c[2]) + '" data-label="' + esc(c[1]) + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>';
     v.innerHTML = html;
   }
   function askedList() {

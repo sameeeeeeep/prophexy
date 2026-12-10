@@ -41,6 +41,13 @@
     }
     save(); sync(); return pred;
   }
+  // the day's one prediction, written down once so it can be checked the next morning
+  function daily(day, text, area) {
+    if (!day || !text) return null;
+    var had = M.events.filter(function (e) { return e.kind === 'pred' && e.data && e.data.kind === 'daily' && e.data.day === day; })[0]; if (had) return had;
+    var d = day.split('-').map(Number), due = +new Date(d[0], d[1] - 1, d[2] + 1, 5, 0);
+    var e = event('pred', { q: '', head: clean(text), topic: area || 'day', kind: 'daily', day: day, due: due }); save(); sync(); return e;
+  }
   // what actually happened: 'yes', 'no' or 'notyet'
   function outcome(predId, said) { var e = event('out', { pred: predId, said: said }); save(); sync(); return e; }
 
@@ -49,7 +56,7 @@
     now = now || Date.now();
     var out = {}; M.events.forEach(function (e) { if (e.kind === 'out' && e.data) out[e.data.pred] = e; });
     return M.events.filter(function (e) {
-      if (e.kind !== 'pred' || !e.data || e.data.due > now || now - e.data.due > 60 * DAY) return false;
+      if (e.kind !== 'pred' || !e.data || e.data.due > now || now - e.data.due > (e.data.kind === 'daily' ? 2 : 60) * DAY) return false;
       var o = out[e.id]; if (!o) return true;
       return o.data.said === 'notyet' && now - o.at > 7 * DAY;
     }).sort(function (a, b) { return a.data.due - b.data.due; });
@@ -90,6 +97,6 @@
   }
   function wipe() { var t = token(); M = { items: {}, events: [], dirty: { items: [], events: [] }, since: 0 }; save(); if (t && window.fetch) fetch(API + '/memory/wipe', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }).catch(function () {}); }
 
-  window.KMem = { learn: learn, outcome: outcome, due: due, score: score, items: items, forget: forget, wipe: wipe, sync: sync, recall: recall, _merge: merge };
+  window.KMem = { learn: learn, daily: daily, outcome: outcome, due: due, score: score, items: items, forget: forget, wipe: wipe, sync: sync, recall: recall, _merge: merge };
   if (token()) setTimeout(sync, 1500);
 })();
