@@ -382,13 +382,13 @@
     var tw = TOPIC_WORD[rq.topic] || 'this', y = F.now.getFullYear();
     var effect = F.affYear > 0 ? pick(r, [tw + ' is what that year is built to carry', 'it pushes ' + tw + ' forward', 'it is on your side for ' + tw])
       : F.affYear < 0 ? pick(r, ['it is not built for ' + tw + ', so forcing it costs double', 'it pulls away from ' + tw + ' and toward something else first'])
-      : pick(r, ['it neither blocks nor gifts ' + tw + '; your effort decides it', 'for ' + tw + ' it is neutral ground']);
+      : pick(r, ['for ' + tw + ' your effort decides it', 'for ' + tw + ' it is neutral ground']);
     if (F.focusYear !== y && F.lateYear) {
-      return 'You are closing out your ' + F.py + ' year, ' + YEAR_IS[F.py] + ', with ' + F.daysLeft + ' days to go. Then ' + (y + 1) + ' opens as your ' + F.pyNext + ' year, ' + YEAR_IS[F.pyNext] + ', and ' + effect + '.';
+      return (y + 1) + ' is ' + YEAR_IS[F.pyNext] + ', and ' + effect + '.';
     }
-    if (F.focusYear !== y) return (y + 1) + ' will be your ' + F.pyNext + ' year, ' + YEAR_IS[F.pyNext] + ', and ' + effect + '.';
+    if (F.focusYear !== y) return (y + 1) + ' is ' + YEAR_IS[F.pyNext] + ', and ' + effect + '.';
     var left = 11 - F.now.getMonth();
-    return 'This is your ' + F.py + ' year, ' + YEAR_IS[F.py] + (left > 0 ? ', with ' + left + ' month' + (left > 1 ? 's' : '') + ' to go' : '') + ', and ' + effect + '.';
+    return 'This is ' + YEAR_IS[F.py] + ', and ' + effect + '.';
   }
 
   // the planet for this question, where it is relative to their Sun, and when that changes

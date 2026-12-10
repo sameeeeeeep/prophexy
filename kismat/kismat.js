@@ -1100,7 +1100,7 @@
     meText(label || v); logMsg({ t: 'me', s: label || v });
     var done = function () { busy = false; toBottom(); if (queue.length) { var nx = queue.shift(); setTimeout(function () { ask(nx[0], nx[1]); }, 250); } };
     if (v === '@pmore') { setTimeout(function () { predMore(); logMsg({ t: 'pmore', d: tk() }); done(); setChips(chipsFor({ kind: 'pred', asked: 'more' })); }, 450); return; }
-    if (/^@p(why|when|who|do)$/.test(v)) { var pk = v.slice(2); setTimeout(function () { var pa = predAnswer(pk); kText(pa, true, { kind: 'pred', asked: pk }); logMsg({ t: 'k', s: pa, ctx: { kind: 'pred', asked: pk } }); done(); setChips(predChips().filter(function (c) { return c[1] !== v; }), 'pred' + pk); }, 450); return; }
+    if (/^@p(why|when|who|do)$/.test(v)) { var pk = v.slice(2); setTimeout(function () { var pa = predAnswer(pk); predCard(pk, pa); logMsg({ t: 'pans', k: pk, s: pa }); done(); setChips(predChips().filter(function (c) { return c[1] !== v; }), 'pred' + pk); }, 450); return; }
     if (v === '@now') { setTimeout(function () { if (!feedCard()) kText('Nothing new right now.', true); done(); }, 300); return; }
     if (v === '@today') { setTimeout(function () { todayCard(true); logMsg({ t: 'today', d: tk() }); done(); }, 350); return; }
     if (v === '@tomorrow') { var tm = new Date(Date.now() + 864e5); setTimeout(function () { todayCard(true, tm); logMsg({ t: 'today', d: tk(tm), tomorrow: 1 }); done(); }, 350); return; }
@@ -1835,6 +1835,8 @@
     LOG.slice(a, b).forEach(function (m) {
       if (m.t === 'me') meText(m.s);
       else if (m.t === 'k' && /^A (\w+), life path (\d+)\. I can already see a lot\.$/.test(m.s)) { var mm = /^A (\w+), life path (\d+)/.exec(m.s); birthReveal(mm[1], mm[2], false); }
+      else if (m.t === 'pans') predCard(m.k, m.s);
+      else if (m.t === 'k' && m.ctx && m.ctx.kind === 'pred' && /^(why|when|who|do)$/.test(m.ctx.asked || '')) predCard(m.ctx.asked, m.s);
       else if (m.t === 'k') kText(m.s, false, m.ctx, m.lead);
       else if (m.t === 'ask') obOrb(scene(m.pic || 'trails', '<div class="big">' + esc(m.s) + '</div>'), m.pic || 'trails');
       else if (m.t === 'today') todayCard(false, m.tomorrow ? new Date(m.d + 'T12:00') : (m.d === tk() ? undefined : new Date(m.d + 'T12:00')));
@@ -2042,7 +2044,9 @@
       var bh = hours(R.lucky.hour), rk = hours(R.lucky.rahu), uniq = function (a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); };
       var dos = uniq((R.dos || []).map(function (x) { return cap(x.split(';')[0]); }).concat(['Save your big ask for ' + bh, 'Wear something ' + R.lucky.colour.toLowerCase()])).slice(0, 3);
       var av = (R.avoid || []).filter(function (x) { return !/\d:\d/.test(x); }).map(function (x) { return cap(x.split(';')[0]); });
-      var donts = uniq([av[0], 'Anything new from ' + rk, av[1], 'Travelling ' + R.lucky.noTravel, av[2]]).slice(0, 3);
+      // one point per kind of thing: never three ways of saying "don't start"
+      var kindOf = function (x) { return /\d/.test(x) ? 'time' : /^travel/i.test(x) ? 'travel' : /\b(new|start\w*|launch\w*|beginnings?|first dates?)\b/i.test(x) ? 'start' : /\b(sign\w*|promis\w*|contracts?)\b/i.test(x) ? 'sign' : x; }, seen = {};
+      var donts = uniq([av[0], 'Big decisions from ' + rk, 'Travelling ' + R.lucky.noTravel].concat(av.slice(1), ['Replying while you are annoyed', 'Lending money today'])).filter(function (x) { var k = kindOf(x); if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 3);
       html += card('pd-do', 'do', 'Do', list(dos));
       html += card('pd-dont', 'avoid', 'Avoid', list(donts));
       html += card('pd-hour', 'hour', 'Best hour', '<p class="pd-num">' + esc(bh) + '</p><p>For ' + esc(R.lucky.hourFor) + '.</p>');
@@ -2082,11 +2086,16 @@
     return c.concat([['My week', '@week'], ['My month', 'How will this month go for me?'], ['My year', 'Will this year be good for me?'], ['Draw a card', '@tarot'], ['Journal', '@journal'], ['Vision board', '@vision'], ['Set a goal', '@goal'], ['My people', '@people']]);
   }
   // questions about today's prediction get answered from the same day's chart, so the answer and the prediction agree
+  function predCard(kind, text) {
+    var T = { why: 'Why this', when: 'When today', who: 'Who it is', 'do': 'What to do' };
+    var parts = String(text).split(/(?<=[.!?”])\s+(?=[A-Z“])/).filter(Boolean);
+    return node('<section class="pd-box pd-more pd-ans"><header><h2>' + T[kind] + '</h2></header>' + (parts.length > 1 ? '<ul>' + parts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<p>' + esc(text) + '</p>') + '</section>', 'day', { kind: 'pred', asked: kind });
+  }
   function predAnswer(kind) {
     var Dr = dayRead(), R = Dr.R, Pd = dayPrediction(Dr), sys = R && R.systems || [], L = R && R.lucky, out = [];
     var line = function (k) { var x = sys.filter(function (y) { return y.k === k; })[0]; return x ? x.line : ''; };
     if (kind === 'why') { out.push('I said “' + Pd.text + '” because ' + Pd.why.charAt(0).toLowerCase() + Pd.why.slice(1)); if (line('western')) out.push(line('western')); if (line('numbers')) out.push(line('numbers')); if (R) out.push(cap(R.agree) + '.'); }
-    else if (kind === 'when') { out.push(L ? 'Watch ' + hours(L.hour) + '. That is your best hour today, the hour of ' + L.hourLord + '.' : 'Watch the evening.'); if (L) out.push('It is least likely between ' + hours(L.rahu) + '; start nothing then.'); }
+    else if (kind === 'when') { out.push(L ? 'Watch ' + hours(L.hour) + '. That is your best hour today, the hour of ' + L.hourLord + '.' : 'Watch the evening.'); if (L) out.push('It is least likely from ' + hours(L.rahu) + '.'); }
     else if (kind === 'who') { var pp = (P.people || []).filter(function (x) { return /partner|crush|ex|wife|husband|girlfriend|boyfriend/i.test(x.role || ''); })[0] || (P.people || [])[0];
       out.push('I cannot see a name. The chart shows the part of your life, not the person.'); out.push(pp ? 'You have told me about ' + first(pp.name) + (pp.role ? ', your ' + pp.role : '') + '. Start by looking there.' : 'Tell me who is on your mind and I will look at the two of you together.'); }
     else { var dos = R && R.dos || []; out.push('For “' + Pd.text + '”: ' + (dos[0] ? dos[0] : 'stay reachable today') + '.'); if (dos.length > 1) out.push('And ' + dos[dos.length - 1] + '.'); if (L) out.push('If you have to ask for something, do it ' + hours(L.hour) + '.'); }
@@ -2157,7 +2166,7 @@
     if (!hadDay) { newDay = dayBlock(tk(), true); logMsg({ t: 'day', d: tk() }); }
     setTab(/[?&]tab=you/.test(location.search) ? 'you' : 'ask');
     var dayEl = newDay || (LOG[LOG.length - 1] && LOG[LOG.length - 1].t === 'day' ? [].slice.call(thread.querySelectorAll('.msg.day .pd-card:not(.pd-old)')).pop() : null);
-    if (dayEl) { var moved = false, goTop = function () { if (moved) return; var r = (dayEl.closest('.msg') || dayEl).getBoundingClientRect(); scrollTo(0, Math.max(0, r.top + scrollY - 64)); };
+    { var moved = false, goTop = function () { if (moved) return; if (!dayEl) return scrollTo(0, document.documentElement.scrollHeight); var r = (dayEl.closest('.msg') || dayEl).getBoundingClientRect(); scrollTo(0, Math.max(0, r.top + scrollY - 64)); };
       ['wheel', 'touchstart', 'keydown'].forEach(function (ev) { addEventListener(ev, function () { moved = true; }, { passive: true, once: true }); });
       [0, 120, 400, 900, 1600, 2600].forEach(function (ms) { setTimeout(goTop, ms); }); }
   }
