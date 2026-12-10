@@ -1397,3 +1397,7 @@ body.tabs .scene.wk .pic{display:none}
 .wk-read::after{content:" ›"}
 body.tabs .scene.wk{padding-top:8px!important;min-height:0!important;background-image:none!important}
 body.tabs .scene.wk::before,body.tabs .scene.wk::after{display:none!important}
+
+/* you asked for something that is already here: it lights up instead of being added again */
+.msg.pulse>*{animation:kpulse 1.2s ease-out}
+@keyframes kpulse{0%{box-shadow:0 0 0 0 rgba(242,196,107,.9)}100%{box-shadow:0 0 0 18px rgba(242,196,107,0)}}
