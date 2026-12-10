@@ -408,16 +408,16 @@
     var draw = function () {
       g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
       try { if (Dr.one.reversed) { g.save(); g.translate(230, 305); g.rotate(Math.PI); g.drawImage(img, -150, -225, 300, 450); g.restore(); } else g.drawImage(img, 80, 80, 300, 450); } catch (e) {}
-      g.fillStyle = '#8a8a8a'; g.font = '400 36px Geist, system-ui, sans-serif'; g.fillText(DAYS[Dr.dd.getDay()] + ' ' + Dr.dd.getDate() + ' ' + MONTHS[Dr.dd.getMonth()], 440, 130);
-      g.fillStyle = '#f4f1ea'; g.font = '700 76px Geist, system-ui, sans-serif'; g.fillText('I changed', 440, 250); g.fillText('my kismat.', 440, 340);
-      g.fillStyle = '#8a8a8a'; g.font = '400 40px Geist, system-ui, sans-serif'; g.fillText('The stars gave ' + ch.name.toLowerCase() + ' a ' + ch.from + '.', 440, 440);
-      g.fillStyle = '#f4f1ea'; g.font = '700 200px Geist, system-ui, sans-serif'; g.fillText(ch.name, 80, 720);
-      g.font = '700 240px Geist, system-ui, sans-serif'; g.fillStyle = '#8a8a8a'; g.fillText(String(ch.from), 80, 960);
+      g.fillStyle = '#8a8a8a'; g.font = '400 36px Outfit, system-ui, sans-serif'; g.fillText(DAYS[Dr.dd.getDay()] + ' ' + Dr.dd.getDate() + ' ' + MONTHS[Dr.dd.getMonth()], 440, 130);
+      g.fillStyle = '#f4f1ea'; g.font = '700 76px Outfit, system-ui, sans-serif'; g.fillText('I changed', 440, 250); g.fillText('my kismat.', 440, 340);
+      g.fillStyle = '#8a8a8a'; g.font = '400 40px Outfit, system-ui, sans-serif'; g.fillText('The stars gave ' + ch.name.toLowerCase() + ' a ' + ch.from + '.', 440, 440);
+      g.fillStyle = '#f4f1ea'; g.font = '700 200px Outfit, system-ui, sans-serif'; g.fillText(ch.name, 80, 720);
+      g.font = '700 240px Outfit, system-ui, sans-serif'; g.fillStyle = '#8a8a8a'; g.fillText(String(ch.from), 80, 960);
       g.fillStyle = '#f4f1ea'; g.fillText('→', 290, 960); g.fillStyle = '#d9a440'; g.fillText(String(ch.to), 620, 960);
-      g.font = '400 40px Geist, system-ui, sans-serif'; var y = 1060;
+      g.font = '400 40px Outfit, system-ui, sans-serif'; var y = 1060;
       if (ch.mv) { g.fillStyle = '#8a8a8a'; var words = ('What I did: ' + ch.mv.replace(/^./, function (c) { return c.toLowerCase(); }).replace(/\byour\b/gi, 'my').replace(/\byou\b/gi, 'I') + '.').split(' '), line = ''; words.forEach(function (w) { var t = line ? line + ' ' + w : w; if (g.measureText(t).width > 920 && line) { g.fillText(line, 80, y); y += 50; line = w; } else line = t; }); g.fillText(line, 80, y); y += 50; }
-      g.fillStyle = '#f4f1ea'; g.font = '700 40px Geist, system-ui, sans-serif'; g.fillText(stk > 1 ? stk + ' days in a row.' : 'Day one.', 80, y + 10);
-      g.fillStyle = '#f4f1ea'; g.font = '700 44px Geist, system-ui, sans-serif'; g.fillText('kismat.chat', 80, H - 70);
+      g.fillStyle = '#f4f1ea'; g.font = '700 40px Outfit, system-ui, sans-serif'; g.fillText(stk > 1 ? stk + ' days in a row.' : 'Day one.', 80, y + 10);
+      g.fillStyle = '#f4f1ea'; g.font = '700 44px Outfit, system-ui, sans-serif'; g.fillText('kismat.chat', 80, H - 70);
       cv.toBlob(function (blob) {
         var f = new File([blob], 'kismat-rewrite-' + tk() + '.png', { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], text: 'The stars said ' + ch.name.toLowerCase() + ' ' + ch.from + '. I made it ' + ch.to + '. kismat.chat' }).catch(function () {});
@@ -517,14 +517,14 @@
     var draw = function () {
       g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#0a0a0a';
       try { g.save(); g.beginPath(); g.roundRect ? g.roundRect(80, 80, 360, 540, 28) : g.rect(80, 80, 360, 540); g.clip(); if (Dr.one.reversed) { g.translate(440, 620); g.rotate(Math.PI); g.drawImage(img, 0, 0, 360, 540); } else g.drawImage(img, 80, 80, 360, 540); g.restore(); } catch (e) {}
-      g.fillStyle = '#737373'; g.font = '400 36px Geist, system-ui, sans-serif'; g.fillText(DAYS[Dr.dd.getDay()] + ' ' + Dr.dd.getDate() + ' ' + MONTHS[Dr.dd.getMonth()], 490, 130);
-      g.fillStyle = '#0a0a0a'; g.font = '700 84px Geist, system-ui, sans-serif'; var y = wrap(Dr.head, 490, 230, 510, 88);
-      g.font = '400 36px Geist, system-ui, sans-serif'; g.fillStyle = '#737373'; wrap(T.title(Dr.one), 490, Math.max(y + 10, 560), 510, 44);
-      g.fillStyle = '#0a0a0a'; g.font = '700 52px Geist, system-ui, sans-serif'; g.fillText(R.agree + '.', 80, 720);
-      g.font = '400 38px Geist, system-ui, sans-serif'; var yy = 790;
-      R.systems.forEach(function (x) { g.fillStyle = '#737373'; g.fillText(x.name, 80, yy); g.fillStyle = '#0a0a0a'; g.font = '700 38px Geist, system-ui, sans-serif'; g.fillText(x.word, 480, yy); g.font = '400 38px Geist, system-ui, sans-serif'; yy += 54; });
+      g.fillStyle = '#737373'; g.font = '400 36px Outfit, system-ui, sans-serif'; g.fillText(DAYS[Dr.dd.getDay()] + ' ' + Dr.dd.getDate() + ' ' + MONTHS[Dr.dd.getMonth()], 490, 130);
+      g.fillStyle = '#0a0a0a'; g.font = '700 84px Outfit, system-ui, sans-serif'; var y = wrap(Dr.head, 490, 230, 510, 88);
+      g.font = '400 36px Outfit, system-ui, sans-serif'; g.fillStyle = '#737373'; wrap(T.title(Dr.one), 490, Math.max(y + 10, 560), 510, 44);
+      g.fillStyle = '#0a0a0a'; g.font = '700 52px Outfit, system-ui, sans-serif'; g.fillText(R.agree + '.', 80, 720);
+      g.font = '400 38px Outfit, system-ui, sans-serif'; var yy = 790;
+      R.systems.forEach(function (x) { g.fillStyle = '#737373'; g.fillText(x.name, 80, yy); g.fillStyle = '#0a0a0a'; g.font = '700 38px Outfit, system-ui, sans-serif'; g.fillText(x.word, 480, yy); g.font = '400 38px Outfit, system-ui, sans-serif'; yy += 54; });
       yy += 24; g.fillStyle = '#0a0a0a'; yy = wrap('Wear ' + R.lucky.colour.toLowerCase() + '. Lucky number ' + R.lucky.number + '. Best hour ' + R.lucky.hour + '.', 80, yy, 920, 50);
-      g.font = '700 44px Geist, system-ui, sans-serif'; g.fillText('kismat.chat', 80, H - 80);
+      g.font = '700 44px Outfit, system-ui, sans-serif'; g.fillText('kismat.chat', 80, H - 80);
       cv.toBlob(function (blob) {
         var f = new File([blob], 'kismat-' + tk(Dr.dd) + '.png', { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: 'My day on kismat', text: Dr.head + ' kismat.chat' }).catch(function () {});
