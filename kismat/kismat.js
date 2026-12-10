@@ -153,7 +153,7 @@
   // a new card lands with its top under the bar, so you read it from the start; short replies just follow the thread
   var PIN = true;
   addEventListener('scroll', function () { PIN = scrollY + innerHeight >= document.documentElement.scrollHeight - 90; }, { passive: true });
-  ['wheel', 'touchmove'].forEach(function (ev) { addEventListener(ev, function () { PIN = false; }, { passive: true }); });
+  ['wheel', 'touchmove'].forEach(function (ev) { addEventListener(ev, function () { PIN = false; FOLLOW = 0; }, { passive: true }); });
   if ('ResizeObserver' in window) new ResizeObserver(function () { if (PIN && TABS && !HOME && thread.offsetParent) scrollTo(0, document.documentElement.scrollHeight); }).observe(thread);
   // soft grooves: when your finger is off and the page has stopped with a card's top close to the bar, ease it into place. Never near the bottom, never far.
   (function () { var t = 0, touching = false, easing = false;
@@ -164,9 +164,10 @@
       [].forEach.call(thread.querySelectorAll('.msg.scene, .msg.day .pd-card, .msg.day .pd-box'), function (e) { var d = e.getBoundingClientRect().top - bar; if (Math.abs(d) < 70 && (!best || Math.abs(d) < Math.abs(best))) best = d; });
       if (best != null && Math.abs(best) > 3) { easing = true; scrollBy({ top: best, behavior: 'smooth' }); setTimeout(function () { easing = false; }, 500); } }, 160); }
     addEventListener('scroll', settle, { passive: true }); })();
-  function goTo(el) { if (!el) return false; var bar = ((document.querySelector('.top') || {}).offsetHeight || 64) + 12; PIN = false;
+  function goTo(el) { if (!el) return false; var bar = ((document.querySelector('.top') || {}).offsetHeight || 64) + 12; PIN = false; FOLLOW = 0;
     scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - bar), behavior: 'smooth' }); el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); setTimeout(function () { el.classList.remove('pulse'); }, 1400); return true; }
-  function toBottom(smooth) { if (HOME) return; requestAnimationFrame(function () {
+  var FOLLOW = 0;
+  function toBottom(smooth) { if (HOME) return; FOLLOW = Date.now(); requestAnimationFrame(function () {
     var bottom = document.documentElement.scrollHeight - innerHeight, top = bottom, sc = null, k = 0;
     for (var e = thread.lastElementChild; e && k < 3; e = e.previousElementSibling, k++) { if (e.classList.contains('scene') || (e.classList.contains('day') && e.querySelector('.pd-card,.pd-more'))) { sc = e; break; } if (e.classList.contains('me')) break; }
     var bar = (document.querySelector('.top') || {}).offsetHeight || 64, dock = (document.querySelector('.dock') || {}).offsetHeight || 150, tabh = ($('tabbar') || {}).offsetHeight || 0;
@@ -589,27 +590,34 @@
   var SPREAD_AT = ['What is going on', 'What is in the way', 'What to do'];
   var TOPIC_NAME = { love: 'love', marriage: 'marriage', breakup: 'the ending', job: 'the job', career: 'your work', work: 'your work', money: 'money', move: 'the move', home: 'home', health: 'your health', study: 'your studies', family: 'family', friends: 'friends', conflict: 'the fight', self: 'you', life: 'your life' };
   // draws you made are kept: a card of the day for the day, a spread for the week, so asking again shows the same cards
-  function drawKey(topic, day) { var C = chart(), d0 = day || C.day; return C.pid + '|' + (topic ? d0.slice(0, 8) + Math.ceil(+d0.slice(8, 10) / 7) + '|' + topic : d0); }
-  function savedDraw(topic, day) { var all = load('kismat.draws', {}); var x = all[drawKey(topic, day)]; return x ? x.map(function (y) { return { card: T.CARDS[y.n], reversed: !!y.r }; }) : null; }
-  function keepDraw(topic, draws) { var all = load('kismat.draws', {}); all[drawKey(topic)] = draws.map(function (x) { return { n: x.card.n, r: x.reversed ? 1 : 0 }; }); var ks = Object.keys(all); if (ks.length > 200) delete all[ks[0]]; save('kismat.draws', all); }
+  // every draw answers a question: a spread carries the one you asked, the single card asks about today
+  var CARD_Q = { love: 'What is going on in my love life?', career: 'What is going on with my work?', money: 'What is going on with my money?' };
+  var DAY_Q = 'What should I keep in mind today?';
+  function topicQ(w) { var t = topicKey(w); if (t === 'job') t = 'career'; return CARD_Q[t] || (t && TOPIC_NAME[t] && t !== 'life' && t !== 'self' ? 'What is going on with ' + TOPIC_NAME[t] + '?' : ''); }
+  function topicKey(q) { var t = null; try { t = O.topicOf(q, P.people); } catch (e) {} return (typeof t === 'string' ? t : t && t.k) || ''; }
+  function drawKey(topic, day, q) { var C = chart(), d0 = day || C.day; return C.pid + '|' + (topic ? d0.slice(0, 8) + Math.ceil(+d0.slice(8, 10) / 7) + '|' + topic + (q ? '|' + O._fnv(O.normalise(q)) : '') : d0); }
+  function savedDraw(topic, day, q) { var all = load('kismat.draws', {}); var x = all[drawKey(topic, day, q)]; return x ? x.map(function (y) { return { card: T.CARDS[y.n], reversed: !!y.r }; }) : null; }
+  function keepDraw(topic, draws, q) { var all = load('kismat.draws', {}); all[drawKey(topic, null, q)] = draws.map(function (x) { return { n: x.card.n, r: x.reversed ? 1 : 0 }; }); var ks = Object.keys(all); if (ks.length > 200) delete all[ks[0]]; save('kismat.draws', all); }
 
-  function tarotCard(topic, day, draws) {
-    draws = draws || savedDraw(topic, day);
-    if (!draws) { var C = chart(); draws = topic ? T.draw(O._fnv(drawKey(topic, day) + '|spread'), 3) : T.draw(O._fnv(C.pid + '|' + (day || C.day) + '|tarot'), 1); }
+  function tarotCard(topic, day, draws, q) {
+    draws = draws || savedDraw(topic, day, q);
+    if (!draws) { var C = chart(); draws = topic ? T.draw(O._fnv(drawKey(topic, day, q) + '|spread'), 3) : T.draw(O._fnv(C.pid + '|' + (day || C.day) + '|tarot'), 1); }
     if (!topic) {
-      var one = draws[0];
-      var m1 = T.meaning(one);
-      var html = '<div class="card"><p class="rule">Your card today: ' + esc(T.title(one)) + '</p><div class="big' + (m1.length > 40 ? ' long' : '') + '">' + esc(m1) + '</div><p class="why">Ask it something specific and I’ll lay out three.</p></div>';
+      var one = draws[0], m1 = T.meaning(one), ln = T.lean(one), Pd = !day || day === tk() ? dayPrediction() : null;
+      var tie = Pd ? (ln > 0 ? 'It backs today’s prediction' : ln < 0 ? 'It says go slower on today’s prediction' : 'It neither pushes nor blocks today’s prediction') + ': “' + Pd.text + '”' : '';
+      var html = '<div class="card"><p class="rule">You asked the cards</p><p class="tq">“' + esc(DAY_Q) + '”</p><div class="big' + (m1.length > 40 ? ' long' : '') + '">' + esc(m1) + '</div><p class="why"><b>Your card: ' + esc(T.title(one)) + '.</b>' + (tie ? ' ' + esc(tie) : '') + '</p></div>';
       return scene(T.img(one.card), html, { kind: 'tarot' }, 'tarot' + (one.reversed ? ' rev' : ''));
     }
-    var three = draws;
+    var three = draws, qq = q || CARD_Q[topic] || 'What is going on with ' + (TOPIC_NAME[topic] || topic) + '?';
     var lean = three.reduce(function (a, x) { return a + T.lean(x); }, 0);
-    var sum = lean >= 1.5 ? 'They lean yes.' : lean <= -1 ? 'Not like this, not yet.' : 'It can go either way.';
-    var html2 = '<div class="card"><p class="rule">Three cards on ' + esc(TOPIC_NAME[topic] || topic) + '</p><div class="big">' + sum + '</div><div class="whys">' +
-      three.map(function (x, i) { return '<p class="why"><b>' + SPREAD_AT[i] + ': ' + esc(T.title(x)) + '.</b> ' + esc(firstSentence(T.meaning(x))) + '</p>'; }).join('') +
-      '</div><div class="move"><b>The last card is your move.</b></div></div>';
+    var sum = lean >= 1.5 ? 'The cards are with you on this.' : lean <= -1 ? 'The cards say not like this, not yet.' : 'The cards are split. It comes down to your move.';
+    var head = ''; try { var cr = O.compose(chart(), qq); head = cr && cr.head || ''; } catch (e) {}
+    var html2 = '<div class="card"><p class="rule">You asked the cards</p><p class="tq">“' + esc(qq) + '”</p><div class="big">' + sum + '</div><div class="whys">' +
+      three.slice(0, 2).map(function (x, i) { return '<p class="why"><b>' + SPREAD_AT[i] + ': ' + esc(T.title(x)) + '.</b> ' + esc(T.meaning(x)) + '</p>'; }).join('') +
+      '</div><div class="move"><b>' + SPREAD_AT[2] + ': ' + esc(T.title(three[2])) + '.</b> ' + esc(T.meaning(three[2])) + '</div>' +
+      (head ? '<p class="why tc-chart"><b>Your chart, same question:</b> ' + esc(head) + '</p>' : '') + '</div>';
     var fig = '<figure class="pic spread">' + three.map(function (x) { return '<img class="' + (x.reversed ? 'rev' : '') + '" src="' + T.img(x.card) + '" alt="' + esc(T.title(x)) + '" decoding="async">'; }).join('') + '</figure>';
-    return node(fig + '<div class="body">' + html2 + '</div>', 'scene tarot', { kind: 'tarot', topic: topic });
+    return node(fig + '<div class="body">' + html2 + '</div>', 'scene tarot', { kind: 'tarot', topic: topic, q: qq });
   }
 
   /* ================= the draw: shuffle the whole deck, fan it out, pick your cards ================= */
@@ -647,17 +655,18 @@
   }
 
   var RIT = null;
-  function ritual(topic) {
+  function ritual(topic, q) {
     var k = topic ? 3 : 1;
-    var order = T.draw(O._fnv(drawKey(topic) + '|deck|' + Date.now()), 78);
+    var order = T.draw(O._fnv(drawKey(topic, null, q) + '|deck|' + Date.now()), 78);
     var slots = ''; for (var i = 0; i < k; i++) slots += '<div class="slot"><span>' + (topic ? SPREAD_AT[i] : 'Today') + '</span></div>';
-    var ask = topic ? 'Hold your question about ' + (TOPIC_NAME[topic] || topic) + ' in mind.' : 'Hold today in mind.';
-    var html = '<div class="card"><div class="big">' + esc(ask) + '</div><p class="hint">Shuffling the deck…</p>' +
+    var ask = '“' + (topic ? q || CARD_Q[topic] || 'What is going on with ' + (TOPIC_NAME[topic] || topic) + '?' : DAY_Q) + '”';
+    var html = '<div class="card"><p class="rule">Your question to the cards</p><div class="big long">' + esc(ask) + '</div><p class="hint">Shuffling the deck…</p>' +
       (topic ? '<div class="picks">' + SPREAD_AT.map(function (t) { return '<p class="pk"><b>' + t + ':</b> <span>not picked yet</span></p>'; }).join('') + '</div>' : '') + '</div>';
     var d = node('<figure class="pic deck"><div class="slots k' + k + '">' + slots + '</div><div class="wheel"></div><div class="reveal"><b></b></div></figure><div class="body">' + html + '</div>', 'scene ritual', null);
     var wheel = d.querySelector('.wheel'), cards = [];
     for (var j = 0; j < 78; j++) { var c = document.createElement('button'); c.type = 'button'; c.className = 'dcard'; c.setAttribute('aria-label', 'Card ' + (j + 1)); c.dataset.i = j; wheel.appendChild(c); cards.push({ el: c, th: j / 78 * Math.PI * 2, gone: false }); }
-    RIT = { topic: topic, k: k, el: d, order: order, cards: cards, picked: [], ready: false, busy: false, mode: 'pile', rot: 0, vel: 0, spread: 0 };
+    var lead = null; if (topic) { try { var lr = O.compose(chart(), q || CARD_Q[topic] || ''); lead = lr && lr.facts && lr.facts.card || null; } catch (e) {} }
+    RIT = { lead: lead, topic: topic, q: q, k: k, el: d, order: order, cards: cards, picked: [], ready: false, busy: false, mode: 'pile', rot: 0, vel: 0, spread: 0 };
     // drag the wheel to spin it; a tap on a card picks it
     var down = null;
     wheel.addEventListener('pointerdown', function (e) { if (!RIT || RIT.mode !== 'ring') return; down = { x: e.clientX, t: e.target, moved: 0, last: e.clientX }; });
@@ -711,6 +720,8 @@
   function pickCard(i) {
     var R = RIT; if (!R || !R.ready || R.picked.length >= R.k || R.flying) return;
     var c = R.cards[i]; if (c.gone) return;
+    // the card the chart answer names for this question is the first one you turn, so the two never disagree
+    if (R.lead && !R.picked.length) { for (var li = 0; li < R.order.length; li++) if (R.order[li].card.n === R.lead.card.n) { var sw = R.order[i]; R.order[i] = { card: R.order[li].card, reversed: R.lead.reversed }; R.order[li] = sw; break; } }
     var draw = R.order[i], slot = R.el.querySelectorAll('.slot')[R.picked.length], fig = R.el.querySelector('.pic');
     R.picked.push(draw); R.flying = true; if (R.picked.length === 1) setChips([], 'ritual3');
     var fr = fig.getBoundingClientRect(), cr = c.el.getBoundingClientRect(), sr = slot.getBoundingClientRect();
@@ -734,13 +745,13 @@
   }
   function finishRitual() {
     var R = RIT; RIT = null; if (!R) return;
-    keepDraw(R.topic, R.picked);
+    keepDraw(R.topic, R.picked, R.q);
     chipMode = 'chat';
     R.el.remove();
-    var sp = tarotCard(R.topic, null, R.picked); sp.classList.add('arrive'); stagger(sp);
+    var sp = tarotCard(R.topic, null, R.picked, R.q); sp.classList.add('arrive'); stagger(sp);
     var spText = sp.querySelector('.body').innerText.replace(/\n+/g, '. ').replace(/\.\./g, '.');
     var hb2 = hearButton(sp, spText); if (voiceTurn) { voiceTurn = false; setTimeout(function () { talk(spText, hb2); }, 800); }
-    logMsg({ t: 'tarot', topic: R.topic, d: tk() });
+    logMsg({ t: 'tarot', topic: R.topic, q: R.q || '', d: tk() });
     lastChipKey = ''; syncChips(); toBottom();
   }
 
@@ -914,7 +925,7 @@
     var PLATE = { love: 'love', marriage: 'love', breakup: 'love', friends: 'family', job: 'career', career: 'career', work: 'career', study: 'career', money: 'money', move: 'move', home: 'move', health: 'sleep', family: 'family', conflict: 'family', self: 'self', life: 'today' };
     var wld = FLY[rq.topic] || 'sun'; html = (document.documentElement.classList.contains('night') ? '<div class="qa-plate lake pl-' + wld + '" aria-hidden="true"><i class="lk-sky"></i><img class="lk-pl" src="art/planets/' + wld + '.jpg" alt="" decoding="async"><img class="lk-rf" src="art/planets/' + wld + '.jpg" alt="" decoding="async"><i class="lk-fg"></i><i class="lk-shim"></i></div>' : '<img class="qa-plate" src="art/plates/a-' + (PLATE[rq.topic] || (F.person ? 'love' : 'today')) + '.jpg" alt="" decoding="async">') + html;
     }
-    var d = node('<div class="body">' + html + '</div>', 'scene qaS' + (night ? ' qaT' : '') + (fresh ? ' arrive' : ''), { kind: 'answer', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] });
+    var d = node('<div class="body">' + html + '</div>', 'scene qaS' + (night ? ' qaT' : '') + (fresh ? ' arrive' : ''), { kind: 'answer', q: res.asked || '', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] });
     d.style.setProperty('--qc', 'var(--' + col + ')');
     if (night && !text) { var mr = [].concat(res.sky ? [['In the sky', res.sky]] : [], res.seen ? [['About you', res.seen]] : [], tl.map(function (x, i) { return [i ? 'Also' : 'Why', x]; }), mvText ? [['Your move', cap(mvText)]] : []);
       d.dataset.more = JSON.stringify({ q: qText || big, a: big, rows: mr.slice(0, 6) }); }
@@ -924,7 +935,7 @@
     pager(d);
     var say1 = spoken(res, text), hb = hearButton(d, say1);
     // it arrives sealed: tap the wax seal, it cracks, the flap lifts and the letter is yours
-    function opened() { stagger(d); verdictSound(res.tone); var hb = d.querySelector('.qa .big'); if (hb) deblur(hb); }
+    function opened() { lastChipKey = ''; syncChips(); stagger(d); verdictSound(res.tone); var hb = d.querySelector('.qa .big'); if (hb) deblur(hb); }
     if (fresh && !voiceTurn) {
       [].forEach.call(thread.querySelectorAll('.scene.sealed'), function (o) { if (o === d) return; var oe = o.querySelector('.env2'); o.classList.remove('sealed'); if (oe) oe.remove(); });
       var env = document.createElement('button'); env.type = 'button'; env.className = 'env2';
@@ -1033,34 +1044,46 @@
     life: [['What’s my year about?', 'What is this year about for me?'], ['When is my big year?', 'When is my next big year?']]
   };
   var DEFAULTS = [['What’s today like?', '@today', 1], ['Right now', '@now'], ['My week', '@week'], ['Who I am', '@you'], ['Set a goal', '@goal'], ['Journal', '@journal'], ['Meditate', '@meditate'], ['My people', '@people'], ['Vision board', '@vision'], ['When will I find love?', 'When will I find love?'], ['Draw a card', '@tarot'], ['Which day is lucky for me?', 'Which day this month is best for me?'], ['Should I change jobs?', 'Should I change jobs?'], ['When will money come?', 'When will money come in?'], ['Will this year be good?', 'Will this year be good for me?'], ['Look back at my years', '@past'], ['My numbers', '@numbers']];
+  function home() { return TABS ? predLeft() : DEFAULTS; }
+  var BACK = ['Back to today', '@backtoday'];
+  // every row of suggestions belongs to the card above it: one or two ways deeper, one sideways, one way back
   function chipsFor(ctx) {
-    if (!ctx) return TABS ? predChips() : DEFAULTS;
-    if (ctx.kind === 'pred') return predChips().filter(function (c) { return c[1] !== '@p' + ctx.asked; }).map(function (c, i) { return i === 0 ? [c[0], c[1], 1] : [c[0], c[1]]; });
-    if (ctx.kind === 'past') return [['Show me today', '@skippast', 1]];
-    if (ctx.kind === 'check') return [['Spot on', '@rec:2', 1], ['Partly', '@rec:1'], ['Not really', '@rec:0']];
-    if (ctx.kind === 'week' && ctx.ahead) return [['My week', '@week', 1], ['My month', 'How will this month go for me?'], ['Back to today', '@backtoday']];
-    if (ctx.kind === 'week') return [['Tomorrow?', '@tomorrow', 1], ['My month', 'How will this month go for me?'], ['My year', 'Will this year be good for me?'], ['Back to today', '@backtoday']];
-    if (ctx.kind === 'today') return [['My week', '@week', 1], ['Tomorrow?', '@tomorrow'], ['What to avoid today?', 'What should I avoid today?'], ['Draw a card', '@tarot'], ['Will today go well?', 'Will today go well?'], ['My numbers', '@numbers']];
-    if (ctx.kind === 'tarot' && ctx.topic) return [['When will it happen?', TOPICQ[ctx.topic] ? TOPICQ[ctx.topic][0][1] : 'When will things change for me?', 1], ['Which day to act?', 'Which day is best for ' + (TOPIC_NAME[ctx.topic] || 'it') + '?'], ['Three cards on love', '@spread:love'], ['Three cards on work', '@spread:career']];
-    if (ctx.kind === 'tarot') return [['Three cards on love', '@spread:love', 1], ['Three cards on work', '@spread:career'], ['Three cards on money', '@spread:money'], ['Ask a question', '@focus']];
-    if (ctx.kind === 'numbers') return [['What’s my year about?', 'What is this year about for me?', 1], ['When is my big year?', 'When is my next big money year?'], ['Who am I, really?', 'Who am I at my core?'], ['Draw a card', '@tarot']];
-    if (ctx.kind === 'goal') return [['Done it', '@gdone:' + ctx.gid, 1], ['My goals', '@goals'], ['Vision board', '@vision'], ['Set another goal', '@goal']];
-    if (ctx.kind === 'goals') return [['Set a goal', '@goal', 1], ['Vision board', '@vision'], ['My week', '@week']];
-    if (ctx.kind === 'jsaved' || ctx.kind === 'journals') return [['Meditate', '@meditate', 1], ['Read my journal', '@journals'], ['What’s today like?', '@today']];
-    if (ctx.kind === 'med') return [['Journal', '@journal', 1], ['What’s today like?', '@today'], ['My week', '@week']];
-    if (ctx.kind === 'vision') return [['Add a wish', '@visionadd', 1], ['Set a goal', '@goal'], ['My goals', '@goals']];
-    if (ctx.kind === 'pair') return [['My week', '@week', 1], ['What does ' + ctx.person + ' feel?', 'What does ' + ctx.person + ' feel about me?'], ['Three cards on it', '@spread:love'], ['Add someone', '@addperson']];
-    if (ctx.kind === 'people') return [['Add someone', '@addperson', 1]].concat((P.people || []).slice(0, 3).map(function (p, i) { return ['You and ' + first(p.name), '@pair:' + i]; })).concat((P.people || []).slice(0, 3).map(function (p) { return ['About ' + first(p.name), 'What should I know about ' + first(p.name) + ' right now?']; }));
-    if (ctx.kind === 'answer') {
-      var base = (ctx.next || []).filter(function (c) { return !(c[1] === '@tob' && P.tob); })
-        .concat((TOPICQ[ctx.topic] || TOPICQ.life).filter(function (c) { return !(ctx.qk === 'when' && /^When/.test(c[1])) && !(ctx.qk === 'day' && /^Which day/.test(c[1])); }).slice(0, 2));
-      if (!base.length && ctx.person) base.unshift(['What about ' + ctx.person + '?', 'What should I know about ' + ctx.person + ' right now?']);
-      if (!ctx.more) base.unshift(['Tell me more', '@amore']);
-      base.push(['Back to today', '@backtoday']);
-      return base.map(function (c, i) { return i === 0 ? [c[0], c[1], 1] : [c[0], c[1]]; });
+    var out;
+    if (!ctx) return home();
+    if (ctx.kind === 'pred') out = predLeft();
+    else if (ctx.kind === 'sealed') out = [['Open my answer', '@open']];
+    else if (ctx.kind === 'ask1' || ctx.kind === 'journal') out = [['Not now', '@cancel']];
+    else if (ctx.kind === 'pq') out = [['Tell you about someone', '@addperson'], ['Not now', '@nopeople']];
+    else if (ctx.kind === 'past') out = [['Show me today', '@skippast']];
+    else if (ctx.kind === 'check') out = [['Spot on', '@rec:2'], ['Partly', '@rec:1'], ['Not really', '@rec:0']];
+    else if (ctx.kind === 'week' && ctx.ahead) out = [['My week', '@week'], ['My month', 'How will this month go for me?'], BACK];
+    else if (ctx.kind === 'week') out = [['Tomorrow?', '@tomorrow'], ['My month', 'How will this month go for me?'], ['My year', 'Will this year be good for me?'], BACK];
+    else if (ctx.kind === 'today') out = [['My week', '@week'], ['Tomorrow?', '@tomorrow'], BACK];
+    else if (ctx.kind === 'cardq') out = [['About today', '@tarot'], ['My love life', '@spread:love'], ['My work', '@spread:career'], ['My money', '@spread:money'], ['Not now', '@cancel']];
+    else if (ctx.kind === 'tarot' && ctx.topic) { var nq = O.normalise(ctx.q || ''), had = LOG.some(function (m) { return m.t === 'ans' && O.normalise(m.q || '') === nq; });
+      out = (had || !ctx.q ? [] : [['Read my chart on this', ctx.q]]).concat([['When will it change?', TOPICQ[ctx.topic] ? TOPICQ[ctx.topic][0][1] : 'When will things change for me?'], ['Ask the cards something else', '@cardq'], BACK]); }
+    else if (ctx.kind === 'tarot') out = [['Ask the cards a question', '@cardq'], ['Tell me more about today', '@pmore'], BACK];
+    else if (ctx.kind === 'numbers') out = [['What’s my year about?', 'What is this year about for me?'], ['When is my big year?', 'When is my next big money year?'], ['Who am I, really?', 'Who am I at my core?'], BACK];
+    else if (ctx.kind === 'goal') out = [['I did this step', '@gdone:' + ctx.gid], ['All my goals', '@goals'], ['Vision board', '@vision'], BACK];
+    else if (ctx.kind === 'goals') out = [['Set a goal', '@goal'], ['Vision board', '@vision'], BACK];
+    else if (ctx.kind === 'jsaved' || ctx.kind === 'journals') out = [['Read my journal', '@journals'], ['Wind down: meditate', '@meditate'], BACK].filter(function (c) { return !(ctx.kind === 'journals' && c[1] === '@journals'); });
+    else if (ctx.kind === 'med') out = [['Write in my journal', '@journal'], BACK];
+    else if (ctx.kind === 'vision') out = [['Add a wish', '@visionadd'], ['Turn one into a goal', '@goal'], ['All my goals', '@goals'], BACK];
+    else if (ctx.kind === 'pair') out = [['What does ' + ctx.person + ' feel?', 'What does ' + ctx.person + ' feel about me?'], ['Best day to talk to ' + ctx.person + '?', 'Which day is best to talk to ' + ctx.person + '?'], ['Ask the cards about ' + ctx.person, '@spreadq:What is going on between me and ' + ctx.person + '?'], BACK];
+    else if (ctx.kind === 'people') out = [['Add someone', '@addperson']].concat((P.people || []).slice(0, 3).map(function (p, i) { return ['You and ' + first(p.name), '@pair:' + i]; })).concat([BACK]);
+    else if (ctx.kind === 'answer') {
+      out = (ctx.next || []).filter(function (c) { return !(c[1] === '@tob' && P.tob); })
+        .concat((TOPICQ[ctx.topic] || TOPICQ.life).filter(function (c) { return !(ctx.qk === 'when' && /^When/.test(c[1])) && !(ctx.qk === 'day' && /^Which day/.test(c[1])); })).slice(0, 3);
+      if (!out.length && ctx.person) out.unshift(['What about ' + ctx.person + '?', 'What should I know about ' + ctx.person + ' right now?']);
+      if (!ctx.more) out.unshift(['Tell me more', '@amore']);
+      if (ctx.q && !savedDraw(topicKey(ctx.q) || 'life', null, ctx.q)) out.push(['Ask the cards', '@spreadq:' + ctx.q]);
+      out.push(BACK);
     }
-    return TABS ? predChips() : DEFAULTS;
+    else return home();
+    return out.map(function (c, i) { return i === 0 ? [c[0], c[1], 1] : [c[0], c[1]]; });
   }
+  function lastCtx() { var els = thread.querySelectorAll('.msg[data-ctx]'), e = els[els.length - 1]; if (!e) return null; if (e.classList.contains('sealed')) return { kind: 'sealed' }; try { return JSON.parse(e.dataset.ctx); } catch (x) { return null; } }
+  function resync(ctx) { chipMode = 'chat'; lastChipKey = ''; setChips(chipsFor(ctx || lastCtx())); }
   var chipMode = 'chat', lastChipKey = '';
   function setChips(list, key) {
     key = key || JSON.stringify(list);
@@ -1079,9 +1102,10 @@
     var els = thread.querySelectorAll('.msg[data-ctx]'); if (!els.length) return;
     var mid = innerHeight * 0.55, best = null;
     var atEnd = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 60;
-    if (atEnd) best = els[els.length - 1];
+    if (atEnd || Date.now() - FOLLOW < 1600) best = els[els.length - 1];
     else for (var i = 0; i < els.length; i++) { if (els[i].getBoundingClientRect().top < mid) best = els[i]; else break; }
-    if (!best) return setChips(DEFAULTS, 'home');
+    if (!best) return setChips(home(), 'home');
+    if (best.classList.contains('sealed')) return setChips([['Open my answer', '@open', 1]], 'sealed');
     try { setChips(chipsFor(JSON.parse(best.dataset.ctx))); } catch (x) { /* none */ }
   }
   addEventListener('scroll', function () { clearTimeout(syncT); syncT = setTimeout(syncChips, 90); }, { passive: true });
@@ -1092,10 +1116,12 @@
   function onChip(c) {
     var v = c[1];
     if (v === '@shuffle') return shuffle();
+    if (v === '@open') { var sl = [].slice.call(thread.querySelectorAll('.scene.sealed .env2')).pop(); if (sl) { sl.click(); goTo(sl.closest('.msg')); } return; }
     if (chipMode === 'ritual') return;
     if (chipMode !== 'chat') return answerStep(c[1], c[0]);
     if (capture && v !== '@cancel') endCapture();
     if (v === '@focus') { say.focus(); return; }
+    if (c[0] === 'Read my chart on this') return ask(v, v);
     ask(v, c[0]);
   }
   var queue = [];
@@ -1131,16 +1157,19 @@
       var pkm = /^@p(more|why|when|who|do|avoid|lucky|night)$/.exec(v);
       if (pkm && goTo(thread.querySelector('.msg.day[data-pk="' + pkm[1] + '"][data-d="' + tk() + '"]'))) return;
       if (v === '@amore') { var qs = thread.querySelectorAll('.msg.qaS[data-more]'), ql = qs[qs.length - 1]; if (ql && ql._more && ql._more.isConnected) { goTo(ql._more); return; } }
+      // the card you are asking for is already the newest thing here: go to it, do not add it twice
+      var lc = lastCtx(), le = [].slice.call(thread.querySelectorAll('.msg[data-ctx]')).pop(), gm0 = /^@gopen:(.+)$/.exec(v), pm0 = /^@pair:(\d+)$/.exec(v), pp0 = pm0 && (P.people || [])[+pm0[1]];
+      if (lc && le && ((gm0 && lc.kind === 'goal' && lc.gid === gm0[1]) || (pp0 && lc.kind === 'pair' && lc.person === first(pp0.name)) || (lc.kind === { '@vision': 'vision', '@goals': 'goals', '@numbers': 'numbers', '@people': 'people', '@journals': 'journals' }[v]) || (v === '@week' && lc.kind === 'week' && !lc.ahead)) && goTo(le)) return;
       if (v === '@today' || v === '@backtoday') { var tc = [].slice.call(thread.querySelectorAll('.msg.day .pd-card:not(.pd-old):not(.pd-other)')).pop(); if (tc && goTo(tc.closest('.msg'))) return; if (v === '@backtoday') return; }
     }
     if (busy) { queue.push([v, label]); return; }
     busy = true;
     meText(label || v); logMsg({ t: 'me', s: label || v });
-    var done = function () { busy = false; toBottom(); if (queue.length) { var nx = queue.shift(); setTimeout(function () { ask(nx[0], nx[1]); }, 250); } };
+    var done = function () { busy = false; toBottom(); if (chipMode === 'chat' && !capture && !RIT) resync(); if (queue.length) { var nx = queue.shift(); setTimeout(function () { ask(nx[0], nx[1]); }, 250); } };
     if (v === '@amore') { var srcs = thread.querySelectorAll('.msg.qaS[data-more]'), se = srcs[srcs.length - 1]; if (!se) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@pmore', label); }
       setTimeout(function () { var md = JSON.parse(se.dataset.more), mc = JSON.parse(se.dataset.ctx || '{}'); mc.more = 1; se._more = ansMore(md, mc); logMsg({ t: 'amore', m: md, ctx: mc }); done(); setChips(chipsFor(mc)); }, 450); return; }
-    if (v === '@pmore') { setTimeout(function () { predMore(); logMsg({ t: 'pmore', d: tk() }); done(); setChips(chipsFor({ kind: 'pred', asked: 'more' })); }, 450); return; }
-    if (/^@p(why|when|who|do|avoid|lucky|night)$/.test(v)) { var pk = v.slice(2); setTimeout(function () { var pa = predAnswer(pk); predCard(pk, pa); logMsg({ t: 'pans', k: pk, s: pa, d: tk() }); done(); setChips(predChips().filter(function (c) { return c[1] !== v; }), 'pred' + pk); }, 450); return; }
+    if (v === '@pmore') { setTimeout(function () { predMore(); logMsg({ t: 'pmore', d: tk() }); done(); resync({ kind: 'pred' }); }, 450); return; }
+    if (/^@p(why|when|who|do|avoid|lucky|night)$/.test(v)) { var pk = v.slice(2); setTimeout(function () { var pa = predAnswer(pk); predCard(pk, pa); logMsg({ t: 'pans', k: pk, s: pa, d: tk() }); done(); resync({ kind: 'pred' }); }, 450); return; }
     if (v === '@now') { setTimeout(function () { if (!feedCard()) kText('Nothing new right now.', true); done(); }, 300); return; }
     if (v === '@today') { setTimeout(function () { todayCard(true); logMsg({ t: 'today', d: tk() }); done(); }, 350); return; }
     if (v === '@tomorrow' && TABS) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@day:' + tk(new Date(Date.now() + 864e5)), label); }
@@ -1148,28 +1177,28 @@
     if (v.indexOf('@day:') === 0 && TABS) { var dd6 = v.slice(5); setTimeout(function () { dayBlock(dd6, true); logMsg({ t: 'day', d: dd6 }); done(); setChips(chipsFor({ kind: 'week', ahead: 1 })); }, 350); return; }
     if (v.indexOf('@rec:') === 0) { var sc = +v.slice(5); P.record = P.record || {}; P.record[P.checking || tk(new Date(Date.now() - 864e5))] = sc; P.checking = null; persist(); tick(sc + 1);
       setTimeout(function () { var rc = record(), rl = (sc === 2 ? 'Good. ' : sc === 1 ? 'Close, then. ' : 'Noted; I’ll weigh that. ') + (rc.n > 1 ? 'Right or close on ' + rc.right + ' of ' + rc.n + ' days so far.' : 'I’ll keep count, so you can see how often your sky gets it right.');
-        kText(rl, true); logMsg({ t: 'k', s: rl }); var gl = 'Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); done(); setChips(DEFAULTS, 'home'); }, 350); return; }
+        kText(rl, true); logMsg({ t: 'k', s: rl }); var gl = 'Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); done(); resync(); }, 350); return; }
     if (v === '@skippast') { busy = false; LOG.pop(); thread.lastChild.remove(); var lbs = [].slice.call(document.querySelectorAll('.scene.past')).pop(); var f = lbs && lbs._after; if (lbs) lbs._after = null; if (f) f(); else ask('@today', 'What’s today like?'); return; }
     if (v === '@past') { setTimeout(function () { var l2 = lookBack(true); if (l2) logMsg({ t: 'past' }); else kText('I need a few more years of your life to look back on.', true); done(); }, 350); return; }
-    if (v === '@goal') { busy = false; var gq = (P.goals || []).length ? 'What else do you want? One line.' : 'What do you want most this year? One line, in your words.'; kText(gq, true, { kind: 'goalask' }); logMsg({ t: 'k', s: gq }); setChips([], 'goalask');
+    if (v === '@goal') { busy = false; var gq = (P.goals || []).length ? 'What else do you want? One line.' : 'What do you want most this year? One line, in your words.'; kText(gq, true, { kind: 'ask1' }); logMsg({ t: 'k', s: gq, ctx: { kind: 'ask1' } }); resync({ kind: 'ask1' });
       startCapture('goal', 'I want to…', function (t) { meText(t); logMsg({ t: 'me', s: t }); var g = makeGoal(t); endCapture(); if (!g) return; setTimeout(function () { goalCard(g, true); logMsg({ t: 'goal', id: g.id }); setChips(chipsFor({ kind: 'goal', gid: g.id })); toBottom(); }, 450); }); toBottom(); return; }
-    if (v === '@goals') { setTimeout(function () { if (!goalsCard()) { kText('No goals yet. Tell me one and I’ll make you a plan.', true); setChips([['Set a goal', '@goal', 1]]); } else logMsg({ t: 'goals' }); done(); }, 300); return; }
+    if (v === '@goals') { setTimeout(function () { if (!goalsCard()) { kText('No goals yet. Tell me one and I’ll make you a plan.', true, { kind: 'goals' }); } else logMsg({ t: 'goals' }); done(); }, 300); return; }
     if (/^@gopen:/.test(v)) { var go = goalById(v.slice(7)); if (!go) { busy = false; return; } setTimeout(function () { goalCard(go, true); logMsg({ t: 'goal', id: go.id }); done(); }, 300); return; }
     if (/^@g(done|wip|not):/.test(v)) { var gm = /^@g(done|wip|not):(.+)$/.exec(v), gg = goalById(gm[2]); if (!gg) { busy = false; return; }
       setTimeout(function () { var gd = goalDay(gg), R0 = dayRead().R, out;
         if (gm[1] === 'done') { gg.step++; gg.done.push(tk()); out = 'Good. ' + gg.done.length + (gg.done.length === 1 ? ' step' : ' steps') + ' done. Next: ' + goalStep(gg).charAt(0).toLowerCase() + goalStep(gg).slice(1) + '.' + (gd ? ' The day for it: ' + gd.when + '.' : ''); chord([261.63, 329.63, 392, 523.25], 0.05, 1.8); }
         else if (gm[1] === 'wip') out = 'Keep at it. ' + (R0 && R0.verdict === 'go' ? 'Today is a go day; do a little, ideally ' + R0.lucky.hour + '.' : 'Do ten minutes of it today, no more.');
         else out = 'That’s fine. Make it smaller: ten minutes on “' + goalStep(gg).toLowerCase() + '”.' + (gd ? ' Try ' + gd.when + '.' : '');
-        gg.last = tk(); persist(); kText(out, true, { kind: 'goal', gid: gg.id }); logMsg({ t: 'k', s: out, ctx: { kind: 'goal', gid: gg.id } }); setChips(DEFAULTS, 'home'); done(); }, 350); return; }
+        gg.last = tk(); persist(); kText(out, true, { kind: 'goal', gid: gg.id }); logMsg({ t: 'k', s: out, ctx: { kind: 'goal', gid: gg.id } }); done(); resync({ kind: 'goal', gid: gg.id }); }, 350); return; }
     if (v === '@journal') { setTimeout(function () { journalOpen(true); logMsg({ t: 'jopen' }); done(); setChips([['Not now', '@cancel']], 'journal'); }, 300); return; }
     if (v === '@journals') { setTimeout(function () { if (!journalsCard()) kText('Your journal is empty. Write today’s page and I’ll start keeping track.', true); else logMsg({ t: 'journals' }); done(); }, 300); return; }
     if (v === '@meditate') { setTimeout(function () { meditateCard(true); logMsg({ t: 'med' }); done(); }, 300); return; }
-    if (v === '@vision') { setTimeout(function () { if (!visionCard(true)) { kText('Your vision board fills from your goals and wishes. What do you want this year?', true); setChips([['Set a goal', '@goal', 1], ['Add a wish', '@visionadd']]); } else logMsg({ t: 'vision' }); done(); }, 300); return; }
-    if (v === '@visionadd') { busy = false; kText('What should go on your board? A place, a feeling, a thing you want.', true); startCapture('vision', 'A trip to Japan…', addVision); toBottom(); return; }
+    if (v === '@vision') { setTimeout(function () { if (!visionCard(true)) { kText('Your vision board fills from your goals and wishes. What do you want this year?', true, { kind: 'vision' }); } else logMsg({ t: 'vision' }); done(); }, 300); return; }
+    if (v === '@visionadd') { busy = false; kText('What should go on your board? A place, a feeling, a thing you want.', true, { kind: 'ask1' }); resync({ kind: 'ask1' }); startCapture('vision', 'A trip to Japan…', addVision); toBottom(); return; }
     if (v === '@keep') { setTimeout(function () { var kc = scene('milky', '<div class="big">Keep me close.</div>'); keepBox(kc.querySelector('.body')); done(); }, 300); return; }
     if (v === '@account') { busy = false; return startAccount(null); }
-    if (v === '@nopeople') { busy = false; P.askedPeople = 1; persist(); var np = 'Any time. Just say “add someone”.'; kText(np, true); logMsg({ t: 'k', s: np }); setChips(DEFAULTS, 'home'); return; }
-    if (v === '@cancel') { busy = false; endCapture(); setChips(DEFAULTS, 'home'); return; }
+    if (v === '@nopeople') { busy = false; P.askedPeople = 1; persist(); var np = 'Any time. Just say “add someone”.'; kText(np, true, { kind: 'home' }); logMsg({ t: 'k', s: np, ctx: { kind: 'home' } }); resync(); return; }
+    if (v === '@cancel') { busy = false; LOG.pop(); thread.lastChild.remove(); endCapture(); var qe = thread.lastElementChild; if (qe && /"(ask1|cardq|journal)"/.test(qe.dataset.ctx || '')) { qe.remove(); var lm = LOG[LOG.length - 1]; if (lm && (lm.t === 'jopen' || (lm.t === 'k' && lm.ctx && /^(ask1|cardq)$/.test(lm.ctx.kind)))) { LOG.pop(); var pe = thread.lastElementChild, pm = LOG[LOG.length - 1]; if (pe && pe.classList.contains('me') && pm && pm.t === 'me') { pe.remove(); LOG.pop(); } save('kismat.thread', LOG); } } resync(); return; }
     if (v.indexOf('@pair:') === 0) { var pi = +v.slice(6), pq = (P.people || [])[pi]; if (!pq) { busy = false; return; }
       if (!pq.dob) { busy = false; pairIdx = pi; return goStep('pdob'); }
       setTimeout(function () { pairCard(pi, true); logMsg({ t: 'pair', i: pi }); done(); }, 350); return; }
@@ -1177,11 +1206,16 @@
     if (v === '@week') { setTimeout(function () { weekCard(true); logMsg({ t: 'week', d: tk() }); done(); }, 350); return; }
     if (v.indexOf('@day:') === 0) { var dd5 = v.slice(5); setTimeout(function () { todayCard(true, new Date(dd5 + 'T12:00')); logMsg({ t: 'today', d: dd5, tomorrow: 1 }); done(); }, 350); return; }
     if (v === '@numbers') { setTimeout(function () { numbersCard(); logMsg({ t: 'numbers' }); done(); }, 350); return; }
-    if (v.indexOf('@tarot') === 0 || v.indexOf('@spread') === 0) { var tp = v.split(':')[1] || ''; if (tp === 'work') tp = 'career';
-      if (savedDraw(tp)) { setTimeout(function () { tarotCard(tp); var again = tp ? 'You drew these this week. The cards hold until next week.' : 'You already drew today’s card. It holds until tomorrow.'; kText(again, true); logMsg({ t: 'tarot', topic: tp, d: tk() }); logMsg({ t: 'k', s: again }); done(); }, 350); return; }
-      setTimeout(function () { ritual(tp); done(); }, 300); return; }
+    // the cards always answer something: the question above, one you type, or today
+    if (v === '@cards') { var lastC = null; [].slice.call(thread.querySelectorAll('.msg[data-ctx]')).forEach(function (e) { try { lastC = JSON.parse(e.dataset.ctx); } catch (er) {} });
+      busy = false; LOG.pop(); thread.lastChild.remove(); return ask(lastC && lastC.kind === 'answer' && lastC.q && !savedDraw(topicKey(lastC.q) || 'life', null, lastC.q) ? '@spreadq:' + lastC.q : '@cardq', label); }
+    if (v === '@cardq') { busy = false; var cq = 'What should the cards answer? Type your question, or pick one.'; kText(cq, true, { kind: 'cardq' }); logMsg({ t: 'k', s: cq, ctx: { kind: 'cardq' } }); chipMode = 'chat'; setChips(chipsFor({ kind: 'cardq' }));
+      startCapture('cardq', 'Your question for the cards…', function (t) { endCapture(); if (t) ask('@spreadq:' + t, t); }); toBottom(); return; }
+    if (v.indexOf('@tarot') === 0 || v.indexOf('@spread') === 0) { var sq = v.indexOf('@spreadq:') === 0 ? v.slice(9).trim() : '', tp = sq ? topicKey(sq) || 'life' : v.split(':')[1] || ''; if (tp === 'work') tp = 'career'; if (tp && !sq) sq = CARD_Q[tp] || '';
+      if (savedDraw(tp, null, sq)) { setTimeout(function () { tarotCard(tp, null, null, sq); var again = tp ? 'You already asked the cards this. They hold for the week.' : 'You already drew today’s card. It holds until tomorrow.'; logMsg({ t: 'tarot', topic: tp, q: sq, d: tk() }); kText(again, true); logMsg({ t: 'k', s: again }); done(); resync(); }, 350); return; }
+      setTimeout(function () { ritual(tp, sq); done(); }, 300); return; }
     if (v === '@tob') { busy = false; P.later = 'tob'; return goStep('tob'); }
-    if (v === '@people') { setTimeout(function () { if (!peopleBoard()) { var pq = 'You haven’t told me about anyone yet. Who matters most to you right now? It stays between us.'; kText(pq, true); setChips([['Tell you about someone', '@addperson', 1]]); } else logMsg({ t: 'people' }); done(); }, 300); return; }
+    if (v === '@people') { setTimeout(function () { if (!peopleBoard()) { var pq = 'You haven’t told me about anyone yet. Who matters most to you right now? It stays between us.'; kText(pq, true, { kind: 'people' }); } else logMsg({ t: 'people' }); done(); }, 300); return; }
     if (v === '@addperson') { busy = false; return startAddPerson(); }
     // typed shortcuts
     var n = O.normalise(v);
@@ -1198,7 +1232,9 @@
     if (/^(set a goal|new goal|my goals?|goals)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask(/my goals?|^goals$/.test(n) ? '@goals' : '@goal', label || v); }
     if (/\b(this week|my week|week ahead|next 7 days|best day this week)\b/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@week', label || v); }
     if (/^(tomorrow|how is tomorrow|whats tomorrow like)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@tomorrow', label || v); }
-    if (/\b(draw|pull)\b.*\bcard\b|^tarot$|^(a )?card$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@tarot', label || v); }
+    var cm = /^(?:ask|what do|what would) the cards?(?: say)?(?: about| on| if| whether)?\s*(.*)$/.exec(n) || /^(?:draw|pull|three|3) (?:a |three |3 )?cards? (?:on|about|for) (.+)$/.exec(n);
+    if (cm || /\b(draw|pull)\b.*\bcards?\b|^tarot$|^(a |three |3 )?cards?$/.test(n)) { var rest = cm && cm[1] ? cm[1].trim() : ''; busy = false; LOG.pop(); thread.lastChild.remove();
+      return ask(/^(today|the day|my day)$/.test(rest) || /\b(today|of the day|daily)\b/.test(n) ? '@tarot' : rest.length > 3 && rest.split(' ').length > 2 ? '@spreadq:' + cap(rest) + (/[?]$/.test(rest) ? '' : '?') : rest.length > 2 && topicQ(rest) ? '@spreadq:' + topicQ(rest) : '@cards', label || v); }
     if (/\b(my numbers|numerology|life path)\b/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@numbers', label || v); }
     if (/^(my people|people|who do you know)$/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@people', label || v); }
     if (/^(add (someone|a person)|add person)/.test(n)) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@addperson', label || v); }
@@ -1213,7 +1249,7 @@
     if (pt) { var above = null; [].slice.call(thread.querySelectorAll('.msg[data-ctx]')).forEach(function (e) { try { var c = JSON.parse(e.dataset.ctx); if (c.kind === 'answer' || c.kind === 'pred') above = c; } catch (er) {} });
       var vague = !/prediction/.test(n) && above && above.kind === 'answer' && !above.more;
       busy = false; LOG.pop(); thread.lastChild.remove(); return ask(vague && (pt === 'more' || wasBare) ? '@amore' : '@p' + pt, label || v); }
-    var res = O.compose(chart(), v);
+    var res = O.compose(chart(), v); if (res) res.asked = v;
     if (!res) { var nr = 'I couldn’t read that one. Try it as a question: “Will…”, “When…”, “Should I…”.'; kText(nr, true, { kind: 'pred' }); logMsg({ t: 'k', s: nr, ctx: { kind: 'pred' } }); return done(); }
     var plink = predLink(label || v);
     var hit = O.cached(chart().pid, res.key);
@@ -1224,7 +1260,7 @@
       var entry = t ? { text: t, src: 'ai' } : { text: null, src: 'chart' };
       O.remember(chart().pid, res.key, entry);
       answerCard(res, entry.text, entry.src, true); linkPred(plink); logMsg({ t: 'ans', q: v, key: res.key, memo: res.memo || '', pl: plink }); try { window.KMem && KMem.learn(label || v, res); } catch (e) {} done();
-      if (!(P.people || []).length && !P.askedPeople && LOG.filter(function (m) { return m.t === 'ans'; }).length >= 2 && !queue.length) { setTimeout(function () { if (busy || queue.length || thread.querySelector('.scene.sealed')) return; P.askedPeople = 1; persist(); var pq = 'Can I ask you something? Is there someone this is really about? A first name is enough, and it stays between us.'; kText(pq, true); logMsg({ t: 'k', s: pq }); setChips([['Tell you about someone', '@addperson', 1], ['Not now', '@nopeople']], 'pq'); toBottom(); }, 2200); }
+      if (!(P.people || []).length && !P.askedPeople && LOG.filter(function (m) { return m.t === 'ans'; }).length >= 2 && !queue.length) { setTimeout(function () { if (busy || queue.length || thread.querySelector('.scene.sealed')) return; P.askedPeople = 1; persist(); var pq = 'Can I ask you something? Is there someone this is really about? A first name is enough, and it stays between us.'; kText(pq, true, { kind: 'pq' }); logMsg({ t: 'k', s: pq, ctx: { kind: 'pq' } }); resync({ kind: 'pq' }); toBottom(); }, 2200); }
     });
   }
 
@@ -1239,7 +1275,7 @@
     person: { pic: 'palm', ask: function () { return (P.people && P.people.length) ? 'Who else? Just a first name. It stays between us.' : 'Who matters most to you right now? Just a first name. It stays between us.'; }, input: 'text', ph: 'A first name', chips: [['Skip for now', '']] },
     role: { pic: 'palm', ask: function () { return 'Who is ' + pendingPerson + ' to you?'; }, input: 'text', ph: 'Or type it', chips: ROLES.map(function (r) { return [r, r.toLowerCase()]; }) },
     pdob: { pic: 'palm', ask: function () { var pp = P.people[pairIdx]; return 'When was ' + first(pp.name) + ' born? The year matters most; a rough date still works.'; }, input: 'date', chips: [['I don’t know', '']] },
-    keep: { pic: 'milky', ask: function () { return 'One more thing, ' + first(P.name) + '. Keep me close, and I’ll tell you what’s up every morning.'; }, input: 'none', chips: [['Show me my day', '', 1]] },
+    keep: { pic: 'milky', ask: function () { return 'One more thing, ' + first(P.name) + '. Keep me close, and I’ll tell you what’s up every morning.'; }, input: 'none', chips: [['Continue', '', 1]] },
     more: { pic: 'incense', ask: function () { return 'Anyone else I should know about?'; }, input: 'none', chips: [['Add another', 'yes', 1], ['That’s everyone', 'no']] }
   };
   var step = null;
@@ -1281,11 +1317,11 @@
       P.tob = /^\d{2}:\d{2}$/.test(v) ? v : ''; meText(P.tob || label || 'I don’t know'); logMsg({ t: 'me', s: P.tob || 'I don’t know' });
       if (P.later === 'tob') { P.later = null; P.step = null; step = null; persist(); chipMode = 'chat'; setInput('text');
         var V = O.vedic && O.vedic(chart(), new Date(), 'life'), msg = P.tob && V ? 'Got it. That places your birth star exactly (' + V.birthName + ')' + (V.dasha ? ' and your planetary period: ' + V.dasha.lord + ', until ' + V.dasha.end.getFullYear() : '') + '. Ask again and the timing answers will use it.' : 'No problem. Answers still work from the day you were born.';
-        kText(msg, true, { kind: 'home' }); logMsg({ t: 'k', s: msg, ctx: { kind: 'home' } }); setChips(DEFAULTS, 'home'); toBottom(); return; }
+        kText(msg, true, { kind: 'home' }); logMsg({ t: 'k', s: msg, ctx: { kind: 'home' } }); resync(); toBottom(); return; }
       return goStep('place');
     }
     if (k === 'place') { P.place = v.slice(0, 80); meText(P.place || 'Skip'); logMsg({ t: 'me', s: P.place || 'Skip' }); return goStep('keep'); }
-    if (k === 'keep') { meText(label || 'Show me my day'); logMsg({ t: 'me', s: label || 'Show me my day' }); return finish(); }
+    if (k === 'keep') { meText(label || 'Continue'); logMsg({ t: 'me', s: label || 'Continue' }); return finish(); }
     if (k === 'person') {
       if (!v) { meText(label || 'Skip for now'); logMsg({ t: 'me', s: 'Skip for now' }); return finish(); }
       pendingPerson = first(v).slice(0, 30); pendingPerson = pendingPerson.charAt(0).toUpperCase() + pendingPerson.slice(1);
@@ -1299,7 +1335,7 @@
     }
     if (k === 'pdob') {
       var pp = P.people[pairIdx]; chipMode = 'chat'; step = null; P.step = null; setInput('text');
-      if (!v) { meText(label || 'I don’t know'); logMsg({ t: 'me', s: label || 'I don’t know' }); persist(); var nl = 'Got it. ' + first(pp.name) + ' is in your answers now. Add their birthday any time and I’ll read the two of you.'; kText(nl, true); logMsg({ t: 'k', s: nl }); setChips(DEFAULTS, 'home'); toBottom(); return; }
+      if (!v) { meText(label || 'I don’t know'); logMsg({ t: 'me', s: label || 'I don’t know' }); persist(); var nl = 'Got it. ' + first(pp.name) + ' is in your answers now. Add their birthday any time and I’ll read the two of you.'; kText(nl, true); logMsg({ t: 'k', s: nl }); resync(); toBottom(); return; }
       pp.dob = v; persist(); meText(label || v); logMsg({ t: 'me', s: label || v });
       setTimeout(function () { pairCard(pairIdx, true); logMsg({ t: 'pair', i: pairIdx }); toBottom(); }, 350); return;
     }
@@ -1585,7 +1621,7 @@
     meText(t); logMsg({ t: 'me', s: t });
     var res = O.compose(chart(), t), topic = res ? res.q.topic : 'life', w = O.compose(chart(), 'When will ' + t.replace(/\?$/, '') + '?');
     P.vision = (P.vision || []).concat([{ text: t, topic: topic, when: w && w.facts && w.facts.when ? w.facts.when.replace(/^this month, /, '') : '' }]); persist();
-    endCapture(); setTimeout(function () { visionCard(true); logMsg({ t: 'vision' }); toBottom(); }, 400);
+    endCapture(); setTimeout(function () { visionCard(true); logMsg({ t: 'vision' }); toBottom(); resync(); }, 400);
   }
 
   // your people, read together: who fits, who to talk to this week
@@ -1868,6 +1904,8 @@
     var t0 = new Date(); t0.setHours(0, 0, 0, 0); var ft = LOG.length;
     for (var j = LOG.length - 1; j >= 0 && LOG[j].at && LOG[j].at >= t0.getTime(); j--) ft = j;
     var from = Math.max(0, LOG.length - SHOWN, Math.min(ft, LOG.length - 6));
+    // today's prediction always opens with you: everything else today hangs off it
+    for (var di = LOG.length - 1; di >= 0 && di >= LOG.length - 160; di--) if (LOG[di].t === 'day' && LOG[di].d === tk()) { from = Math.min(from, di); break; }
     if (from > 0) {
       var eb = document.createElement('button'); eb.type = 'button'; eb.className = 'earlier'; eb.textContent = 'Earlier with kismat'; thread.appendChild(eb);
       eb.addEventListener('click', function () {
@@ -1903,8 +1941,8 @@
       else if (m.t === 'med') meditateCard(false);
       else if (m.t === 'week') { if (m.d === tk()) weekCard(false); }
       else if (m.t === 'people') peopleBoard();
-      else if (m.t === 'tarot') tarotCard(m.topic, m.d);
-      else if (m.t === 'ans') { var res = O.compose(chart(), m.q); var hit = res && O.cached(chart().pid, res.key); if (res) { res.memo = m.memo || ''; answerCard(res, hit && hit.text, hit && hit.src, false); linkPred(m.pl); } }
+      else if (m.t === 'tarot') tarotCard(m.topic, m.d, null, m.q || '');
+      else if (m.t === 'ans') { var res = O.compose(chart(), m.q); var hit = res && O.cached(chart().pid, res.key); if (res) { res.asked = m.q; res.memo = m.memo || ''; answerCard(res, hit && hit.text, hit && hit.src, false); linkPred(m.pl); } }
       else if (m.t === 'day') dayBlock(m.d, false);
       else if (m.t === 'pmore' && m.d !== tk()) predMore(new Date(m.d + 'T12:00')).dataset.d = m.d; else if (m.t === 'pmore') predMore(m.d === tk() ? undefined : new Date(m.d + 'T12:00'));
     });
@@ -2145,6 +2183,7 @@
     if (new Date().getHours() >= 19) c.push(['Write tonight’s journal', '@journal']);
     return c;
   }
+  function predLeft() { return predChips().filter(function (c) { var m = /^@p(more|why|when|who|do|avoid|lucky|night)$/.exec(c[1]); return !(m && thread.querySelector('.msg.day[data-pk="' + m[1] + '"][data-d="' + tk() + '"]')); }).map(function (c, i) { return i === 0 ? [c[0], c[1], 1] : [c[0], c[1]]; }); }
   // questions about today's prediction get answered from the same day's chart, so the answer and the prediction agree
   function predCard(kind, text) {
     var T = { why: 'Why this', when: 'When today', who: 'Who it is', 'do': 'What to do', avoid: 'Why avoid these', lucky: 'Your lucky three', night: 'Tonight' };
@@ -2256,7 +2295,7 @@
     startTabs();
     if (false) setTimeout(function () { var fd = feedCard(); if (fd && HOME) { fd.classList.add('feedtop'); var hz = thread.querySelector(':scope > .hero'); thread.insertBefore(fd, hz ? hz.nextSibling : thread.firstChild); } }, 500);
     var showToday = function () {
-      if (TABS) { var lastM = LOG[LOG.length - 1]; setChips(lastM && lastM.t === 'day' ? predChips() : DEFAULTS, lastM && lastM.t === 'day' ? 'pred' : 'home'); return; }
+      if (TABS) { resync(); return; }
       if (!todaySeen) { var st = streak(), gl = greetWord() + ', ' + first(P.name) + '.' + (st >= 2 ? ' Day ' + st + ' in a row.' : '') + ' Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); }
       var due = (P.goals || []).filter(function (g) { return (Date.now() - new Date(g.last + 'T12:00').getTime()) / 864e5 >= 2; })[0];
       if (due && !todaySeen) { setTimeout(function () { var gq = 'How’s “' + due.text + '” going? The step was: ' + goalStep(due).charAt(0).toLowerCase() + goalStep(due).slice(1) + '.'; kText(gq, true, { kind: 'gcheck' }); logMsg({ t: 'k', s: gq }); setChips([['Done it', '@gdone:' + due.id, 1], ['Working on it', '@gwip:' + due.id], ['Not yet', '@gnot:' + due.id]], 'gcheck'); toBottom(); }, 1400); return; }
