@@ -1365,3 +1365,9 @@ html:has(body.tabs){scroll-snap-type:none}
 .pd-box li{position:relative;padding-left:22px}
 .pd-box li::before{content:"";position:absolute;left:2px;top:calc(14px + .5em);width:8px;height:8px;border-radius:50%;background:var(--c,#f2c46b)}
 .pd-ans{--c:#f2c46b}
+
+/* answers in short points */
+.ts-bites{list-style:none;margin:14px 0 0;padding:0}
+.ts-bites li{padding:14px 0;border-top:1px solid rgba(255,255,255,.12);font-size:19px;line-height:1.3;color:#f4f1ea}
+.ts-bites li b{display:block;margin-bottom:4px;font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:17px;letter-spacing:.06em;color:#f2c46b}
+.ts-dates+.ts-bites{margin-top:0}.ts-dates+.ts-bites li:first-child{border-top:0}

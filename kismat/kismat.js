@@ -850,13 +850,17 @@
       var tl = (text ? [text] : (res.paras || [])).filter(function (x) { return x && x.length > 8 && x !== res.seen && firstSentence(x) !== big && !/^The day for it|^Do it (today|tomorrow)/.test(x); })
         .map(function (x) { return res.sky ? x.replace(res.sky, '').replace(/\s{2,}/g, ' ').trim() : x; }).filter(function (x) { return x.length > 8; });
       if (cardBig) tl = why.concat(tl);
-      var paras = [].concat(res.sky ? [res.sky] : [], res.seen ? [res.seen] : [], tl.slice(0, 2));
+      // bite-sized: one short line per point, each under its own small label
+      var bite = function (x, max) { x = firstSentence(String(x || '')).trim(); max = max || 110; if (x.length <= max) return x;
+        var cut = Math.max(x.lastIndexOf('; ', max), x.lastIndexOf(', ', max), x.lastIndexOf(': ', max)); if (cut < 40) cut = x.lastIndexOf(' ', max); return x.slice(0, cut).replace(/[,;:]$/, '') + '.'; };
+      var bites = text ? String(text).split(/(?<=[.!?”])\s+(?=[A-Z“])/).slice(0, 3).map(function (x) { return ['', bite(x)]; })
+        : [].concat(res.sky ? [['In the sky', bite(res.sky)]] : [], res.seen ? [['About you', bite(res.seen)]] : [], tl.slice(0, 1).map(function (x) { return ['Why', bite(x)]; }));
+      if (!text && mvText) bites.push(['Your move', cap(bite(mvText).replace(/\.$/, '')) + '.']);
       var rows = dateRows(F), skyName = F.planet === 'Moon' ? 'Moon' : F.planet, skySign = F.planet === 'Moon' ? F.moon : F.pSign;
       html = '<div class="tsky">' + trueSky(skyName, skySign, qText || big) + '<div class="ts-top">' + (qText ? '<p class="ts-q">' + esc(qText) + '</p>' : '') + '<h2 class="ts-big big">' + esc(big) + '</h2></div></div>' +
         '<div class="ts-body">' + (rows.length ? '<dl class="ts-dates">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
-        paras.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
-        (!text && mvText ? '<p class="ts-move">Your move: ' + esc(mvText.charAt(0).toLowerCase() + mvText.slice(1).replace(/\.$/, '')) + '.</p>' : '') +
-        (res.memo ? '<p class="ts-memo">' + esc(res.memo) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + '</div>';
+        '<ul class="ts-bites">' + bites.map(function (x) { return '<li>' + (x[0] ? '<b>' + x[0] + '</b>' : '') + esc(x[1]) + '</li>'; }).join('') + '</ul>' +
+        (res.memo ? '<p class="ts-memo">' + esc(bite(res.memo, 80)) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + '</div>';
     } else {
     var split = false;
     var split = document.documentElement.classList.contains('night');   // at night the answer is always a story of pages; star writing only changes how the headline is drawn
@@ -2106,7 +2110,7 @@
     var Pd = dayPrediction(), n = String(q || '').toLowerCase(), t = ''; try { t = TOPIC_AREA[O.topicOf(q, P.people)] || ''; } catch (e) {}
     var MAP = { love: /love|relationship|people/, money: /money/, work: /work|career/, health: /health|body/ };
     var about = /\b(prediction|predicted|you said|you told me|that message|comes? true|will it happen)\b/.test(n) || (MAP[Pd.area] && (MAP[Pd.area].test(t) || MAP[Pd.area].test(n)));
-    return about ? 'This ties to what I told you today: “' + Pd.text + '” ' + Pd.why : '';
+    return about ? 'Ties to today: “' + Pd.text + '”' : '';
   }
   function askedList() {
     var seen = {}, out = [];
