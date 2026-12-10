@@ -2016,19 +2016,19 @@
     var moon = 'Moon in ' + C.msign + ', ' + (C.fr > 0.95 || C.fr < 0.05 ? (C.fr < 0.05 ? 'new' : 'full') : C.waxing ? 'waxing' : 'waning');
     var html = '<article class="pd-card" style="background-image:url(art/nasa/' + st[0] + '.webp?v=1)"><p class="pd-date">' + DAYS[now.getDay()] + ' ' + now.getDate() + ' ' + MONTHS[now.getMonth()] + '</p><h1 class="pd-say">' + esc(Pd.text) + '</h1><p class="pd-why">' + esc(Pd.why) + ' ' + esc(moon) + '.</p></article>';
     html += '<p class="pd-credit">The photo is ' + esc(st[1]) + ', taken by ' + st[2] + ' and released ' + st[3] + '. ' + esc(st[4]) + '.</p>';
-    var L = [];
+    var card = function (cls, pic, title, inner) { return '<section class="pd-box ' + cls + '"><header><h2>' + title + '</h2><img src="art/spot/' + pic + '.webp?v=1" alt="" width="60" height="60"></header>' + inner + '</section>'; };
+    var list = function (a) { return '<ul>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; };
     if (R) {
-      var dos = R.dos || [], av = (R.avoid || []).filter(function (a) { return !/\d:\d/.test(a); })[0];
-      L.push(['hour', 'Best hour', hours(R.lucky.hour) + ', for ' + R.lucky.hourFor]);
-      if (dos[0]) L.push(['do', 'Do', cap(dos[0])]);
-      if (dos.length > 1) L.push(['travel', 'Try', cap(dos[dos.length - 1])]);
-      L.push(['avoid', 'Avoid', (av ? cap(av.split(';')[0]) + '. ' : '') + 'Nothing new from ' + hours(R.lucky.rahu)]);
-      L.push(['colour', 'Lucky colour', cap(R.lucky.colour), R.lucky.hex]);
-      L.push(['number', 'Lucky number', String(R.lucky.number)]);
-      if (R.lucky.stone) L.push(['stone', 'Your stone', cap(R.lucky.stone)]);
+      var bh = hours(R.lucky.hour), rk = hours(R.lucky.rahu), uniq = function (a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); };
+      var dos = uniq((R.dos || []).map(function (x) { return cap(x.split(';')[0]); }).concat(['Save your big ask for ' + bh, 'Wear something ' + R.lucky.colour.toLowerCase()])).slice(0, 3);
+      var av = (R.avoid || []).filter(function (x) { return !/\d:\d/.test(x); }).map(function (x) { return cap(x.split(';')[0]); });
+      var donts = uniq([av[0], 'Anything new from ' + rk, av[1], 'Travelling ' + R.lucky.noTravel, av[2]]).slice(0, 3);
+      html += card('pd-do', 'do', 'Do', list(dos));
+      html += card('pd-dont', 'avoid', 'Avoid', list(donts));
+      html += card('pd-hour', 'hour', 'Best hour', '<p class="pd-num">' + esc(bh) + '</p><p>For ' + esc(R.lucky.hourFor) + '.</p>');
+      html += '<section class="pd-box pd-luck"><header><h2>Lucky today</h2></header><div class="pd-three"><div><i style="background:' + esc(R.lucky.hex) + '"></i><b>' + esc(cap(R.lucky.colour)) + '</b><span>Colour</span></div><div><em>' + esc(R.lucky.number) + '</em><b>' + esc(['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][R.lucky.number] || String(R.lucky.number)) + '</b><span>Number</span></div><div><img src="art/spot/stone.webp?v=1" alt="" width="60" height="60"><b>' + esc(cap(R.lucky.stone || '')) + '</b><span>Stone</span></div></div></section>';
     }
-    L.push(['moon', 'Tonight', cap(MOONSAYS[C.msign] || 'the day turns inward')]);
-    html += pdRows(L);
+    html += card('pd-night', 'moon', 'Tonight', '<p>' + esc(cap(MOONSAYS[C.msign] || 'the day turns inward')) + '.</p>');
     var ck = null; try { ck = window.KMem && KMem.due()[0]; } catch (e) {}
     if (ck) { var dd = new Date(ck.at), dl = ck.data.kind === 'daily'; html += '<div class="xa-card xa-msg xa-check" data-pred="' + esc(ck.id) + '"><p>' + (dl ? (tk(dd) === tk(new Date(Date.now() - 864e5)) ? 'Yesterday' : 'On ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()].slice(0, 3)) + ' I said: “' + esc(ck.data.head) + '” ' : 'On ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()].slice(0, 3) + ' you asked “' + esc(ck.data.q) + '”. I said: ' + esc(ck.data.head) + ' ') + '<b>Did it happen?</b></p><div class="xa-yn"><button type="button" data-said="yes">Yes</button><button type="button" data-said="notyet">Not yet</button><button type="button" data-said="no">No</button></div></div>'; }
     var gs = (P.goals || []).filter(function (g) { var pl = PLAN[g.topic] || PLAN.life; return !g.archived && g.step < pl.length; });
