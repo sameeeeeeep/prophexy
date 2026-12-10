@@ -1061,6 +1061,7 @@
   }
   function ask(v, label) {
     if (HOME) leaveHome();
+    if (TABS && TAB !== 'ask') setTab('ask');
     warpTo(label || v);
     if (busy) { queue.push([v, label]); return; }
     busy = true;
@@ -1224,6 +1225,7 @@
     var line = 'Here is your day, ' + first(P.name) + '. Then ask me anything: love, work, money, a person, a date.';
     var showDay = function () {
       todayCard(true); logMsg({ t: 'today', d: tk() });
+      setTimeout(function () { if (!TABS) { startTabs(); setTab('ask'); } }, 1200);
       setTimeout(function () { kText(line, true, { kind: 'home' }); logMsg({ t: 'k', s: line, ctx: { kind: 'home' } }); setChips(DEFAULTS, 'home'); toBottom(); }, 900);
       toBottom();
     };
@@ -1964,9 +1966,84 @@
     new MutationObserver(function (ms) { ms.forEach(function (mu) { [].forEach.call(mu.addedNodes, function (nd) { if (nd.querySelectorAll) [].forEach.call(nd.querySelectorAll('.m4:not(.lit)'), function (m) { io.observe(m); }); }); }); })
       .observe(thread, { childList: true });
   })();
+
+  /* ================= three tabs (system A, night black): Today, Ask, You. One flat card style, no decoration ================= */
+  var TABS = false, TAB = 'today';
+  var PYWORD = { 1: 'a year of starting', 2: 'a year of patience', 3: 'a year of saying it', 4: 'a year of building', 5: 'a year of change', 6: 'a year of home and care', 7: 'a year of insight', 8: 'a year of money and power', 9: 'a year of endings', 11: 'a year of insight', 22: 'a year of building big' };
+  function span(t) { return String(t || '').replace(/\s*[–-]\s*/, ' to '); }
+  function rows(list) { return '<dl class="xa-rows">' + list.filter(Boolean).map(function (r) { return '<div' + (r[2] ? ' data-go="' + esc(r[2]) + '" data-label="' + esc(r[0]) + '" role="button" tabindex="0"' : '') + '><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>'; }
+  function todayView() {
+    var v = $('vToday'), Dr = dayRead(), C = Dr.C, R = Dr.R, now = new Date();
+    var L = [['Now', 'Moon in ' + C.msign + ', ' + (C.fr > 0.95 || C.fr < 0.05 ? (C.fr < 0.05 ? 'new' : 'full') : C.waxing ? 'waxing' : 'waning')]];
+    if (R) {
+      L.push([span(R.lucky.hour), 'Your best hour: ' + R.lucky.hourFor]);
+      L.push([span(R.lucky.rahu), 'Avoid starting anything']);
+      L.push(['Do', cap(R.dos[0])]);
+      var av = R.avoid.filter(function (a) { return !/\d:\d/.test(a); })[0]; if (av) L.push(['Don’t', cap(av)]);
+    }
+    L.push(['Tonight', cap(MOONSAYS[C.msign] || 'the day turns inward')]);
+    var gs = (P.goals || []).filter(function (g) { var pl = PLAN[g.topic] || PLAN.life; return !g.archived && g.step < pl.length; });
+    var html = '<div class="xa-head">' + trueSky('Moon', C.msign, C.pid + C.day) + '<div class="xa-ht"><p class="xa-date">' + DAYS[now.getDay()] + ' ' + now.getDate() + ' ' + MONTHS[now.getMonth()] + '</p><h1 class="xa-big">' + esc(Dr.head) + '</h1></div></div>' + rows(L);
+    var ck = null; try { ck = window.KMem && KMem.due()[0]; } catch (e) {}
+    if (ck) { var dd = new Date(ck.at); html += '<div class="xa-card xa-check" data-pred="' + esc(ck.id) + '"><p><b>Did it happen?</b> On ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()].slice(0, 3) + ' you asked “' + esc(ck.data.q) + '”. I said: ' + esc(ck.data.head) + '</p><div class="xa-yn"><button type="button" data-said="yes">Yes</button><button type="button" data-said="notyet">Not yet</button><button type="button" data-said="no">No</button></div></div>'; }
+    if (gs.length) { var g = gs[0]; html += '<div class="xa-card" data-go="@gopen:' + esc(g.id) + '" role="button" tabindex="0"><p><b>' + esc(cap(g.text.replace(/\.$/, ''))) + '.</b> Next: ' + esc(goalStep(g).charAt(0).toLowerCase() + goalStep(g).slice(1)) + '.</p></div>'; }
+    html += '<form class="xa-ask"><input type="text" enterkeyhint="send" placeholder="Ask anything…" aria-label="Ask anything"></form>';
+    html += '<div class="xa-more">' + [['My week', '@week'], ['Draw a card', '@tarot'], ['When will I find love?', 'When will I find love?'], ['Should I change jobs?', 'Should I change jobs?']].map(function (c) { return '<button type="button" data-go="' + esc(c[1]) + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>';
+    v.innerHTML = html;
+  }
+  function askedList() {
+    var seen = {}, out = [];
+    for (var i = LOG.length - 1; i >= 0 && out.length < 6; i--) { var m = LOG[i]; if (m.t !== 'ans' || !m.q || seen[m.q]) continue; seen[m.q] = 1;
+      var head = ''; try { var r = O.compose(chart(), m.q); head = r && r.head || ''; } catch (e) {}
+      out.push([m.q, head, m.q]); }
+    return out;
+  }
+  function youView() {
+    var v = $('vYou'), C = chart(), V = null; try { V = O.vedic && O.vedic(C, new Date()); } catch (e) {}
+    var html = '<h1 class="xa-name">' + esc(first(P.name) || 'You') + '</h1>' + rows([['Sun', C.sun, 'Who am I at my core?'], V && V.moonSign ? ['Moon', V.moonSign, 'What does my Moon say about me?'] : null,
+      V && V.birthName ? ['Birth star', V.birthName] : null, ['Life path', String(C.lifePath), 'What is my life path?'], ['This year', C.py + ', ' + (PYWORD[C.py] || 'a year of its own'), 'Will this year be good for me?'], ['Chinese year', C.animal]]);
+    var gs = (P.goals || []).filter(function (g) { return !g.archived; });
+    html += '<section class="xa-card"><h2>Goals</h2>' + (gs.length ? rows(gs.slice(0, 4).map(function (g) { var pl = PLAN[g.topic] || PLAN.life; return [cap(g.text.replace(/\.$/, '')), g.step < pl.length ? 'Next: ' + goalStep(g).charAt(0).toLowerCase() + goalStep(g).slice(1) : 'Done', '@gopen:' + g.id]; })) : '') + '<button type="button" class="xa-add" data-go="@goal">Set a goal</button></section>';
+    var pp = P.people || [];
+    html += '<section class="xa-card"><h2>People</h2>' + (pp.length ? rows(pp.slice(0, 6).map(function (p, i) { return [first(p.name), p.role || '', '@pair:' + i]; })) : '') + '<button type="button" class="xa-add" data-go="@addperson">Add someone</button></section>';
+    var al = askedList();
+    if (al.length) html += '<section class="xa-card"><h2>You asked</h2>' + rows(al) + '</section>';
+    html += '<section class="xa-card xa-set"><h2>Settings</h2>' + rows([['Save my readings', $('stAccount') ? $('stAccount').textContent : '', '#account'], ['Morning reading', $('stNotify') ? $('stNotify').textContent : '', '#notify'], ['Use my Claude', $('stClaude') ? $('stClaude').textContent : '', '#claude'], ['Home screen', 'Add', '#install'], ['Who is kismat', 'The story', '#story'], ['Clear chat', '', '#clear'], ['Start over', '', '#reset']]) + '</section>';
+    v.innerHTML = html;
+  }
+  function setTab(t) {
+    if (!TABS) return; TAB = t; document.body.dataset.tab = t;
+    [].forEach.call(document.querySelectorAll('#tabbar button'), function (b) { var on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+    $('vToday').hidden = t !== 'today'; $('vYou').hidden = t !== 'you';
+    if (t === 'today') todayView(); if (t === 'you') { try { menuStatus(); } catch (e) {} youView(); }
+    if (t === 'ask') toBottom(false); else scrollTo(0, 0);
+  }
+  function goFrom(go, label) {
+    if (!go) return;
+    if (go.charAt(0) === '#') { if (go === '#story') { setTab('ask'); story(true); return; } var b = document.querySelector('#menu [data-m="' + go.slice(1) + '"]'); if (b) b.click(); return; }
+    setTab('ask'); if (go === '@addperson') { startAddPerson(); return; }
+    var d = DEFAULTS.filter(function (x) { return x[1] === go; })[0];
+    ask(go, d ? d[0] : label || (go.charAt(0) === '@' ? undefined : go));
+  }
+  function startTabs() {
+    TABS = true; HOME = false; document.body.classList.remove('home'); document.body.classList.add('tabs');
+    $('tabbar').hidden = false;
+    $('tabbar').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-tab]'); if (b) { buzz(6); setTab(b.dataset.tab); } });
+    [$('vToday'), $('vYou')].forEach(function (v) {
+      v.addEventListener('click', function (ev) {
+        var said = ev.target.closest('[data-said]');
+        if (said) { var card = said.closest('.xa-check'), w = said.dataset.said; KMem.outcome(card.dataset.pred, w); buzz(w === 'yes' ? 24 : 10); var sc = KMem.score();
+          card.innerHTML = '<p><b>' + (w === 'yes' ? 'Noted.' : w === 'no' ? 'Noted, honestly.' : 'I’ll ask again next week.') + '</b> ' + (w === 'notyet' ? 'Some things take longer than the sky says.' : sc.of ? 'That makes me right ' + sc.yes + ' of ' + sc.of + ' times for you.' : 'Thank you. I learn from this.') + '</p>'; return; }
+        var g = ev.target.closest('[data-go]'); if (g) goFrom(g.dataset.go, g.dataset.label || g.textContent.trim());
+      });
+      v.addEventListener('keydown', function (ev) { if (ev.key !== 'Enter') return; var g = ev.target.closest('[data-go]'); if (g && g.tagName !== 'BUTTON') goFrom(g.dataset.go, g.dataset.label); });
+      v.addEventListener('submit', function (ev) { ev.preventDefault(); var i = ev.target.querySelector('input'), q = i.value.trim(); if (!q) return; i.value = ''; i.blur(); setTab('ask'); ask(q); });
+    });
+    setTab(/[?&]tab=(ask|you)/.exec(location.search) ? RegExp.$1 : 'today');
+  }
   hero();
   if (!(P.onboarded && P.dob)) story(false);
-  if (P.onboarded && P.dob && !/[?&]today=1/.test(location.search)) { HOME = true; document.body.classList.add('home'); document.body.dataset.homeable = 1; if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; scrollTo(0, 0); }
+  if (false && P.onboarded && P.dob && !/[?&]today=1/.test(location.search)) { HOME = true; document.body.classList.add('home'); document.body.dataset.homeable = 1; if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; scrollTo(0, 0); }
   if (P.onboarded && P.dob) {
     replay(); renderWho(); chipMode = 'chat'; setInput('text');
     var last = LOG.length ? LOG[LOG.length - 1] : null;
@@ -1976,21 +2053,24 @@
     markVisit(); pullAccount(false); swProfile();
     P.opens = P.opens && P.opens.d === tk() ? { d: tk(), n: P.opens.n + 1 } : { d: tk(), n: 1 }; persist();
     // the feed sits first, right under the opening screen: what's new now, before any history
-    if (todaySeen) setTimeout(function () { var fd = feedCard(); if (fd && HOME) { fd.classList.add('feedtop'); var hz = thread.querySelector(':scope > .hero'); thread.insertBefore(fd, hz ? hz.nextSibling : thread.firstChild); } }, 500);
+    startTabs();
+    if (false) setTimeout(function () { var fd = feedCard(); if (fd && HOME) { fd.classList.add('feedtop'); var hz = thread.querySelector(':scope > .hero'); thread.insertBefore(fd, hz ? hz.nextSibling : thread.firstChild); } }, 500);
     var showToday = function () {
+      if (TABS) { setChips(DEFAULTS, 'home'); return; }
       if (!todaySeen) { var st = streak(), gl = greetWord() + ', ' + first(P.name) + '.' + (st >= 2 ? ' Day ' + st + ' in a row.' : '') + ' Here is today.'; kText(gl, true); logMsg({ t: 'k', s: gl }); todayCard(true); logMsg({ t: 'today', d: tk() }); }
       var due = (P.goals || []).filter(function (g) { return (Date.now() - new Date(g.last + 'T12:00').getTime()) / 864e5 >= 2; })[0];
       if (due && !todaySeen) { setTimeout(function () { var gq = 'How’s “' + due.text + '” going? The step was: ' + goalStep(due).charAt(0).toLowerCase() + goalStep(due).slice(1) + '.'; kText(gq, true, { kind: 'gcheck' }); logMsg({ t: 'k', s: gq }); setChips([['Done it', '@gdone:' + due.id, 1], ['Working on it', '@gwip:' + due.id], ['Not yet', '@gnot:' + due.id]], 'gcheck'); toBottom(); }, 1400); return; }
       if (!todaySeen && !(P.people || []).length && !P.askedPeople && (P.days || []).length >= 2) { P.askedPeople = 1; persist(); setTimeout(function () { var pq = 'Can I ask you something? Who matters most to you right now? A first name is enough. It stays between us: it lives on your phone, and nobody else ever sees it.'; kText(pq, true); logMsg({ t: 'k', s: pq }); setChips([['Tell you about someone', '@addperson', 1], ['Not now', '@nopeople']], 'pq'); toBottom(); }, 1400); return; }
       setChips(DEFAULTS, 'home'); toBottom(false); };
-    if (!P.pastAsked) { P.pastAsked = 1; persist(); var lb = lookBack(true); if (lb) { logMsg({ t: 'past' }); lb._after = showToday; setChips([['Skip, show me today', '@skippast']], 'past'); toBottom(false); } else showToday(); }
+    if (TABS) showToday();
+    else if (!P.pastAsked) { P.pastAsked = 1; persist(); var lb = lookBack(true); if (lb) { logMsg({ t: 'past' }); lb._after = showToday; setChips([['Skip, show me today', '@skippast']], 'past'); toBottom(false); } else showToday(); }
     else if (!todaySeen && sawY && !(P.record && P.record[yk] != null)) {
       var Y = dayRead(new Date(Date.now() - 864e5)), yl = 'Yesterday I said “' + Y.head.replace(/\.$/, '') + '”' + (Y.R ? ', and to avoid ' + Y.R.avoid[0].replace(/ \(Rahu Kaal\)$/, '') : '') + '. Did it go that way?';
       kText(yl, true, { kind: 'check' }); logMsg({ t: 'k', s: yl, ctx: { kind: 'check' } }); P.checking = yk; persist();
       setChips([['Spot on', '@rec:2'], ['Partly', '@rec:1'], ['Not really', '@rec:0']], 'check'); toBottom(false);
     } else showToday();
     // opened from the morning notification: show today even if it was seen already
-    if (/[?&]today=1/.test(location.search)) { history.replaceState(null, '', location.pathname); if (todaySeen) setTimeout(function () { ask('@today', 'What’s today like?'); }, 600); }
+    if (/[?&]today=1/.test(location.search)) { history.replaceState(null, '', location.pathname); if (TABS) setTab('today'); else if (todaySeen) setTimeout(function () { ask('@today', 'What’s today like?'); }, 600); }
     if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.kismat === 'today') { if (ev.data.change) WANT_CHANGE = true; ask('@today', 'What’s today like?'); } });
   } else {
     replay();
@@ -2006,6 +2086,6 @@
   var last = 0, tick = false;
   addEventListener('scroll', function () { if (tick) return; tick = true; requestAnimationFrame(function () { tick = false;
     var gap = document.documentElement.scrollHeight - (scrollY + innerHeight), up = scrollY < last; last = scrollY;
-    document.body.classList.toggle('past', gap > innerHeight * 0.4 && !document.body.classList.contains('home'));
+    document.body.classList.toggle('past', gap > innerHeight * 0.4 && !document.body.classList.contains('home') && !document.body.classList.contains('tabs'));
   }); }, { passive: true });
 })();

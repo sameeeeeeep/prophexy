@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
 <script>(function(){var d=document.documentElement,t="dark";try{t=localStorage.getItem("kismat.theme")||"dark"}catch(e){}if(t!=="auto")d.dataset.theme=t;if(t==="dark"||(t==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches))d.classList.add("night")})()</script>
-<link rel="stylesheet" href="kismat.css?v=124">
+<link rel="stylesheet" href="kismat.css?v=135">
 </head>
 <body>
 <div class="aura" aria-hidden="true"><img src="art/sky/sun.jpg" alt=""></div>
@@ -24,6 +24,8 @@
   <span class="top-r"><span class="who-slot"><button class="who" id="who" type="button" aria-haspopup="dialog" hidden></button></span><button class="menu-btn" id="menuBtn" type="button" aria-haspopup="dialog">Menu<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 5h10M3 8h10M3 11h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></span>
 </header>
 
+<section id="vToday" class="xa-view" hidden></section>
+<section id="vYou" class="xa-view" hidden></section>
 <main id="thread" aria-live="polite"></main>
 
 <div class="dock" id="dock">
@@ -39,6 +41,8 @@
   </form>
   <div class="systems" aria-label="What kismat reads"><span class="c-violet">Astrology</span><span class="c-gold">Numerology</span><span class="c-rose">Tarot</span></div>
 </div>
+
+<nav class="tabbar" id="tabbar" hidden aria-label="Sections"><button type="button" data-tab="today">Today</button><button type="button" data-tab="ask">Ask</button><button type="button" data-tab="you">You</button></nav>
 
 <dialog id="menu" class="menu">
   <div class="menu-in">
@@ -74,6 +78,6 @@
 <script src="memory.js?v=1"></script>
 <script src="starwrite.js?v=7"></script>
 <script src="oracle.js?v=28"></script>
-<script src="kismat.js?v=128"></script>
+<script src="kismat.js?v=131"></script>
 </body>
 </html>
