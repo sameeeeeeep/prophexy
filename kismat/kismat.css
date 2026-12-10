@@ -1271,7 +1271,7 @@ body.tabs #thread{padding-bottom:calc(var(--dockh) + var(--tabh) + 24px)}
 .xa-more{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .xa-more button{height:40px;padding:0 14px;border-radius:99px;font-size:15px;color:rgba(244,241,234,.85)}
 /* the thread in the same system: flat cards, no stock photos, the answer sky kept (it is drawn from your data) */
-body.tabs .scene:not(.tarot):not(.qaT) .pic{display:none}
+body.tabs .scene:not(.tarot):not(.qaT):not(.ritual) .pic{display:none}
 body.tabs .scene{grid-template-columns:minmax(0,1fr);max-width:560px;margin-left:auto;margin-right:auto}
 body.tabs .scene .body{max-width:none}
 body.tabs .card .move,body.tabs .composer{background:var(--fill)}
@@ -1371,3 +1371,15 @@ html:has(body.tabs){scroll-snap-type:none}
 .ts-bites li{padding:14px 0;border-top:1px solid rgba(255,255,255,.12);font-size:19px;line-height:1.3;color:#f4f1ea}
 .ts-bites li b{display:block;margin-bottom:4px;font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:17px;letter-spacing:.06em;color:#f2c46b}
 .ts-dates+.ts-bites{margin-top:0}.ts-dates+.ts-bites li:first-child{border-top:0}
+/* the card wheel inside the dark chat */
+body.tabs .scene.ritual .pic{display:block;background:#141414;height:56svh;min-height:400px}
+body.tabs .scene.ritual .slot{border-color:rgba(255,255,255,.28)}
+body.tabs .scene.ritual .slot span{color:rgba(255,255,255,.7)}
+
+/* ways into more, and what a detail card is about */
+.pd-go{margin:14px 0 0!important;font-size:15px!important;font-weight:500;color:var(--c,#f2c46b)!important;letter-spacing:.01em}
+.pd-go::after{content:" ›"}
+.pd-card .pd-go{color:#fff!important;opacity:.85}
+[data-go]{cursor:pointer}
+.pd-about{margin:4px 0 6px!important;font-size:15px!important;line-height:1.3;color:rgba(244,241,234,.62)!important}
+.pd-more .pd-row ul{margin:0}.pd-more .pd-row li{border-top:0;padding:4px 0 4px 22px}.pd-more .pd-row li::before{top:calc(4px + .5em)}
