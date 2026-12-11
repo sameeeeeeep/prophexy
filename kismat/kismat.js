@@ -945,14 +945,18 @@
         rds.filter(function (r) { return r.tile; }).map(function (r) { return { k: r.name.toLowerCase(), tag: r.tile.tag, big: r.tile.big, sub: r.tile.sub, img: r.tile.img, round: r.tile.round, rev: r.tile.rev, num: r.tile.num,
           more: '<p class="gm-who"><b>' + esc(r.name) + '</b>, ' + esc(r.role.toLowerCase()) + '</p>' + r.more.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') }; }));
       var names = rds.map(function (r) { return r.name; }).join(', ').replace(/, ([^,]+)$/, ' and $1');
+      // a bento of smoked cards: the summary beside a picture well holding the best time, the move, then the readers as rows (who, the real picture or number, what they found)
+      var whenT = tiles.filter(function (t) { return t.k === 'when'; })[0], rdT = tiles.filter(function (t) { return t.k !== 'when'; });
+      var rPic = function (t) { return t.img ? '<img class="' + (t.round ? 'rd' : 'cd') + (t.rev ? ' rev' : '') + '" src="' + t.img + '" alt="" loading="lazy">' : '<i class="rr-n">' + esc(t.num || '') + '</i>'; };
+      var rMore = function (t) { return '<div class="gt-more" data-k="' + t.k + '" hidden>' + t.more + '</div>'; };
       html = '<h2 class="ts-say' + (big.length > 95 ? ' l3' : '') + '">' + strongD(big) + '</h2>' +
-        '<div class="ts-card">' + (leadB ? '<p class="ts-lead"><b>In short</b>' + strongD(leadB[1]) + '</p>' : '') +
-        (mvB ? '<p class="ts-mv"><b>Your move</b>' + esc(mvB[1]) + '</p>' : '') +
-        (tiles.length ? '<div class="gt-grid">' + tiles.map(function (t) { return '<button type="button" class="gt" data-k="' + t.k + '" aria-expanded="false"><small>' + esc(t.tag) + '</small>' +
-          (t.img ? '<img class="' + (t.round ? 'rd' : 'cd') + (t.rev ? ' rev' : '') + '" src="' + t.img + '" alt="" loading="lazy">' : t.num ? '<i class="gt-n' + (t.wide ? ' w' : '') + '">' + esc(t.num) + '</i>' : '') +
-          '<span class="gt-t"><b>' + esc(t.big) + '</b>' + (t.sub ? '<em>' + esc(t.sub) + '</em>' : '') + '</span></button>'; }).join('') + '</div>' +
-          tiles.map(function (t) { return '<div class="gt-more" data-k="' + t.k + '" hidden>' + t.more + '</div>'; }).join('') +
-          (rds.length ? '<p class="gt-foot">' + esc(names) + ' are kismat’s own readers. Tap one to see their reasoning.</p>' : '') : '') +
+        '<div class="ts-card bt">' +
+        (leadB || whenT ? '<div class="bc bc-lead">' + (leadB ? '<p class="ts-lead"><b>In short</b>' + strongD(leadB[1]) + '</p>' : '') +
+          (whenT ? '<button type="button" class="gt bw" data-k="when" aria-expanded="false"><small>' + esc(whenT.tag) + '</small><i>' + esc(whenT.num) + '</i><em>' + esc(whenT.big) + '</em></button>' : '') + '</div>' + (whenT ? rMore(whenT) : '') : '') +
+        (mvB ? '<p class="ts-mv bc"><b>Your move</b>' + esc(mvB[1]) + '</p>' : '') +
+        (rdT.length ? '<div class="bc bc-rd"><b class="bc-h">Who I asked</b>' + rdT.map(function (t) { var w = String(t.tag).split(' · ');
+          return '<button type="button" class="gt rr" data-k="' + t.k + '" aria-expanded="false"><span class="rr-a"><b>' + esc(w[0]) + '</b><em>' + esc(w[1] || '') + '</em></span>' + rPic(t) +
+            '<span class="rr-c"><b>' + esc(t.big) + '</b>' + (t.sub ? '<em>' + esc(t.sub) + '</em>' : '') + '</span></button>' + rMore(t); }).join('') + '</div>' : '') +
         fold('tx-why', 'Why', '', '<div class="ts-body">' + (restB.length ? '<ul class="ts-bites">' + restB.map(function (x) { return '<li>' + (x[0] ? '<b>' + x[0] + '</b>' : '') + strongD(x[1]) + '</li>'; }).join('') + '</ul>' : '') +
           (res.memo ? '<p class="ts-memo">' + esc(bite(res.memo, 80)) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + '</div>') + '</div>';
     } else {
