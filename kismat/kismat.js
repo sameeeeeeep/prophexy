@@ -968,7 +968,7 @@
     }
     var d = node('<div class="body">' + html + '</div>', 'scene qaS' + (night ? ' qaT' : '') + (fresh ? ' arrive' : ''), { kind: 'answer', q: res.asked || '', topic: rq.topic, qk: rq.kind, person: F.person ? first(F.person.name) : '', next: res.next || [] });
     d.style.setProperty('--qc', 'var(--' + col + ')');
-    if (night && !text) { var mr = [].concat(res.sky ? [['In the sky', res.sky]] : [], res.seen ? [['About you', res.seen]] : [], tl.map(function (x, i) { return [i ? 'Also' : 'Why', x]; }), mvText ? [['Your move', cap(mvText)]] : []);
+    if (night) { var mr = [].concat(res.sky ? [['In the sky', res.sky]] : [], res.seen ? [['About you', res.seen]] : [], (text ? (res.paras || []).filter(function (x) { return x && x.length > 8 && x !== res.seen; }).slice(0, 2) : tl).map(function (x, i) { return [i ? 'Also' : 'Why', x]; }), mvText ? [['Your move', cap(mvText)]] : []);
       d.dataset.more = JSON.stringify({ q: qText || big, a: big, rows: mr.slice(0, 6) }); }
     // what the 3D world shows behind this answer: the topic's planet in a glass orb, or the card itself
     (function () { var src = picSrc(pic).replace(/\?.*$/, ''), m = /^art\/(sky|photos)\/(.+)\.jpg$/.exec(src);
@@ -1244,7 +1244,7 @@
     if (TABS) {
       var pkm = /^@p(more|why|when|who|do|avoid|lucky|night)$/.exec(v);
       if (pkm && goTo(thread.querySelector('.msg.day[data-pk="' + pkm[1] + '"][data-d="' + tk() + '"]'))) return;
-      if (v === '@amore') { var qs = thread.querySelectorAll('.msg.qaS[data-more]'), ql = qs[qs.length - 1]; if (ql && ql._more && ql._more.isConnected) { goTo(ql._more); return; } }
+      if (v === '@amore') { var qs = thread.querySelectorAll('.msg.qaS'), ql = qs[qs.length - 1]; if (ql && ql._more && ql._more.isConnected) { goTo(ql._more); return; } }
       // the card you are asking for is already the newest thing here: go to it, do not add it twice
       var lc = lastCtx(), le = [].slice.call(thread.querySelectorAll('.msg[data-ctx]')).pop(), gm0 = /^@gopen:(.+)$/.exec(v), pm0 = /^@pair:(\d+)$/.exec(v), pp0 = pm0 && (P.people || [])[+pm0[1]];
       if (lc && le && ((gm0 && lc.kind === 'goal' && lc.gid === gm0[1]) || (pp0 && lc.kind === 'pair' && lc.person === first(pp0.name)) || (lc.kind === { '@vision': 'vision', '@goals': 'goals', '@numbers': 'numbers', '@people': 'people', '@journals': 'journals' }[v]) || (v === '@week' && lc.kind === 'week' && !lc.ahead)) && goTo(le)) return;
@@ -1254,7 +1254,7 @@
     busy = true;
     meText(label || v); logMsg({ t: 'me', s: label || v });
     var done = function () { busy = false; toBottom(); if (chipMode === 'chat' && !capture && !RIT) resync(); if (queue.length) { var nx = queue.shift(); setTimeout(function () { ask(nx[0], nx[1]); }, 250); } };
-    if (v === '@amore') { var srcs = thread.querySelectorAll('.msg.qaS[data-more]'), se = srcs[srcs.length - 1]; if (!se) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@pmore', label); }
+    if (v === '@amore') { var srcs = thread.querySelectorAll('.msg.qaS'), se = srcs[srcs.length - 1]; if (!se || !se.dataset.more) { busy = false; LOG.pop(); thread.lastChild.remove(); return ask('@pmore', label); }
       setTimeout(function () { var md = JSON.parse(se.dataset.more), mc = JSON.parse(se.dataset.ctx || '{}'); mc.more = 1; se._more = ansMore(md, mc); logMsg({ t: 'amore', m: md, ctx: mc }); done(); setChips(chipsFor(mc)); }, 450); return; }
     if (v === '@pmore') { setTimeout(function () { predMore(); logMsg({ t: 'pmore', d: tk() }); done(); resync({ kind: 'pred' }); }, 450); return; }
     if (/^@p(why|when|who|do|avoid|lucky|night)$/.test(v)) { var pk = v.slice(2); setTimeout(function () { var pa = predAnswer(pk); predCard(pk, pa); logMsg({ t: 'pans', k: pk, s: pa, d: tk() }); done(); resync({ kind: 'pred' }); }, 450); return; }
@@ -1341,7 +1341,8 @@
     if (!res) { var nr = 'I couldn’t read that one. Try it as a question: “Will…”, “When…”, “Should I…”.'; kText(nr, true, { kind: 'pred' }); logMsg({ t: 'k', s: nr, ctx: { kind: 'pred' } }); return done(); }
     var plink = predLink(label || v);
     var hit = O.cached(chart().pid, res.key);
-    if (hit && (hit.src !== 'chart' || !kOK(res))) { var c0 = consult(res, false, true); c0.done.then(function () { c0.remove(); answerCard(res, hit.text, hit.src, true); linkPred(plink); logMsg({ t: 'ans', q: v, key: res.key, memo: res.memo || '', pl: plink }); try { window.KMem && KMem.learn(label || v, res); } catch (e) {} done(); }); return; }
+    if (hit) {   // an answer already given holds: the same question never gets a second, different one
+       var c0 = consult(res, false, true); c0.done.then(function () { c0.remove(); answerCard(res, hit.text, hit.src, true); linkPred(plink); logMsg({ t: 'ans', q: v, key: res.key, memo: res.memo || '', pl: plink }); try { window.KMem && KMem.learn(label || v, res); } catch (e) {} done(); }); return; }
     var cons = null;
     var own = false;
     aiAvailable().then(function (ok) { own = ok; cons = consult(res, ok); return Promise.all([ok ? aiWord(res) : kOK(res) ? kWord(res) : null, cons.done]); }).then(function (both) {

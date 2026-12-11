@@ -100,7 +100,9 @@ export async function answer(env: AnswerEnv, b: any, netKey: string, day: string
   const prev = b.prev && typeof b.prev === "object" && str(b.prev.q, 200) && str(b.prev.a, 600) ? { q: str(b.prev.q, 200), a: str(b.prev.a, 600) } : null;
   // a three-card reading: the cards the person turned, in order, each with its place in the spread and its meaning
   const cards = (Array.isArray(b.cards) ? b.cards : []).slice(0, 3).map((c: any) => ({ at: str(c?.at, 40), name: str(c?.name, 60), means: str(c?.means, 160) })).filter((c: { name: string }) => c.name);
-  const guard = UNKNOWABLE.filter((g) => g[0].test(q + " " + (prev ? prev.q : "")));
+  // the earlier question's limits carry over only to a real follow-up (a few words, or one that points back with he, she, it, that), not to a new question
+  const back = !!prev && (q.split(/\s+/).length <= 4 || /\b(he|she|him|her|they|them|it|that|this|woh|uska|uski)\b/i.test(q));
+  const guard = UNKNOWABLE.filter((g) => g[0].test(q + " " + (back && prev ? prev.q : "")));
 
   // the same question from the same chart gets the same words, on any device: kept for the month it was written in
   const hb = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([q.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), lean, el, phase, verdict, timing, facts, day.slice(0, 7), prev, cards]))));
