@@ -2027,14 +2027,29 @@
         replayRange(from, to);
         var added = []; for (var n = mark.nextSibling; n; n = n.nextSibling) added.push(n);
         var frag = document.createDocumentFragment(); added.forEach(function (n) { frag.appendChild(n); }); thread.insertBefore(frag, eb.nextSibling);
+        var seps = added.filter(function (n) { return n.classList && n.classList.contains('daysep') && n.parentNode; }), lastSep = seps[seps.length - 1], nx = added[added.length - 1].nextElementSibling;
+        if (lastSep && nx && nx.classList.contains('daysep') && nx.dataset.day === lastSep.dataset.day) nx.remove();   // the same day continues: one label
         se.scrollTop += se.scrollHeight - h0;
         if (!from) eb.remove();
       });
     }
     replayRange(from, LOG.length);
   }
+  // the chat is split by day, so scrolling up it is clear what was said when: Today, Yesterday, then the date
+  var shownDay = '', replaying = false;
+  function dayName(k) { var t = tk(), y = tk(new Date(Date.now() - 864e5)); if (k === t) return 'Today'; if (k === y) return 'Yesterday';
+    var d = new Date(k + 'T12:00'), same = d.getFullYear() === new Date().getFullYear();
+    return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()] + ' ' + d.getDate() + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()] + (same ? '' : ' ' + d.getFullYear()); }
+  function daySep(k) { var e = document.createElement('div'); e.className = 'daysep'; e.dataset.day = k; e.innerHTML = '<span>' + dayName(k) + '</span>'; return e; }
+  if (window.MutationObserver) new MutationObserver(function (list) {
+    if (replaying) return; var t = tk(); if (shownDay === t) return;
+    for (var i = 0; i < list.length; i++) for (var j = 0; j < list[i].addedNodes.length; j++) { var n = list[i].addedNodes[j];
+      if (n.nodeType === 1 && n.parentNode === thread && n.classList.contains('msg')) { shownDay = t; thread.insertBefore(daySep(t), n); return; } }
+  }).observe(thread, { childList: true });
   function replayRange(a, b) {
+    replaying = true; var day0 = '';
     LOG.slice(a, b).forEach(function (m) {
+      if (m.at) { var dk = tk(new Date(m.at)); if (dk !== day0) { day0 = dk; thread.appendChild(daySep(dk)); } }
       if (m.t === 'me') meText(m.s);
       else if (m.t === 'k' && /^A (\w+), life path (\d+)\. I can already see a lot\.$/.test(m.s)) { var mm = /^A (\w+), life path (\d+)/.exec(m.s); birthReveal(mm[1], mm[2], false); }
       else if (m.t === 'pans') { var pc = predCard(m.k, m.s); if (m.d && m.d !== tk()) pc.dataset.d = m.d; else if (!m.d) pc.dataset.d = ''; }
@@ -2059,6 +2074,10 @@
       else if (m.t === 'day') dayBlock(m.d, false);
       else if (m.t === 'pmore' && m.d !== tk()) predMore(new Date(m.d + 'T12:00')).dataset.d = m.d; else if (m.t === 'pmore') predMore(m.d === tk() ? undefined : new Date(m.d + 'T12:00'));
     });
+    // a day label with nothing under it is dropped; the newest day drawn is where live messages carry on from
+    [].slice.call(thread.querySelectorAll('.daysep')).forEach(function (e) { var n = e.nextElementSibling; if (!n || n.classList.contains('daysep')) e.remove(); });
+    if (b === LOG.length && day0) shownDay = day0;
+    replaying = false;
       }
   // right now: a fresh feed each time you open, built from this hour, today's sky, your goals, your people
   function hrs(t) { var m = /(\d+):(\d+)/.exec(t || ''); return m ? +m[1] + m[2] / 60 : null; }
@@ -2440,4 +2459,11 @@
     var gap = document.documentElement.scrollHeight - (scrollY + innerHeight), up = scrollY < last; last = scrollY;
     document.body.classList.toggle('past', gap > innerHeight * 0.4 && !document.body.classList.contains('home') && !document.body.classList.contains('tabs'));
   }); }, { passive: true });
+  (function () {
+    var pics = ['art/env/body.webp', 'art/env/flap.webp', 'art/env/closed.webp', 'art/env/seal.webp'];
+    [].slice.call(document.querySelectorAll('#thread img')).slice(-6).forEach(function (i) { if (i.currentSrc || i.src) pics.push(i.currentSrc || i.src); });
+    var one = function (src) { return new Promise(function (r) { var i = new Image(); i.onload = i.onerror = r; i.src = src; }); };
+    var ready = Promise.all([document.fonts && document.fonts.ready ? document.fonts.ready : null].concat(pics.map(one)));
+    Promise.race([ready, new Promise(function (r) { setTimeout(r, 3500); })]).then(function () { requestAnimationFrame(function () { try { toBottom(false); } catch (e) {} if (window.KEnter) KEnter.done(); }); });
+  })();
 })();
