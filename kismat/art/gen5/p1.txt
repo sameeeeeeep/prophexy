@@ -1,0 +1,10 @@
+Use your image generation tool to create illustrations for a dark astrology app called kismat. They must match its tarot deck exactly: fine copperplate engraving, cream-white linework on deep black, delicate crosshatching and stippling, a thin ornate double border with small floral corner ornaments, museum-quality detail. Each image adds ONE warm brass-gold accent painted like hand-applied gilt; nothing else is coloured. Absolutely no text, no letters, no numbers, no glyphs, no banners with writing. The whole image fills the frame edge to edge with a black background (no white margin).
+These are quiet still-life and night scenes used behind readings, one subject each, centred, with generous black space around it. Portrait 3:4, high resolution. Save one file per scene in the current directory with exactly these names:
+p08.png: a stick of incense in a small dish, smoke rising in curls (gold accent: the glowing tip)
+p09.png: a hand drawing one card from a fanned deck lying on cloth (gold accent: the edge of the drawn card)
+p10.png: the Milky Way arching over a still lake (gold accent: one bright star)
+p11.png: marigold flowers and scattered petals on a stone ledge (gold accent: the marigolds)
+p12.png: a small clay oil lamp (diya), lit, on a stone step (gold accent: the flame)
+p13.png: an hourglass, sand falling (gold accent: the sand)
+p14.png: a lone tree on a hill under circling star trails (gold accent: the pole star)
+Do not create any other files. Keep the style identical across every image. When done, list the files.

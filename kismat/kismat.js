@@ -1774,12 +1774,15 @@
      the others are put away whole and brought back whole, so nothing of one person ever shows up in another's answers. */
   var UKEYS = ['kismat.profile', 'kismat.thread', 'kismat.draws', 'kismat.reads', 'kismat.mem', 'kismat.token', 'kismat.swiped'];
   function users() { return load('kismat.users', {}); }
-  function stashMe() { if (!P.dob) return true; var U = users(), o = {}; UKEYS.forEach(function (k) { var v = localStorage.getItem(k); if (v != null) o[k] = v; });
+  function stashMe() { if (!P.dob) return true; var U = users(), o = {}; UKEYS.forEach(function (k) { if (k === 'kismat.token') return; var v = localStorage.getItem(k); if (v != null) o[k] = v; });   // never their sign-in: a person put away is signed out here, and signs in again to sync
     U[pidOf(P)] = { name: P.name, dob: P.dob, at: Date.now(), k: o };
     try { localStorage.setItem('kismat.users', JSON.stringify(U)); return true; } catch (e) { return false; } }
   // id: someone already kept here. fresh: a profile to start from (someone from the prophexy list), or nothing for a new person
   function switchTo(id, fresh) {
     clearTimeout(pushT); try { P.updated = Date.now(); save('kismat.profile', P); } catch (e) {}
+    // their account gets the latest copy first, because their sign-in does not stay on the phone
+    if (localStorage.getItem('kismat.token') && !switchTo.pushed) { switchTo.pushed = 1; var nx = function () { switchTo(id, fresh); };
+      return void Promise.race([Promise.all([pushAccount(), window.KMem && KMem.sync ? KMem.sync() : null]), new Promise(function (r) { setTimeout(r, 4000); })]).then(nx, nx); }
     if (!stashMe()) { alert('This phone is out of room to keep another person. Clear a chat first.'); return; }
     var U = users(), u = id && U[id]; UKEYS.forEach(function (k) { localStorage.removeItem(k); });
     Object.keys(localStorage).forEach(function (k) { if (k.indexOf('prophexy.answers::') === 0) localStorage.removeItem(k); });
@@ -1790,7 +1793,7 @@
   }
   function whoList() {
     var box = $('whoList'); if (!box) return; var U = users(), me = P.dob ? pidOf(P) : '', seen = {}, h = '';
-    var when = function (d) { var q = String(d).split('-'); return q[2] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+q[1] - 1] + ' ' + q[0]; };
+    var when = function (d) { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d))) return ''; var q = String(d).split('-'); return q[2] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+q[1] - 1] + ' ' + q[0]; };
     if (me) { seen[me] = 1; h += '<button type="button" data-m="close"><b>' + esc(P.name) + '</b><span class="on">Asking now</span></button>'; }
     Object.keys(U).sort(function (a, b) { return (U[b].at || 0) - (U[a].at || 0); }).forEach(function (id) { if (seen[id]) return; seen[id] = 1;
       h += '<button type="button" data-m="who:' + esc(id) + '"><b>' + esc(U[id].name) + '</b><span>' + when(U[id].dob) + '</span></button>'; });

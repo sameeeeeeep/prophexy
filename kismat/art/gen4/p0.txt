@@ -1,0 +1,22 @@
+Use your image generation tool to create tarot card illustrations for a dark astrology app called kismat. They must match its existing zodiac and planet plates exactly: fine copperplate engraving, cream-white linework on deep black, delicate crosshatching and stippling, a thin ornate double border with small floral corner ornaments, museum-quality detail. Each card adds ONE warm brass-gold accent (a sun, a cup rim, a coin, a flame, a halo) painted like hand-applied gilt; nothing else is coloured. Follow the traditional symbolism of each card (the classic 1909 deck scenes: figures, objects, counts of wands/cups/swords/pentacles must be exact). Figures are elegant and calm; faces small or in three-quarter view. Absolutely no text, no letters, no numbers, no titles, no banners with writing. Portrait 2:3, high resolution, the whole card fills the frame edge to edge with a black background (no white margin). Files, one per card, saved in the current directory with exactly these names:
+00.png: The Fool
+01.png: The Magician
+02.png: The High Priestess
+03.png: The Empress
+04.png: The Emperor
+05.png: The Hierophant
+06.png: The Lovers
+07.png: The Chariot
+08.png: Strength
+09.png: The Hermit
+10.png: Wheel of Fortune
+11.png: Justice
+12.png: The Hanged Man
+13.png: Death
+14.png: Temperance
+15.png: The Devil
+16.png: The Tower
+17.png: The Star
+18.png: The Moon
+19.png: The Sun
+Do not create any other files. Keep the style identical across every card. When done, list the files.

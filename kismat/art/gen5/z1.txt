@@ -1,0 +1,9 @@
+Use your image generation tool to create illustrations for a dark astrology app called kismat. They must match its tarot deck exactly: fine copperplate engraving, cream-white linework on deep black, delicate crosshatching and stippling, a thin ornate double border with small floral corner ornaments, museum-quality detail. Each image adds ONE warm brass-gold accent painted like hand-applied gilt; nothing else is coloured. Absolutely no text, no letters, no numbers, no glyphs, no banners with writing. The whole image fills the frame edge to edge with a black background (no white margin).
+These are the zodiac signs: each shows the sign's classical figure, calm and elegant, centred, with its constellation drawn faintly in fine dotted lines and small stars behind it. Gold accent: the brightest star of the constellation, a small eight-pointed gilt star. Portrait 2:3, high resolution. Save one file per sign in the current directory with exactly these names:
+07.png: Libra, ornate balance scales, level
+08.png: Scorpio, a scorpion, tail raised
+09.png: Sagittarius, a centaur drawing a bow
+10.png: Capricorn, a sea-goat, front a goat and tail a fish
+11.png: Aquarius, an urn pouring a stream of water that curls into waves
+12.png: Pisces, two fish swimming in a circle, tied by a cord
+Do not create any other files. Keep the style identical across every image. When done, list the files.

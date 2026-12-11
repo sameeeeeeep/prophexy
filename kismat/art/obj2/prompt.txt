@@ -1,0 +1,16 @@
+Use your image generation tool to create 14 images. Each is ONE physical object for a playful, warm Indian astrology app. Style: rich full-colour hand-painted illustration in the manner of vintage Indian matchbox labels and calendar art, warm saturated colours (marigold orange, turmeric yellow, vermilion red, peacock blue, leaf green, cream), soft painted shading so it feels solid and tactile with real weight, crisp clean outline, slightly chunky and friendly proportions, like a beautiful printed toy. Viewed straight on, slightly from above. The object alone, centred, filling about 80% of the frame, on a FULLY TRANSPARENT background (PNG with alpha): no background colour, no border, no frame, no ground, no shadow, no scenery, no text, no letters, no numbers, no faces. Square 1:1. Files:
+00.png two gold wedding rings interlocked with a red rose tucked through them
+01.png a painted brass birdcage with its little door open and a green parrot stepping out
+02.png a red cloth money pouch tied with a gold cord, gold coins tumbling out
+03.png a cream envelope sealed with a red heart-shaped wax seal and a pink ribbon
+04.png a vintage blue travel trunk with leather straps and colourful luggage tags
+05.png a brass sundial on a small round stone base
+06.png a green sapling with two bright leaves growing out of a cracked terracotta pot
+07.png a bright green four-leaf clover with a small gold star above it
+08.png a short iron chain with one link snapped open, a gold glint at the break
+09.png a big ornate brass key with a peacock-blue enamel bow
+10.png an open gold heart-shaped locket on a fine chain, red enamel inside
+11.png a silver crescent moon with a small cushion on it and a gold star hanging below on a thread
+12.png an open gold pocket watch with a cream face and no numerals, on its chain
+13.png an ornate oval hand mirror with a peacock-blue frame, its glass showing a starry night
+Save each into the current directory with exactly those names. Do not create any other files besides these 14 and this prompt. When done, list the files.

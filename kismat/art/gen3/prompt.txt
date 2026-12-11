@@ -1,0 +1,10 @@
+Use your image generation tool to create 8 images for a dark astrology app called kismat. They must match its existing tarot deck and zodiac plates: fine copperplate engraving, cream-white linework on deep black, delicate crosshatching and stippling, a subtle ornate thin border, museum-quality detail, high resolution. Each plate adds ONE glowing accent colour, painted like hand-applied gilt or enamel on the engraving, and nothing else is coloured. No text, no letters, no numbers, no logos, no faces in close-up. Portrait 3:4. Files:
+sky.png: an engraved orrery seen from slightly above: the Sun at the centre with fine rays, seven thin concentric elliptical orbits, small engraved planets on them (Moon, Mercury, Venus, Mars, Jupiter with bands, Saturn with rings), the twelve zodiac constellations drawn as star figures in an outer ring, accent: warm brass-gold on the Sun and the outer ring.
+sun.png: the Sun as a great engraved disc with flame-like rays and a calm, abstract radiant pattern, accent: molten gold.
+moon.png: the Moon as a crescent with its full disc faintly visible (earthshine), craters finely engraved, wisps of cloud, accent: pale silver-blue glow.
+mercury.png: Mercury as a small cratered sphere with a winged caduceus drawn faintly behind it like a constellation, accent: teal.
+venus.png: Venus as a pale veiled sphere among roses and a mirror drawn as fine line ornament, accent: rose pink.
+mars.png: Mars as a rust sphere with canyons, crossed spears drawn faintly behind as constellation lines, accent: deep red.
+jupiter.png: Jupiter as a banded giant with its great storm and four tiny moons in a line, accent: amber.
+saturn.png: Saturn with sweeping engraved rings tilted across the frame and an hourglass drawn faintly behind it, accent: ochre gold.
+Save each into the current directory with exactly those names. Do not create any other files besides these 8 and this prompt. When done, list the files.

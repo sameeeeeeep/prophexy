@@ -1,0 +1,16 @@
+Use your image generation tool to create 14 images for a dark astrology app called kismat. Each is ONE object that will float inside a glass bubble, so: the object alone, centred, filling about 70% of the frame, on a PURE BLACK background (#000000) with nothing else: no border, no frame, no ground, no shadow plate, no scenery, no text, no letters, no numbers, no faces. Style must match the app's tarot deck: fine copperplate engraving, cream-white linework, delicate crosshatching and stippling, museum-quality detail, with ONE glowing accent colour applied like hand-laid gilt or enamel, nothing else coloured. Square 1:1, high resolution. Files:
+00.png two interlocked rings with a tiny rose twined through them, accent rose-pink.
+01.png an open birdcage with its door swung wide and a small bird flying out of it, accent violet.
+02.png a small leather pouch tipping over, gold coins spilling out of it, accent gold.
+03.png a folded letter sealed with a heart-shaped wax seal, a ribbon trailing from it, accent rose-pink.
+04.png a vintage travel suitcase with straps and a few luggage tags, accent sky-blue.
+05.png a brass sundial with its pointer casting a thin line of light, accent teal.
+06.png a young sapling sprouting from a crack in a stone, one leaf catching light, accent violet.
+07.png a four-leaf clover with a tiny star above it, accent gold.
+08.png a chain with one link broken open and slipping free, accent sky-blue.
+09.png an ornate key with a decorative bow and teeth, accent violet.
+10.png an open heart-shaped locket on a fine chain, accent rose-pink.
+11.png a crescent moon cradle with a tiny star hanging under it on a thread, accent teal.
+12.png an open pocket watch on its chain, its face plain with no numerals, accent gold.
+13.png an oval hand mirror whose glass reflects a field of stars, accent sky-blue.
+Save each into the current directory with exactly those names. Do not create any other files besides these 14 and this prompt. When done, list the files.
