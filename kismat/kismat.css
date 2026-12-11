@@ -1476,3 +1476,36 @@ body.w3d .scene.consult{justify-content:center!important;padding:0 22px}
 .brand[data-day]::after{content:attr(data-day);font-size:11px;font-weight:400;letter-spacing:0;opacity:.62}
 /* dates in an answer are the part people look for */
 .qaT .ts-bites strong{font-weight:700;color:#fff}
+
+/* ===== the answer as a chat reply: kismat's line, then one small card ===== */
+.msg.scene.qaS.qaT,body.w3d .scene.qaS.qaT,body.tabs .scene.qaT{background:transparent!important;box-shadow:none!important;border-radius:0;overflow:visible}
+.scene.qaS.qaT>.body,body.tabs .scene.qaS.qaT>.body{background:transparent!important}
+.qaT .ts-say{margin:0;padding:6px 0 14px;font:600 clamp(24px,6.6vw,30px)/1.16 Outfit,system-ui,sans-serif;letter-spacing:-.025em;color:#f4f1ea;text-wrap:pretty}
+.qaT .ts-say.l3{font-size:clamp(20px,5.4vw,24px);line-height:1.22}
+.qaT .ts-say strong{font-weight:600}
+.qaT .ts-card{border-radius:22px;padding:4px 18px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.qaT .ts-lead{margin:0;padding:14px 0 12px;font:400 17px/1.45 Outfit,system-ui,sans-serif;color:rgba(244,241,234,.9)}
+.qaT .ts-lead strong{font-weight:700;color:#fff}
+.qaT .ts-mv{margin:0 0 14px;padding:14px 16px;border-radius:14px;background:rgba(242,196,107,.12);font:400 17px/1.4 Outfit,system-ui,sans-serif;color:#f4f1ea}
+.qaT .ts-mv b{display:block;margin-bottom:4px;font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:16px;letter-spacing:.06em;color:#f2c46b}
+.qaT .tx{border-top:1px solid rgba(255,255,255,.1)}
+.qaT .tx>summary{display:flex;align-items:center;gap:12px;min-height:52px;cursor:pointer;list-style:none;font-size:16px;color:#f4f1ea}
+.qaT .tx>summary::-webkit-details-marker{display:none}
+.qaT .tx>summary span{margin-left:auto;font-size:14px;color:rgba(244,241,234,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58%}
+.qaT .tx>summary::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 3px 0;border-right:2px solid rgba(244,241,234,.6);border-bottom:2px solid rgba(244,241,234,.6);transform:rotate(45deg);transition:transform .2s}
+.qaT .tx>summary span+::after,.qaT .tx>summary:not(:has(span))::after{margin-left:auto}
+.qaT .tx[open]>summary::after{transform:rotate(-135deg);margin-bottom:-3px}
+.qaT .tx .ts-body{padding:0 0 6px;background:transparent!important}
+.qaT .tx .ts-bites{margin:0}.qaT .tx .ts-bites li{font-size:16px;padding:10px 0}
+.qaT .tx .ts-dates{margin:0 0 10px!important;padding:0!important;border:0!important}
+.qaT .tx .ts-dates dt,.qaT .tx .ts-dates dd{font-size:16px}
+.qaT .tx .ts-readers{margin:0;padding:0;border:0}.qaT .tx .ts-readers .tr-h{display:none}
+.qaT .tx .ts-readers .tr:first-of-type{border-top:1px solid rgba(255,255,255,.08)}
+.qaT .tx-why:not(:has(li,p)){display:none}
+.qaT .tx,.qaT .tx *{animation:none!important}
+.qaT .pd-link{margin:0 0 10px;padding:10px 12px;font-size:15px}
+/* loading is a small chat message from kismat */
+body.w3d .scene.consult{min-height:0!important;justify-content:flex-start!important;padding:0!important}
+body.w3d .scene.consult .card{text-align:left}
+body.w3d .scene.consult .big{font-size:clamp(20px,5.4vw,24px);font-weight:400;letter-spacing:-.02em}
+body.w3d .scene.consult .steps{align-items:flex-start;gap:6px;font-size:16px}

@@ -173,7 +173,10 @@
     var bottom = document.documentElement.scrollHeight - innerHeight, top = bottom, sc = null, k = 0;
     for (var e = thread.lastElementChild; e && k < 3; e = e.previousElementSibling, k++) { if (e.classList.contains('scene') || (e.classList.contains('day') && e.querySelector('.pd-card,.pd-more'))) { sc = e; break; } if (e.classList.contains('me')) break; }
     var bar = (document.querySelector('.top') || {}).offsetHeight || 64, dock = (document.querySelector('.dock') || {}).offsetHeight || 150, tabh = ($('tabbar') || {}).offsetHeight || 0;
-    if (sc && sc.offsetHeight > innerHeight - bar - dock - tabh - 24) top = Math.min(bottom, sc.getBoundingClientRect().top + scrollY - bar - 12);
+    // the new reply never starts above the bar; when the question and the reply both fit, the question stays in view with it
+    if (sc) { var st = sc.getBoundingClientRect().top + scrollY - bar - 12, me = sc.previousElementSibling;
+      if (me && me.classList.contains('me') && !me.classList.contains('folded') && sc.getBoundingClientRect().bottom - me.getBoundingClientRect().top <= innerHeight - bar - dock - tabh - 20) st = me.getBoundingClientRect().top + scrollY - bar - 12;
+      top = Math.min(bottom, st); }
     PIN = top === bottom;
     // far away: jump to just short of the answer, then glide the last bit, so you never ride through your whole history
     top = Math.max(0, top); var gap = top - scrollY;
@@ -890,7 +893,7 @@
     var area = TOPIC_AREA[rq.topic] || 'self', col = AREA_COL[area] || 'sky';
     var meEl = thread.lastElementChild; while (meEl && !meEl.classList.contains('me')) meEl = meEl.previousElementSibling;
     var qText = meEl ? meEl.textContent : '';
-    if (meEl && !meEl.classList.contains('folded')) meEl.classList.add('folded');
+    if (meEl && !meEl.classList.contains('folded') && !document.documentElement.classList.contains('night')) meEl.classList.add('folded');
     if (fresh && res.memo == null) {
       var prior = LOG.filter(function (m) { return m.t === 'me' && m.s && m.s.charAt(0) !== '@' && m.s !== qText && TOPIC_AREA[O.topicOf(m.s, P.people)] === area; }).length;
       var pn = F.person && new RegExp('\\b' + first(F.person.name) + '\\b', 'i').test(qText) ? first(F.person.name) : '', pc = pn ? LOG.filter(function (m) { return m.t === 'me' && m.s && m.s !== qText && new RegExp('\\b' + pn + '\\b', 'i').test(m.s); }).length : 0;
@@ -930,11 +933,19 @@
       if (!text && mvText) bites.push(['Your move', cap(bite(mvText).replace(/\.$/, '')) + '.']);
       if (kMove) bites.push(['Your move', cap(kMove.replace(/\.$/, '')) + '.']);
       var rows = dateRows(F), skyName = F.planet === 'Moon' ? 'Moon' : F.planet, skySign = F.planet === 'Moon' ? F.moon : F.pSign;
-      html = '<div class="tsky">' + trueSky(skyName, skySign, qText || big) + '<div class="ts-top">' + (qText ? '<p class="ts-q">' + esc(qText) + '</p>' : '') + '<h2 class="ts-big big' + (big.length > 95 ? ' l3' : big.length > 55 ? ' l2' : '') + '">' + esc(big) + '</h2></div></div>' +
-        // the answer first (why, then your move), the dates after it: the result is what they came for
-        '<div class="ts-body"><ul class="ts-bites">' + bites.map(function (x) { return '<li' + (x[0] === 'Your move' ? ' class="mv"' : '') + '>' + (x[0] ? '<b>' + x[0] + '</b>' : '') + esc(x[1]).replace(/\b(\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)(?: \d{4})?|(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4})\b/g, '<strong>$1</strong>') + '</li>'; }).join('') + '</ul>' +
-        (rows.length ? '<dl class="ts-dates">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
-        (res.memo ? '<p class="ts-memo">' + esc(bite(res.memo, 80)) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + readersHtml(res) + '</div>';
+      // a chat reply: the answer as kismat's own line, then one small card with the why, the move, and the rest folded away
+      var strongD = function (t) { return esc(t).replace(/\b(\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)(?: \d{4})?|(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4})\b/g, '<strong>$1</strong>'); };
+      var mvB = bites.filter(function (x) { return x[0] === 'Your move'; })[0], restB = bites.filter(function (x) { return x[0] !== 'Your move'; });
+      var leadB = restB.filter(function (x) { return !x[0] || x[0] === 'Why'; })[0] || restB[0]; restB = restB.filter(function (x) { return x !== leadB; });
+      var rdH = readersHtml(res), rdN = rdH ? readers(res).map(function (r) { return r.name; }).join(', ') : '';
+      var fold = function (cls, title, hint, inner) { return '<details class="tx ' + cls + '"><summary>' + title + (hint ? '<span>' + esc(hint) + '</span>' : '') + '</summary>' + inner + '</details>'; };
+      html = '<h2 class="ts-say' + (big.length > 95 ? ' l3' : '') + '">' + strongD(big) + '</h2>' +
+        '<div class="ts-card">' + (leadB ? '<p class="ts-lead">' + strongD(leadB[1]) + '</p>' : '') +
+        (mvB ? '<p class="ts-mv"><b>Your move</b>' + esc(mvB[1]) + '</p>' : '') +
+        fold('tx-why', 'Why', '', '<div class="ts-body">' + (restB.length ? '<ul class="ts-bites">' + restB.map(function (x) { return '<li>' + (x[0] ? '<b>' + x[0] + '</b>' : '') + strongD(x[1]) + '</li>'; }).join('') + '</ul>' : '') +
+          (res.memo ? '<p class="ts-memo">' + esc(bite(res.memo, 80)) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + '</div>') +
+        (rows.length ? fold('tx-dates', 'Dates', rows.length > 1 ? rows[rows.length - 1][0] : '', '<dl class="ts-dates">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>') : '') +
+        (rdH ? fold('tx-who', 'Who I asked', rdN, rdH) : '') + '</div>';
     } else {
     var split = false;
     var split = document.documentElement.classList.contains('night');   // at night the answer is always a story of pages; star writing only changes how the headline is drawn
@@ -1051,8 +1062,6 @@
     // every line is laid out from the start, so nothing moves or slides in as they appear, and the whole scene fits between the bar and the input
     box.innerHTML = steps.map(function (st) { return '<p><b>' + esc(st[0]) + '</b>' + (st[1] ? ' <span>' + esc(st[1]) + '</span>' : '') + '</p>'; }).join('');
     var lines = box.querySelectorAll('p');
-    if (TABS) { var cb = (document.querySelector('.top') || {}).offsetHeight || 64, cd = (document.querySelector('.dock') || {}).offsetHeight || 150, ct = ($('tabbar') || {}).offsetHeight || 0;
-      d.style.minHeight = Math.max(240, innerHeight - cb - cd - ct - 28) + 'px'; }
     toBottom();
     // the sky first, then the one planet that rules the question comes in and stays
     var lord = res.facts.planet && /^(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(res.facts.planet) ? res.facts.planet : 'Moon', pre = new Image(); pre.src = 'art/sky/' + lord.toLowerCase() + '.jpg?a=2';
@@ -2329,7 +2338,7 @@
     html += card('pd-night', 'moon', 'Tonight', '<p>' + esc(cap((R && R.night) || MOONSAYS[C.msign] || 'the day turns inward')) + '.</p>', ['@pnight', 'What about tonight?', 'More on tonight']);
     return html;
   }
-  function linkPred(t) { if (!t) return; var c = thread.lastElementChild, b = c && (c.querySelector('.ts-body') || c.querySelector('.body')); if (!b) return; var p = document.createElement('p'); p.className = 'pd-link'; p.textContent = t; b.insertBefore(p, b.firstChild); }
+  function linkPred(t) { if (!t) return; var c = thread.lastElementChild, b = c && (c.querySelector('.ts-body') || (c.classList.contains('qaT') ? null : c.querySelector('.body'))); if (!b) return; var p = document.createElement('p'); p.className = 'pd-link'; p.textContent = t; b.insertBefore(p, b.firstChild); }
   function checkHtml() {
     var ck = null; try { ck = window.KMem && KMem.due()[0]; } catch (e) {} if (!ck) return '';
     var dd = new Date(ck.at), dl = ck.data.kind === 'daily';
