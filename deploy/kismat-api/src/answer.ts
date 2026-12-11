@@ -110,8 +110,9 @@ export async function answer(env: AnswerEnv, b: any, netKey: string, day: string
 
   // the spending cap first, then this network's share of it
   const bump = async (k: string) => (await env.DB.prepare("INSERT INTO asks (k, day, n) VALUES (?1, ?2, 1) ON CONFLICT(k, day) DO UPDATE SET n = n + 1 RETURNING n").bind(k, day).first<{ n: number }>())?.n ?? 1;
-  if ((await bump("*")) > ALL_DAY) throw Object.assign(new Error("busy"), { status: 503, code: "busy" });
+  // this network's share first: a network that is over its share is turned away before it can use up everyone's
   if ((await bump(netKey)) > PER_NET_DAY) throw Object.assign(new Error("rate-limited"), { status: 429, code: "rate-limited" });
+  if ((await bump("*")) > ALL_DAY) throw Object.assign(new Error("busy"), { status: 503, code: "busy" });
 
   // a follow-up is often a few words ("what if it fails"): match it together with the question it follows
   const e = await env.AI.run(EMBED, { text: [prev ? prev.q + " " + q : q] });
@@ -126,7 +127,8 @@ export async function answer(env: AnswerEnv, b: any, netKey: string, day: string
   }
   // a first question the bank covers closely gets the written answer itself; follow-ups and looser matches go to the model
   if (base && !prev && !cards.length && hit.sim >= EXACT && !OTHER_TONGUE.test(q)) return { text: base, intent: hit.intent, sim: Math.round(hit.sim * 1000) / 1000, by: "bank" };
-  if (!base) await env.DB.prepare("INSERT INTO misses (day, q, sim) VALUES (?1, ?2, ?3)").bind(day, q.slice(0, 200), hit.sim).run().catch(() => {});
+  // what the bank had nothing for, to write next: never a sensitive question, and with emails and numbers taken out
+  if (!base && !guard.length) await env.DB.prepare("INSERT INTO misses (day, q, sim) VALUES (?1, ?2, ?3)").bind(day, q.replace(/\S+@\S+/g, "[email]").replace(/\d[\d\s-]{3,}/g, "[number] ").slice(0, 200), hit.sim).run().catch(() => {});
 
   // a question the bank has nothing for may not be a question for a chart at all: ask first, in one word
   if (!base) {

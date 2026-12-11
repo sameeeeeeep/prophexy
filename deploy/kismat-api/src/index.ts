@@ -275,6 +275,7 @@ export async function runPushes(env: Env, nowMs = Date.now()): Promise<{ due: nu
   await env.DB.prepare("UPDATE subs SET ip = NULL WHERE ip IS NOT NULL AND created < ?").bind(nowMs - 864e5).run();
   await env.DB.prepare("DELETE FROM asks WHERE day < ?").bind(new Date(nowMs - 2 * 864e5).toISOString().slice(0, 10)).run().catch(() => {});
   await env.DB.prepare("DELETE FROM answers WHERE day < ?").bind(new Date(nowMs - 45 * 864e5).toISOString().slice(0, 10)).run().catch(() => {});
+  await env.DB.prepare("DELETE FROM misses WHERE day < ?").bind(new Date(nowMs - 30 * 864e5).toISOString().slice(0, 10)).run().catch(() => {});
   const { results } = await env.DB.prepare("SELECT endpoint, tz_offset, hour, last_sent FROM subs")
     .all<{ endpoint: string; tz_offset: number; hour: number; last_sent: string | null }>();
   const stats = { due: 0, sent: 0, removed: 0, failed: 0 };
