@@ -1441,3 +1441,8 @@ body.tabs .qaT .tsky{min-height:0!important;padding-bottom:26px}
 html:not(.night) .daysep span{color:#2a1a10;background:rgba(244,236,222,.94);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 .daysep span{width:230px;text-align:center;background:#1c1c1e}
 html:not(.night) .daysep span{background:#f4ecde}
+
+/* scrolling is always free: no snapping anywhere (with tall cards, snapping stopped people on phones from reaching the bottom) */
+html,html:has(body){scroll-snap-type:none!important}
+.hero,.msg.scene,.frame{scroll-snap-align:none!important;scroll-snap-stop:normal!important}
+body:not(.tabs) .daysep{display:none}

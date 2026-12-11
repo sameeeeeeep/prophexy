@@ -662,6 +662,25 @@
   function hhmm(h) { var H = Math.floor(h), M = Math.round((h - H) * 60); return (H < 10 ? '0' : '') + H + ':' + (M < 10 ? '0' : '') + M; }
   function word(sc) { return sc >= 0.5 ? 'Go' : sc <= -0.5 ? 'Wait' : 'Mixed'; }
 
+  // where today's Moon sits counted from your own sign: the part of your life the day lights up. Different for each sign.
+  var HOUSE = [null,
+    { on: 'you', 'do': 'do the one thing you want for yourself', avoid: 'saying yes just to be liked', night: 'the evening is yours; you are noticed more than usual' },
+    { on: 'money and food', 'do': 'look at what you earned and spent this week', avoid: 'buying something to feel better', night: 'money and a good meal are on your mind' },
+    { on: 'messages and short trips', 'do': 'send the message you have been drafting', avoid: 'passing on gossip', night: 'your phone stays busy and small errands pile up' },
+    { on: 'home and rest', 'do': 'fix one thing at home', avoid: 'bringing work home', night: 'you want to be home early, and you should be' },
+    { on: 'love and play', 'do': 'make time for what you enjoy', avoid: 'betting on a hunch', night: 'you feel playful and a little romantic' },
+    { on: 'daily work and health', 'do': 'clear the task you have been dodging', avoid: 'skipping meals or sleep', night: 'your body asks for an early night' },
+    { on: 'partners', 'do': 'ask the other person what they want', avoid: 'deciding alone for two people', night: 'one person takes up most of your evening' },
+    { on: 'shared money and secrets', 'do': 'check a bill, a loan or a password', avoid: 'lending money or sharing a secret', night: 'you feel more than you show' },
+    { on: 'luck and learning', 'do': 'say yes to the plan that takes you somewhere new', avoid: 'arguing about beliefs', night: 'you feel lucky and restless; plan a trip' },
+    { on: 'career', 'do': 'show your work to the person who decides', avoid: 'cutting corners where it shows', night: 'work follows you home, and it is worth it' },
+    { on: 'friends and gains', 'do': 'ask a friend for the favour', avoid: 'cancelling on people', night: 'friends pull you out, or into a long chat' },
+    { on: 'rest and letting go', 'do': 'finish early and switch off', avoid: 'overspending and late nights', night: 'you need quiet and a long sleep' }];
+  // what the day's star, counted from your birth star, asks of you
+  var TARA_DO = ['keep the day simple and close to home', 'ask about money; it is your wealth day', 'double-check before you send or sign', 'settle something you want to last', 'do the slow, patient task', 'go after the thing you want most', 'rest more than you think you need', 'lean on a friend; people help you today', 'make your biggest ask of the month'];
+  var TARA_AVOID = ['taking on anything extra; it is your own star, a sensitive day', '', 'starting anything new; it is a danger day', '', 'pushing; expect delays', '', 'starting anything new; it is the hardest day of your cycle', '', ''];
+  var NUM_LORD = { 1: 'Sun', 2: 'Moon', 3: 'Jupiter', 4: 'Rahu', 5: 'Mercury', 6: 'Venus', 7: 'Ketu', 8: 'Saturn', 9: 'Mars', 11: 'Moon', 22: 'Rahu' };
+  var NODE_COLOUR = { Rahu: ['Smoky grey', '#6b6b72'], Ketu: ['Brown', '#7a5a3c'] };
   function day(ctx, date, card) {
     var S = SKY(); if (!S) return null;
     var now = date || new Date(), wd = now.getDay(), noon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
@@ -716,27 +735,33 @@
     var firstIdx = CHALDEAN.indexOf(lordD);
     for (var i = 0; i < 16; i++) horas.push({ from: start + i, lord: CHALDEAN[(firstIdx + i) % 7] });
     var mine = SIGN_LORD[sunIdx], rk = RAHU_KAAL[wd];
+    // your best hour is the hour of your own planet: the lord of your sign, or of your birth star when that one is harsh
+    var birthLord = V ? DASHA[V.birthNak % 9][0] : mine, soft = function (pl) { return pl && pl !== 'Saturn' && pl !== 'Mars' && pl !== 'Rahu' && pl !== 'Ketu'; };
+    var myHour = soft(mine) ? mine : soft(birthLord) ? birthLord : 'Jupiter', hourWhy = myHour === mine ? 'the planet of your sign, ' + ctx.sun : myHour === birthLord ? 'the planet of your birth star' : 'the kindest planet of the day';
     var pickH = horas.filter(function (h) { return h.from >= 8 && h.from <= 20 && !(h.from < rk[1] && h.from + 1 > rk[0]); })
-      .sort(function (a, b) { var r = function (h) { return (h.lord === 'Jupiter' ? 3 : h.lord === 'Venus' ? 2.5 : h.lord === mine ? 2 : h.lord === 'Mercury' ? 1.5 : BENEFIC[h.lord] ? 1 : 0) - h.from * 0.01; }; return r(b) - r(a); })[0];
-    var birthLord = V ? DASHA[V.birthNak % 9][0] : mine;
-    var lucky = { colour: L.colour[0], hex: L.colour[1], number: pd, hour: hhmm(pickH.from) + '–' + hhmm(pickH.from + 1), hourLord: pickH.lord, hourFor: HORA_FOR[pickH.lord],
+      .sort(function (a, b) { var r = function (h) { return (h.lord === myHour ? 4 : h.lord === 'Jupiter' ? 3 : h.lord === 'Venus' ? 2.5 : h.lord === 'Mercury' ? 1.5 : BENEFIC[h.lord] ? 1 : 0) - h.from * 0.01; }; return r(b) - r(a); })[0];
+    // your colour is the colour of the planet that rules your own day number, so it differs person to person
+    var numLord = NUM_LORD[pd] || lordD; L = { colour: NODE_COLOUR[numLord] || (LORD[numLord] && LORD[numLord].colour) || L.colour };
+    var house = ((moonIdx - sunIdx) % 12 + 12) % 12 + 1, HS = HOUSE[house];
+    var lucky = { colour: L.colour[0], hex: L.colour[1], colourLord: numLord, hourWhy: hourWhy, number: pd, hour: hhmm(pickH.from) + '–' + hhmm(pickH.from + 1), hourLord: pickH.lord, hourFor: HORA_FOR[pickH.lord],
       noTravel: NO_TRAVEL[wd], rahu: hhmm(rk[0]) + '–' + hhmm(rk[1]), stone: LORD[birthLord].stone, stoneLord: birthLord };
     // what to do, what to avoid
     var dos = [], avoid = [];
-    if (V) { dos.push(CLASS_DO[V.todayClass][0]); avoid.push(CLASS_AVOID[V.todayClass]); }
-    if (V && V.tara === 1) dos.push('ask about money; it is your wealth day');
-    if (V && V.tara === 7) dos.push('lean on a friend; people help you today');
-    if (V && (V.tara === 2 || V.tara === 6)) avoid.unshift('starting anything new; it is ' + V.taraName);
-    if (V && V.tara === 4) avoid.push('pushing; expect delays');
+    // yours first: the part of life the Moon lights for your sign, then what the day's star is from your birth star; what is the same for everyone comes last
+    dos.push(HS['do']); avoid.push(HS.avoid);
+    if (V) { dos.push(TARA_DO[V.tara]); if (TARA_AVOID[V.tara]) avoid.unshift(TARA_AVOID[V.tara]); }
     var PD_DO = { 1: 'start the thing you keep postponing', 2: 'reply instead of pushing', 3: 'post, call, or say it out loud', 4: 'clear the boring task first', 5: 'take the unplanned option', 6: 'check on the person who never asks', 7: 'take an hour with no screen', 8: 'send the invoice or ask for the raise', 9: 'finish or end one thing', 11: 'act on your first instinct', 22: 'plan one size bigger' };
     dos.push(PD_DO[pd]);
+    var PD_AVOID = { 1: 'waiting for permission', 2: 'forcing an answer out of someone', 3: 'saying more than you mean', 4: 'shortcuts', 5: 'locking in a plan too early', 6: 'carrying everyone else’s load', 7: 'crowded plans', 8: 'underpricing yourself', 9: 'holding on to what is finished', 11: 'talking yourself out of a hunch', 22: 'thinking small' };
+    avoid.push(PD_AVOID[pd]);
+    if (V) { dos.push(CLASS_DO[V.todayClass][0]); avoid.push(CLASS_AVOID[V.todayClass]); }
     if (S.retro('Mercury', noon)) avoid.push('signing contracts or buying gadgets; Mercury is moving backwards');
     if (S.retro('Venus', noon)) avoid.push('new romance or a new look; Venus is moving backwards');
     if (S.retro('Mars', noon)) avoid.push('picking fights; Mars is moving backwards');
     if (ph[0] === 'waning') avoid.push('launching; the Moon is waning');
     avoid.push('anything important between ' + lucky.rahu + ' (Rahu Kaal)');
     var uniq = function (a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); };
-    return { date: now, verdict: verdict, total: total, agree: agree, systems: sys, areas: areas, lucky: lucky, dos: uniq(dos).slice(0, 3), avoid: uniq(avoid).slice(0, 4), pd: pd, vedic: V, phase: ph[0] };
+    return { date: now, verdict: verdict, total: total, agree: agree, systems: sys, areas: areas, lucky: lucky, dos: uniq(dos).slice(0, 3), avoid: uniq(avoid).slice(0, 4), pd: pd, vedic: V, phase: ph[0], house: house, houseOn: HS.on, night: HS.night, moonSign: SIGNS[moonIdx] };
   }
 
   /* ================= the look back: years that should have turned your life, so you can check us ================= */
