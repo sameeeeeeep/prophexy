@@ -17,10 +17,11 @@
 
   /* ================= who ================= */
   var P = load('kismat.profile', null) || fromProphexy() || { step: 0, people: [] };
-  function fromProphexy() {
+  function prophexyPeople() { try { return (JSON.parse(localStorage.getItem('prophexy.people')) || []).filter(function (x) { return x && x.name && /^\d{4}-\d{2}-\d{2}$/.test(x.dob || ''); }); } catch (e) { return []; } }
+  function fromProphexy(pick) {
     try {
-      var ppl = JSON.parse(localStorage.getItem('prophexy.people')) || [], id = localStorage.getItem('prophexy.activeId');
-      var me = ppl.find(function (x) { return x.id === id; }) || ppl[ppl.length - 1];
+      var ppl = JSON.parse(localStorage.getItem('prophexy.people')) || [], id = pick || localStorage.getItem('prophexy.activeId');
+      var me = ppl.find(function (x) { return x.id === id; }) || (pick ? null : ppl[ppl.length - 1]);
       if (!me || !me.name || !/^\d{4}-\d{2}-\d{2}$/.test(me.dob || '')) return null;
       var life = JSON.parse(localStorage.getItem('prophexy.life::' + me.id)) || {};
       var people = (life.people || []).filter(function (x) { return x && x.name && !/^my /i.test(x.name); }).map(function (x) { return { name: x.name, role: x.role || '', vibe: x.vibe || '' }; });
@@ -1761,6 +1762,7 @@
   // one phone, one person at a time: leaving takes everything about them off this phone (their account keeps its copy),
   // so the next person never inherits a chart, a chat, a memory or a sign-in that is not theirs
   function forgetDevice(keepToken) {
+    if (!keepToken && P.dob) { try { var U0 = users(); delete U0[pidOf(P)]; save('kismat.users', U0); } catch (e) {} }
     ['kismat.profile', 'kismat.thread', 'kismat.draws', 'kismat.reads', 'kismat.mem', 'kismat.swiped'].concat(keepToken ? [] : ['kismat.token']).forEach(function (k) { localStorage.removeItem(k); });
     Object.keys(localStorage).forEach(function (k) { if (k.indexOf('prophexy.answers::') === 0) localStorage.removeItem(k); });
     try { if (window.caches) caches.delete('kismat-profile'); } catch (e) {}
@@ -1768,6 +1770,35 @@
   function leaveDevice() { clearTimeout(pushT); var go = function () { forgetDevice(false); location.reload(); };
     var w = localStorage.getItem('kismat.token') ? Promise.all([pushAccount(), window.KMem && KMem.sync ? KMem.sync() : null]) : Promise.resolve();
     Promise.race([w, new Promise(function (r) { setTimeout(r, 4000); })]).then(go, go); }
+  /* several people on one phone: each keeps their own chart, chat, cards, memory and sign-in. Only one is live at a time;
+     the others are put away whole and brought back whole, so nothing of one person ever shows up in another's answers. */
+  var UKEYS = ['kismat.profile', 'kismat.thread', 'kismat.draws', 'kismat.reads', 'kismat.mem', 'kismat.token', 'kismat.swiped'];
+  function users() { return load('kismat.users', {}); }
+  function stashMe() { if (!P.dob) return true; var U = users(), o = {}; UKEYS.forEach(function (k) { var v = localStorage.getItem(k); if (v != null) o[k] = v; });
+    U[pidOf(P)] = { name: P.name, dob: P.dob, at: Date.now(), k: o };
+    try { localStorage.setItem('kismat.users', JSON.stringify(U)); return true; } catch (e) { return false; } }
+  // id: someone already kept here. fresh: a profile to start from (someone from the prophexy list), or nothing for a new person
+  function switchTo(id, fresh) {
+    clearTimeout(pushT); try { P.updated = Date.now(); save('kismat.profile', P); } catch (e) {}
+    if (!stashMe()) { alert('This phone is out of room to keep another person. Clear a chat first.'); return; }
+    var U = users(), u = id && U[id]; UKEYS.forEach(function (k) { localStorage.removeItem(k); });
+    Object.keys(localStorage).forEach(function (k) { if (k.indexOf('prophexy.answers::') === 0) localStorage.removeItem(k); });
+    try { if (window.caches) caches.delete('kismat-profile'); } catch (e) {}
+    if (u) Object.keys(u.k).forEach(function (k) { localStorage.setItem(k, u.k[k]); });
+    else save('kismat.profile', fresh || { step: 0, people: [] });
+    location.reload();
+  }
+  function whoList() {
+    var box = $('whoList'); if (!box) return; var U = users(), me = P.dob ? pidOf(P) : '', seen = {}, h = '';
+    var when = function (d) { var q = String(d).split('-'); return q[2] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+q[1] - 1] + ' ' + q[0]; };
+    if (me) { seen[me] = 1; h += '<button type="button" data-m="close"><b>' + esc(P.name) + '</b><span class="on">Asking now</span></button>'; }
+    Object.keys(U).sort(function (a, b) { return (U[b].at || 0) - (U[a].at || 0); }).forEach(function (id) { if (seen[id]) return; seen[id] = 1;
+      h += '<button type="button" data-m="who:' + esc(id) + '"><b>' + esc(U[id].name) + '</b><span>' + when(U[id].dob) + '</span></button>'; });
+    prophexyPeople().forEach(function (x) { var id = pidOf(x); if (seen[id]) return; seen[id] = 1;
+      h += '<button type="button" data-m="whop:' + esc(x.id) + '"><b>' + esc(x.name) + '</b><span>' + 'From prophexy</span></button>'; });
+    h += '<button type="button" data-m="who:new"><b>Someone new</b><span>Add</span></button>';
+    box.innerHTML = h;
+  }
   function syncSoon() { if (!localStorage.getItem('kismat.token')) return; clearTimeout(pushT); pushT = setTimeout(pushAccount, 2500); }
   // returns true if this phone took the account's copy (and reloads)
   function pullAccount(fromSignIn) { var tok = localStorage.getItem('kismat.token'); if (!tok) return Promise.resolve(false);
@@ -1930,6 +1961,7 @@
   function menuStatus() {
     var st = function (id, txt, on) { var e = $(id); if (e) { e.textContent = txt; e.classList.toggle('on', !!on); } };
     try { var C = P.onboarded && chart(); $('menuSub').textContent = C ? C.sun + ' Sun, life path ' + C.lifePath : ''; } catch (e) { $('menuSub').textContent = ''; }
+    whoList();
     var saved = !!localStorage.getItem('kismat.token'); st('stAccount', saved ? 'Saved' : 'Not saved', saved);
     var on = !!P.notify && 'Notification' in window && Notification.permission === 'granted'; st('stNotify', on ? 'On' : 'Off', on);
     var Mx = me(), nl = Mx.top.length + Object.keys(Mx.people).length + (Mx.changes ? 1 : 0); st('stYou', Mx.qs ? Mx.qs + ' questions' : 'New', Mx.qs);
@@ -1939,6 +1971,9 @@
   $('brand').onclick = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('menu').addEventListener('click', function (e) {
     var mb = e.target && e.target.closest && e.target.closest('[data-m]'), m = mb && mb.dataset.m; if (!m) { if (e.target === $('menu')) $('menu').close(); return; }
+    if (m === 'who:new') { $('menu').close(); return switchTo(null, null); }
+    if (m.indexOf('who:') === 0) { $('menu').close(); return switchTo(m.slice(4), null); }
+    if (m.indexOf('whop:') === 0) { var fp = fromProphexy(m.slice(5)); $('menu').close(); if (fp) switchTo(null, fp); return; }
     $('menu').close();
     if (m === 'account') { $('menu').close();
       if (localStorage.getItem('kismat.token')) { if (confirm('Your readings are saved to ' + (P.email || 'your account') + '. Sign out on this phone? They stay in the account, and signing in again brings them back.')) leaveDevice(); return; }
@@ -1955,7 +1990,7 @@
     if (m === 'you') return ask('@you', 'Who am I, so far?');
     if (m === 'clear') { LOG = []; save('kismat.thread', LOG); location.reload(); return; }
     if (m === 'reset') { var signed = !!localStorage.getItem('kismat.token');
-      if (!confirm(signed ? 'Start over? This signs you out and forgets you on this phone. Everything saved to ' + (P.email || 'your account') + ' stays there.' : 'Start over? This forgets who you are on this phone, and nothing was saved to an account.')) return;
+      if (!confirm(signed ? 'Start over? This signs ' + first(P.name || 'you') + ' out and forgets them on this phone. Anyone else kept here stays. Everything saved to ' + (P.email || 'your account') + ' stays there.' : 'Start over? This forgets ' + first(P.name || 'you') + ' on this phone (chart, chat and memory), and nothing was saved to an account. Anyone else kept here stays.')) return;
       leaveDevice(); return; }
     if (m === 'claude') {
       // who writes the answers: kismat's own light model (default), or the person's own Claude through Phone Line
