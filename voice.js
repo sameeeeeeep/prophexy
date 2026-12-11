@@ -116,6 +116,12 @@
       air: ['You have ten ideas about what is next and cannot choose one.', 'You are tired of meetings that go nowhere.'],
       water: ['The place drains you more than the work does.', 'You care about the people, which makes leaving hard.']
     },
+    jobgrow: {
+      fire: ['You have been doing the bigger job for a while without the title.', 'You hate asking, and you hate waiting more.'],
+      earth: ['You have the numbers to back it up and still feel awkward asking.', 'You work hard and the reward is not keeping up.'],
+      air: ['You have rehearsed the conversation more times than you will admit.', 'You can argue for anyone except yourself.'],
+      water: ['You worry asking will change how they see you.', 'You give a lot and quietly hope someone notices.']
+    },
     career: {
       fire: ['You want to lead, not wait to be picked.', 'You can see the bigger version of yourself and it is impatient.'],
       earth: ['You have built quietly for years. You want it to count.', 'You want proof that the slow work is leading somewhere.'],

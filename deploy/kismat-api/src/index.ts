@@ -1,9 +1,11 @@
 // kismat-api: sign-in by emailed code, profile sync, and a daily payload-less Web Push.
 import { b64url, importVapidKey, isDue, sendPush, vapidJwt } from "./push.ts";
 import { getMemory, putMemory, wipeMemory } from "./memory.ts";
+import { answer } from "./answer.ts";
 
 interface Env {
   DB: D1Database;
+  AI: { run(model: string, input: Record<string, unknown>): Promise<any> };
   EMAIL: { send(msg: Record<string, unknown>): Promise<{ messageId: string }> };
   VAPID_PRIVATE_JWK: string;
   IP_SALT: string;
@@ -238,6 +240,12 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (pathname === "/memory" && m === "GET") { const u = await sessionUser(req, env, true); const since = Number(new URL(req.url).searchParams.get("since")) || 0; return json({ ...(await getMemory(env.DB, u.id, since)), now: Date.now() }); }
   if (pathname === "/memory" && m === "POST") { const u = await sessionUser(req, env, true); return json(await putMemory(env.DB, u.id, await body(req, 1024 * 1024), Date.now())); }
   if (pathname === "/memory/wipe" && m === "POST") { const u = await sessionUser(req, env, true); await wipeMemory(env.DB, u.id); return json({ ok: true }); }
+  if (pathname === "/answer" && m === "POST") {
+    // only our own pages may spend the model: a missing or foreign Origin is turned away
+    if (!ORIGINS.has(req.headers.get("Origin") || "")) throw new HttpError(403, "forbidden");
+    try { return json(await answer(env, await body(req, 4096), "a:" + await ipKey(req, env), new Date().toISOString().slice(0, 10))); }
+    catch (e: any) { if (e?.status && e?.code) throw new HttpError(e.status, e.code); console.error("answer", e?.message || e); throw new HttpError(502, "ai-failed"); }
+  }
   if (pathname === "/push/subscribe" && m === "POST") return subscribe(req, env);
   if (pathname === "/push/unsubscribe" && m === "POST") return unsubscribe(req, env);
   return json({ error: "not-found" }, 404);
@@ -265,6 +273,8 @@ async function ipKey(req: Request, env: Env): Promise<string> {
 
 export async function runPushes(env: Env, nowMs = Date.now()): Promise<{ due: number; sent: number; removed: number; failed: number }> {
   await env.DB.prepare("UPDATE subs SET ip = NULL WHERE ip IS NOT NULL AND created < ?").bind(nowMs - 864e5).run();
+  await env.DB.prepare("DELETE FROM asks WHERE day < ?").bind(new Date(nowMs - 2 * 864e5).toISOString().slice(0, 10)).run().catch(() => {});
+  await env.DB.prepare("DELETE FROM answers WHERE day < ?").bind(new Date(nowMs - 45 * 864e5).toISOString().slice(0, 10)).run().catch(() => {});
   const { results } = await env.DB.prepare("SELECT endpoint, tz_offset, hour, last_sent FROM subs")
     .all<{ endpoint: string; tz_offset: number; hour: number; last_sent: string | null }>();
   const stats = { due: 0, sent: 0, removed: 0, failed: 0 };

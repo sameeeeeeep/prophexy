@@ -1405,3 +1405,32 @@ body.tabs .scene.wk::before,body.tabs .scene.wk::after{display:none!important}
 .card .tq{margin:10px 0 2px;font-size:17px;line-height:1.3;font-style:italic;color:rgba(244,241,234,.78)}
 .card .tc-chart{margin-top:10px;padding-top:10px;border-top:1px solid rgba(244,241,234,.14)}
 .scene.tarot .whys .why:nth-child(n+2){display:block}
+
+/* readable answers: a long headline steps down so the reasons are on the first screen; reasons are body text at full contrast; dates sit after them */
+.qaT .ts-big.l2{font-size:clamp(28px,7.6vw,38px);line-height:1.1;letter-spacing:-.02em}
+.qaT .ts-big.l3{font-size:clamp(23px,6.2vw,30px);line-height:1.16;letter-spacing:-.015em}
+.qaT .ts-q{color:rgba(244,241,234,.8)}
+body.tabs .qaT .tsky:has(.l2),body.tabs .qaT .tsky:has(.l3){min-height:0!important}
+.qaT .ts-bites{margin:6px 0 0}
+.qaT .ts-bites li{font-size:18px;line-height:1.5;padding:15px 0;color:#f4f1ea}
+.qaT .ts-bites li:first-child{border-top:0}
+.qaT .ts-bites li.mv{margin:8px 0 4px;padding:16px 18px;border:0;border-radius:16px;background:rgba(242,196,107,.12)}
+.qaT .ts-bites+.ts-dates{margin:22px 0 14px;padding-top:18px;border-top:1px solid rgba(255,255,255,.12)}
+.qaT .ts-dates dt{color:rgba(244,241,234,.72)}
+.qaT .ts-body .ts-memo{color:rgba(244,241,234,.68)}
+/* what you type is light on the dark box (it was dark brown, left over from the cream box) */
+body.tabs .composer:not(.listening) input{color:#f4f1ea!important;caret-color:#f2c46b}
+body.tabs .composer:not(.listening) input::placeholder{color:rgba(244,241,234,.6)!important}
+/* the three-card reading */
+.scene.tarot .card .big.long{font-size:clamp(24px,6.6vw,32px);line-height:1.14}
+.scene.tarot .card .why{font-size:18px;line-height:1.5}
+.scene.tarot .card .tread{opacity:.7}
+.scene.tarot .card .tc-chart{font-size:15px;line-height:1.5;opacity:.78}
+body.tabs .qaT .tsky{min-height:0!important;padding-bottom:26px}
+/* result text is as readable as the headline: full-contrast body text, the move in a quiet gold panel */
+.scene.tarot .card .why,.scene .card .why{color:#f4f1ea}
+.scene.tarot .card .tc-chart{color:rgba(244,241,234,.75)}
+.scene.tarot .card .tq{color:rgba(244,241,234,.8)}
+.scene.tarot .card .rule{color:rgba(244,241,234,.7)}
+.scene.tarot .card .move{display:block;margin:10px 0 6px;padding:16px 18px;border-radius:16px;background:rgba(242,196,107,.12);color:#f4f1ea;font-weight:400;font-size:18px;line-height:1.5;box-shadow:none}
+.scene.tarot .card .move b{display:block;margin-bottom:4px;font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:17px;letter-spacing:.06em;color:#f2c46b}

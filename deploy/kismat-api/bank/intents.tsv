@@ -1,0 +1,251 @@
+id	topic	question	alts
+love01	love	When will I find love?	when will i meet someone; kab milega pyaar
+love02	love	Will I ever find true love?	is real love in my destiny; am i going to be alone forever
+love03	love	Where will I meet the right person?	how will i meet my partner; through whom will love come
+love04	love	What kind of person is right for me?	what will my partner be like; which type of person suits me
+love05	love	Why am I still single?	what is blocking love for me; why does love not come to me
+love06	love	Does the person I like, like me back?	does my crush like me; do they have feelings for me
+love07	love	Should I tell them how I feel?	should i confess my feelings; should i make the first move
+love08	love	Is someone thinking about me?	is anyone missing me right now; does someone secretly like me
+love09	love	Who is my soulmate?	who is the one for me; do i have a soulmate
+love10	love	Should I try dating apps?	will i meet someone online; is online dating right for me
+love11	love	Why do I keep choosing the wrong people?	what pattern do i repeat in love; why do i attract the wrong partners
+love12	love	Am I ready for a relationship?	should i start dating again; is this the right time for love
+love13	love	Should I go on this date?	is this new person worth my time; should i give them a chance
+love14	love	Will my love be one-sided?	why is my love never returned; will they ever love me back
+love15	love	Should I wait for them or move on?	is it worth waiting for this person; should i stop waiting
+love16	love	Is my crush right for me?	are we compatible; is this person good for me
+love17	love	Will I have a love story or a quiet one?	what will my love life be like; how does love look in my chart
+love18	love	Why am I afraid of love?	why do i push people away; why can i not open up
+love19	love	Will someone from my past return as love?	will an old friend become my partner; is my future partner someone i already know
+love20	love	How do I attract love?	what should i change to find love; how do i become ready for love
+rel01	relationship	Is my partner the one?	is this the right person for me; should i stay with my partner for life
+rel02	relationship	Is my partner happy with me?	is my wife happy with me; is my husband happy with me
+rel03	relationship	What does my partner really think of me?	what does my husband think of me; what does my wife feel about me
+rel04	relationship	Is my partner cheating on me?	is he cheating on me; is she seeing someone else
+rel05	relationship	Can I trust my partner?	is my partner honest with me; are they hiding something from me
+rel06	relationship	Why do we keep fighting?	why do we argue so much; how do we stop fighting
+rel07	relationship	Will our relationship last?	will we stay together; do we have a future
+rel08	relationship	Should I stay or leave this relationship?	should i end my relationship; is it time to leave
+rel09	relationship	How do I make my relationship better?	how do i bring the spark back; how do we get close again
+rel10	relationship	Why has my partner become distant?	why is he ignoring me; why has she gone cold
+rel11	relationship	Does my partner still love me?	does he still love me; has she fallen out of love
+rel12	relationship	Should we move in together?	is it time to live together; should we take the next step
+rel13	relationship	Will long distance work for us?	can we survive long distance; should we continue long distance
+rel14	relationship	Should I forgive my partner?	can i forgive what they did; should i give them another chance
+rel15	relationship	Is my partner serious about me?	will he commit to me; does she want a future with me
+rel16	relationship	Why am I jealous and insecure with my partner?	why do i not feel secure in my relationship; how do i stop overthinking about my partner
+rel17	relationship	Will my family accept my partner?	will my parents approve of my relationship; how do i tell my family about my partner
+rel18	relationship	How is our intimacy going to be?	why has physical closeness faded; will passion return between us
+rel19	relationship	What does my partner need from me?	how do i make my partner happy; what am i not giving my partner
+rel20	relationship	Are we growing apart?	why do we feel like strangers; are we still right for each other
+mar01	marriage	When will I get married?	meri shaadi kab hogi; at what age will i marry
+mar02	marriage	Will I get married this year?	is marriage coming soon; is this my year for marriage
+mar03	marriage	Will I have a love marriage or an arranged marriage?	love or arranged; will i marry someone i choose
+mar04	marriage	Who will I marry?	what will my husband be like; what will my wife be like
+mar05	marriage	Will my marriage be happy?	will i have a good married life; is a happy marriage in my chart
+mar06	marriage	Why is my marriage getting delayed?	what is delaying my marriage; why am i not getting married
+mar07	marriage	Should I marry this person?	should i say yes to this proposal; is this match right for me
+mar08	marriage	Should I marry at all?	is marriage for me; will i be happier unmarried
+mar09	marriage	Will I marry the person I love?	will i marry my boyfriend; will i marry my girlfriend
+mar10	marriage	What is a good date for my wedding?	which month should we marry; best time for our wedding
+mar11	marriage	Will my marriage survive this?	can my marriage be saved; are we heading for divorce
+mar12	marriage	Should I get a divorce?	should i separate from my husband; should i leave my wife
+mar13	marriage	Will I marry again?	is a second marriage in my chart; will i find love after divorce
+mar14	marriage	How will my in-laws treat me?	will i get along with my in-laws; why are my in-laws against me
+mar15	marriage	Will my spouse be rich or successful?	will i marry into money; what work will my partner do
+mar16	marriage	Should I meet the match my parents found?	should i agree to see this rishta; is the family my parents chose right
+mar17	marriage	How do I make my marriage stronger?	how do i save my marriage; what does my marriage need
+mar18	marriage	Will I marry someone from another city, country or community?	will i marry outside my caste or religion; will my spouse be from far away
+mar19	marriage	Am I marrying for the right reasons?	am i settling; am i rushing into marriage
+mar20	marriage	What should I work on before marriage?	am i ready to get married; what must i fix before i marry
+brk01	breakup	Will my ex come back?	will they come back to me; will we get back together
+brk02	breakup	Should I contact my ex?	should i text my ex; should i reach out to them
+brk03	breakup	Does my ex still think about me?	does my ex miss me; does my ex still love me
+brk04	breakup	When will I move on?	when will it stop hurting; when will i feel better after the breakup
+brk05	breakup	Why did we break up?	why did it end; what went wrong between us
+brk06	breakup	Was it meant to end?	was the breakup the right thing; did i make a mistake leaving
+brk07	breakup	How do I let go of them?	how do i stop thinking about my ex; how do i get over them
+brk08	breakup	Should I take my ex back?	should i give my ex another chance; should we try again
+brk09	breakup	Has my ex moved on?	is my ex with someone new; is my ex happy without me
+brk10	breakup	Will I love again after this?	will i trust someone again; is there love for me after this heartbreak
+brk11	breakup	Should I block or stay friends with my ex?	can we be friends after the breakup; should i cut all contact
+brk12	breakup	Will they regret losing me?	will my ex realise my worth; will karma reach the one who hurt me
+kid01	children	Will I have children?	is a child in my chart; will i become a parent
+kid02	children	When will we have a baby?	when will i get pregnant; when will we become parents
+kid03	children	Should we have a baby now?	is this the right time for a child; should we start a family
+kid04	children	Will we have a son or a daughter?	boy or girl; will my baby be a boy or a girl
+kid05	children	How many children will I have?	will i have more than one child; should we have a second child
+kid06	children	What will my child be like?	what is my child's nature; what future does my child have
+kid07	children	Why are we struggling to conceive?	why is pregnancy not happening; will treatment work for us
+kid08	children	How do I become a better parent?	am i a good mother; am i a good father
+kid09	children	Why is my child not listening to me?	how do i handle my child; why is my teenager distant
+kid10	children	What should we name our baby?	lucky name for my baby; which letter should my baby's name start with
+fam01	family	How do I make peace with my family?	how do i fix things with my family; how do i end the family fight
+fam02	family	Will my parents understand me?	why do my parents not understand me; will my family accept my choices
+fam03	family	What should I do about my mother?	how do i deal with my mother; why is my mother always upset with me
+fam04	family	What should I do about my father?	how do i deal with my father; why does my father not approve of me
+fam05	family	How is my parents' health going to be?	will my mother recover; will my father be okay
+fam06	family	Why do my siblings and I not get along?	will my brother and i make up; how do i fix things with my sister
+fam07	family	Should I live with my parents or move out?	should i move out of my family home; should we live separately from the joint family
+fam08	family	Will the family property dispute be settled?	will i get my share of the property; how will the inheritance fight end
+fam09	family	Am I a burden on my family?	is my family proud of me; have i let my family down
+fam10	family	Should I tell my family the truth?	should i tell my parents my secret; how do i tell my family
+fam11	family	Why do I carry everything for my family?	why is everything my responsibility; when will my family support me
+fam12	family	How do I cope with losing someone I love?	how do i deal with a death in the family; is the one i lost at peace
+frd01	friends	Who is a true friend to me?	can i trust my friends; which friend is real
+frd02	friends	Why do I feel alone?	why do i have no friends; why am i so lonely
+frd03	friends	Should I end this friendship?	is this friend bad for me; should i cut this friend off
+frd04	friends	Is someone jealous of me?	who is jealous of me; is someone wishing me harm
+frd05	friends	Will my friend and I make up?	how do i fix my friendship; should i apologise to my friend
+frd06	friends	Is someone talking behind my back?	who is against me; is someone betraying me
+frd07	friends	How do I make new friends?	where will i find my people; why is it hard for me to make friends
+frd08	friends	Can I trust this person?	is this person honest; should i trust the new person in my life
+job01	job	When will I get a job?	when will i get a job offer; mujhe naukri kab milegi
+job02	job	Should I quit my job?	should i resign; is it time to leave my job
+job03	job	Will I get this job?	will i clear the interview; will they select me
+job04	job	Should I take this job offer?	should i accept the offer; is the new job right for me
+job05	job	When will I get promoted?	will i get a promotion this year; when will i move up
+job06	job	Should I ask for a raise?	will i get a salary hike; when will my pay increase
+job07	job	Is my current job right for me?	am i in the right job; should i stay in this company
+job08	job	Why is my boss against me?	how do i deal with my boss; will my manager ever support me
+job09	job	Will I lose my job?	is my job safe; will i be laid off
+job10	job	Should I switch companies or stay?	is it a good time to change jobs; should i look for another job
+job11	job	Why am I not getting any job despite trying?	why do i keep getting rejected; what is blocking my job
+job12	job	Will I get a government job?	will i clear the government exam; is a sarkari naukri in my chart
+job13	job	How do I deal with office politics?	why do my colleagues work against me; how do i handle a toxic workplace
+job14	job	Should I take a job in another city?	should i relocate for work; should i take the transfer
+job15	job	Will I get a job abroad?	will i work in a foreign country; will my work visa come through
+job16	job	Why do I feel no recognition at work?	why is my work never noticed; when will i be valued at work
+job17	job	Should I go back to my old job?	should i return to my previous company; did i make a mistake leaving my job
+job18	job	Should I take a career break?	can i afford to stop working for a while; should i take a sabbatical
+job19	job	How do I handle burnout at work?	why am i so tired of my job; how do i stop hating mondays
+job20	job	Which of two job offers should I choose?	which offer is better for me; the bigger company or the better pay
+car01	career	What work suits me best?	which career is right for me; what field should i choose
+car02	career	Am I on the right career path?	is this the right career for me; should i change my career
+car03	career	When will my career take off?	when will i be successful; when will my hard work pay off
+car04	career	What is my purpose?	what am i meant to do; why am i here
+car05	career	Will I be famous?	will i be known for my work; is fame in my chart
+car06	career	Should I follow my passion or play safe?	should i choose the creative path; passion or stable job
+car07	career	Will I succeed in acting, music or art?	will i make it as an artist; will my creative career work
+car08	career	Should I change my field completely?	is it too late to change careers; should i start over in a new field
+car09	career	Why do I feel stuck in my career?	why is my career not moving; what is holding my career back
+car10	career	Will I be a leader?	am i meant to lead; will i reach the top
+car11	career	Should I freelance or keep a job?	should i work for myself; is freelancing right for me
+car12	career	Will I succeed in content, social media or influencing?	will my channel grow; will i make it online
+car13	career	What is my hidden talent?	what is my gift; what am i naturally good at
+car14	career	Will I succeed in politics or public life?	should i enter politics; is public service for me
+biz01	business	Should I start my own business?	should i become an entrepreneur; is business in my chart
+biz02	business	Will my business succeed?	will my startup work; will my company do well
+biz03	business	When should I launch?	what is a good date to start my business; when should i open my shop
+biz04	business	What should I name my company?	lucky name for my business; what should i call my brand
+biz05	business	Which business suits me?	what business should i do; which industry is lucky for me
+biz06	business	Can I trust my business partner?	should i take a partner; is my co-founder right for me
+biz07	business	Will I get funding?	will investors back me; will my loan be approved for the business
+biz08	business	Why is my business not growing?	why are sales down; what is blocking my business
+biz09	business	Should I shut my business down?	should i close the shop; is it time to give up on my startup
+biz10	business	Should I expand or hold?	should i open a second branch; is it time to scale
+biz11	business	Should I sign this deal?	is this contract good for me; should i take this client
+biz12	business	When will my business turn a profit?	when will the losses stop; when will money come from my business
+biz13	business	Should I hire now?	is this person a good hire; should i grow my team
+biz14	business	Should I join the family business?	should i take over my father's business; family business or my own path
+biz15	business	Will my new product work?	should i launch this product; will customers want this
+biz16	business	Should I sell my company?	should i take the acquisition offer; is it time to exit
+mon01	money	Will I be rich?	will i be wealthy; is big money in my chart
+mon02	money	When will my money problems end?	when will my financial situation improve; paisa kab aayega
+mon03	money	How do I make more money?	how can i increase my income; where will money come from
+mon04	money	Why does money slip away from me?	why can i not save; why does money never stay with me
+mon05	money	Should I invest in stocks?	is it a good time to invest in the market; should i put money in shares
+mon06	money	Should I invest in crypto?	should i buy bitcoin; is crypto lucky for me
+mon07	money	When will I be out of debt?	when will i clear my loans; how do i get out of debt
+mon08	money	Should I lend money to this person?	will i get my money back; should i give them a loan
+mon09	money	Will I get the money that is owed to me?	when will my stuck money come back; will my payment be released
+mon10	money	Should I take a loan?	is it a good time to borrow; should i take the home loan
+mon11	money	Will I win the lottery or a sudden windfall?	is sudden money in my chart; will i get lucky money
+mon12	money	Is it a good time for a big purchase?	should i buy a car now; should i spend on this
+mon13	money	Should I invest in gold or property?	is gold lucky for me; where should i put my savings
+mon14	money	Will I inherit money?	will i get family wealth; is inheritance coming to me
+mon15	money	How much should I risk right now?	should i take a financial risk; should i play safe with money
+mon16	money	Will I ever feel financially secure?	will i always struggle with money; when will i stop worrying about money
+mon17	money	Should I trade or stay out of the market?	is trading for me; will i make money in intraday trading
+mon18	money	Is someone cheating me with money?	can i trust this person with my money; am i being scammed
+mon19	money	What is my lucky source of income?	which side income suits me; will a second income work
+mon20	money	Should I help my family with money?	should i keep paying for my family; how do i say no to lending to relatives
+hom01	home	Is it a good time to buy a house?	should i buy a home now; when will i own a house
+hom02	home	Should I sell my property?	is it time to sell the house; will my property sell
+hom03	home	Should I rent or buy?	is it better to keep renting; should i wait to buy
+hom04	home	Is this house lucky for us?	is my home bringing bad luck; should we move out of this house
+hom05	home	When will I have my own home?	will i ever own a house; is property in my chart
+hom06	home	Should I renovate or build now?	is it a good time to start construction; should we redo the house
+hom07	home	Which direction or floor suits my home?	which facing house is lucky for me; what kind of home suits me
+hom08	home	Will I buy land or a vehicle soon?	when will i buy a car; is land in my chart
+mov01	move	Should I move abroad?	should i settle in another country; is foreign settlement in my chart
+mov02	move	When will I go abroad?	when will i travel overseas; will i get to go to a foreign country
+mov03	move	Will my visa be approved?	will i get the visa; will my immigration go through
+mov04	move	Which city or country suits me?	where should i live; which place is lucky for me
+mov05	move	Should I move to a new city?	should i relocate; should i move to dubai
+mov06	move	Should I come back home from abroad?	should i return to india; should i move back to my hometown
+mov07	move	Is this trip a good idea?	should i travel now; will my journey be safe
+mov08	move	Will I get permanent residency or citizenship?	will my pr come through; will i settle there for good
+mov09	move	Should I study abroad?	will i get admission overseas; should i go abroad for my masters
+mov10	move	Will I be happy if I move?	will the move fix things; am i running away by moving
+std01	study	Will I pass my exam?	will i clear the exam; will i get good marks
+std02	study	Will I get admission where I want?	will i get into my dream college; will i get the seat
+std03	study	Which subject or course suits me?	what should i study; which stream should i pick
+std04	study	How do I focus on studying?	why can i not concentrate; how do i stop procrastinating
+std05	study	Should I study further or start working?	should i do a masters; should i do an mba
+std06	study	Will I crack the competitive exam?	will i clear upsc; will i crack neet or jee
+std07	study	Should I take a drop year?	should i try again next year; should i repeat the exam
+std08	study	Why do I fail despite working hard?	why do my results not match my effort; why do i blank out in exams
+std09	study	Will I get a scholarship?	will my scholarship come through; can i afford my education
+std10	study	Is this the right college or course for me?	did i choose the wrong course; should i switch my course
+hlt01	health	How is my health going to be?	will i stay healthy; what does my chart say about my health
+hlt02	health	When will I feel better?	when will my health improve; when will i recover
+hlt03	health	Why am I always tired?	what drains my energy; why do i have no energy
+hlt04	health	Why am I so anxious?	how do i calm my mind; why do i overthink everything
+hlt05	health	Why can I not sleep?	how do i sleep better; why do i wake up at night
+hlt06	health	Will I lose weight?	how do i get fit; when will my body change
+hlt07	health	What should I eat for my health?	which diet suits me; what food is good for me
+hlt08	health	Will my surgery or treatment go well?	should i go ahead with the operation; will the treatment work
+hlt09	health	Why do I feel sad all the time?	when will this heavy phase lift; why do i feel empty
+hlt10	health	How do I quit a bad habit?	how do i stop smoking or drinking; will i overcome my addiction
+hlt11	health	What part of my health should I watch?	what is my weak spot; which illness should i guard against
+hlt12	health	Will I live a long life?	how long will i live; is a long life in my chart
+hlt13	health	What exercise or routine suits me?	should i do yoga or the gym; what daily routine is right for me
+hlt14	health	Why do I get angry so fast?	how do i control my anger; why am i so irritable
+slf01	self	What kind of person am I?	tell me about myself; what does my chart say about me
+slf02	self	What is my biggest strength?	what am i best at; what is my power
+slf03	self	What is my biggest weakness?	what is my flaw; what should i fix in myself
+slf04	self	What holds me back?	what is blocking me; why do i sabotage myself
+slf05	self	Why do I feel stuck?	why is nothing moving in my life; why do i feel lost
+slf06	self	Am I going to be okay?	will things get better; will everything work out for me
+slf07	self	Why do I doubt myself so much?	how do i become confident; why do i have no confidence
+slf08	self	What is this year about for me?	what does this year hold for me; how will my year go
+slf09	self	How do others see me?	what do people think of me; what impression do i give
+slf10	self	Why do I feel different from everyone?	why do i not fit in; why do i feel like an outsider
+slf11	self	What should I change about my life?	what is the one thing i should do now; what should i focus on
+slf12	self	When will my life change?	when will my good time start; mera accha time kab aayega
+spi01	spirit	Tell me about my past life	who was i in my past life; what karma do i carry from before
+spi02	spirit	What is my karma?	what debt am i paying; why do i suffer so much
+spi03	spirit	Is there a curse, evil eye or black magic on me?	has someone done something to me; is nazar on me
+spi04	spirit	Which god or practice should I follow?	which deity should i pray to; which mantra is right for me
+spi05	spirit	Should I wear a gemstone?	which stone suits me; which rudraksha should i wear
+spi06	spirit	What does my dream mean?	why do i keep having the same dream; why do i dream of the dead
+spi07	spirit	Am I on the right spiritual path?	how do i grow spiritually; should i start meditating
+spi08	spirit	Is Saturn or sade sati troubling me?	is my bad phase because of shani; do i have a dosha like mangal dosh
+lck01	luck	What is my lucky number?	which number is lucky for me; which number should i pick
+lck02	luck	What is my lucky colour?	which colour should i wear; which colour car should i buy
+lck03	luck	What is my lucky day?	which day of the week is best for me; which date is lucky for me
+lck04	luck	Is my name lucky for me?	should i change the spelling of my name; does my name suit my number
+lck05	luck	When will my luck change?	why is my luck so bad; when does my bad luck end
+lck06	luck	Am I a lucky person?	is luck on my side; was i born lucky
+lck07	luck	What should I avoid this month?	what should i be careful about; what could go wrong for me now
+lck08	luck	What is the best time to start something new?	when should i begin; which is my best month
+lck09	luck	Which of my two options should I choose?	this or that; i have two choices which one is right
+lck10	luck	Will my wish come true?	will i get what i am praying for; will my dream come true
+lif01	life	What is coming for me in the next few months?	what will happen in my future; what does my future look like
+lif02	life	What is the biggest thing coming next year?	how will next year be for me; what will change next year
+lif03	life	Will I be happy?	will i find peace; when will i be happy
+lif04	life	Should I take this big risk?	should i take the leap; should i do the thing i am scared of
+lif05	life	Am I making the right decision?	did i choose right; is my decision correct
+lif06	life	What should I let go of?	what is no longer for me; what should i stop doing

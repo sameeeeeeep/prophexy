@@ -610,6 +610,25 @@
     return L.filter(Boolean).join('\n');
   }
 
+
+  /* what the hosted model gets: which bank entry fits this chart (lean, element, year phase), the verdict and the
+     window it must keep, and the chart facts in plain words. No name, birth date or account goes with it; only the first name of someone they ask about. */
+  var ELEMENT = { Aries: 'f', Leo: 'f', Sagittarius: 'f', Taurus: 'e', Virgo: 'e', Capricorn: 'e', Gemini: 'a', Libra: 'a', Aquarius: 'a', Cancer: 'w', Scorpio: 'w', Pisces: 'w' };
+  var EL_WORD = { f: 'fire: bold, quick, proud', e: 'earth: careful, practical, steady', a: 'air: a thinker and talker, restless', w: 'water: feeling, intuitive, private' };
+  var PHASE = { 1: 1, 4: 2, 8: 2, 22: 2, 2: 3, 6: 3, 11: 3, 3: 4, 5: 4, 7: 5, 9: 5 };
+  var PHASE_WORD = { 1: 'a year of fresh starts', 2: 'a year of building and steady work', 3: 'a year of partnership and home', 4: 'a year of change and movement', 5: 'a year of endings and clearing out' };
+  function hosted(res, q) {
+    var F = res.facts, rq = res.q, el = ELEMENT[F.sun] || 'e', ph = PHASE[F.py] || 2;
+    var lean = F.score >= 1.5 ? 'y' : F.score >= -0.5 ? 'm' : 'n';
+    var yn = rq.kind === 'yesno' || rq.kind === 'should';
+    var verdict = yn ? (lean === 'y' ? 'Yes.' : lean === 'm' ? 'Not settled: it depends on one thing they do.' : 'No, not as things stand.')
+      : (lean === 'y' ? 'The chart favours this.' : lean === 'm' ? 'Mixed: their own effort decides it.' : 'The chart is against this for now.');
+    var facts = ['Sun in ' + F.sun + ' (' + EL_WORD[el] + ').', 'They are in ' + PHASE_WORD[ph] + '.', F.lifePath ? 'Life path ' + F.lifePath + '.' : '',
+      F.person ? 'The person this is about: ' + nm(F.person) + (F.person.role ? ', their ' + String(F.person.role).toLowerCase() : '') + '.' : '']
+      .concat((res.paras || []).filter(function (x) { return x !== res.seen; })).filter(Boolean).join(' ').replace(/\s+/g, ' ');
+    return { q: String(q || res.asked || '').slice(0, 300), lean: lean, el: el, phase: ph, verdict: verdict, timing: (F.when || '').slice(0, 160), facts: facts.slice(0, 800), topic: rq.topic };
+  }
+
   /* ---------- the cache: same person + same question = same answer ---------- */
   function cacheKey(pid) { return 'prophexy.answers::' + pid; }
   function cached(pid, key) { try { var c = JSON.parse(localStorage.getItem(cacheKey(pid))) || {}; return c[key] || null; } catch (e) { return null; } }
@@ -808,6 +827,6 @@
     return { name: nm, sunB: sbN, verdict: verdict, agree: go + ' of ' + sys.length + ' say you fit' + (wait ? ', ' + wait + ' say it takes work' : ''), systems: sys, talk: when };
   }
 
-  window.PXOracle = { compose: compose, vedic: vedic, day: day, past: past, pair: pair, brief: brief, cached: cached, remember: remember, normalise: normalise, sunOf: sunOfDob, _fnv: fnv,
+  window.PXOracle = { compose: compose, vedic: vedic, day: day, past: past, pair: pair, brief: brief, hosted: hosted, cached: cached, remember: remember, normalise: normalise, sunOf: sunOfDob, _fnv: fnv,
     topicOf: function (q, people) { var n = normalise(q); return n ? readQuestion(n, people || []).topic : null; } };
 })();

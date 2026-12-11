@@ -599,7 +599,32 @@
   function savedDraw(topic, day, q) { var all = load('kismat.draws', {}); var x = all[drawKey(topic, day, q)]; return x ? x.map(function (y) { return { card: T.CARDS[y.n], reversed: !!y.r }; }) : null; }
   function keepDraw(topic, draws, q) { var all = load('kismat.draws', {}); all[drawKey(topic, null, q)] = draws.map(function (x) { return { n: x.card.n, r: x.reversed ? 1 : 0 }; }); var ks = Object.keys(all); if (ks.length > 200) delete all[ks[0]]; save('kismat.draws', all); }
 
-  function tarotCard(topic, day, draws, q) {
+  // the three cards read together as one answer to the question, written once and kept
+  function readKey(topic, q) { return drawKey(topic, null, q); }
+  function savedRead(topic, q) { return (load('kismat.reads', {}))[readKey(topic, q)] || ''; }
+  function keepRead(topic, q, t) { var all = load('kismat.reads', {}); all[readKey(topic, q)] = t; var ks = Object.keys(all); if (ks.length > 120) delete all[ks[0]]; save('kismat.reads', all); }
+  function readHtml(t) { var ss = String(t).split(/(?<=[.!?])\s+/).filter(Boolean), mv = '', out = [];
+    ss.forEach(function (x) { if (/^do this:/i.test(x) || mv) mv += (mv ? ' ' : '') + x.replace(/^do this:\s*/i, ''); else out.push(x); });
+    return { big: out[0] || '', html: out.slice(1).map(function (x) { return '<p class="why">' + esc(x) + '</p>'; }).join('') + (mv ? '<div class="move"><b>Your move</b>' + esc(mv.charAt(0).toUpperCase() + mv.slice(1)) + '</div>' : '') }; }
+  function tarotRead(sp, topic, draws, q, sum) {
+    if (!navigator.onLine || !window.fetch) return;
+    var body = sp.querySelector('.card'), slot = document.createElement('p'); slot.className = 'why tread'; slot.textContent = 'Reading the three together…';
+    var bigEl = body.querySelector('.big'); bigEl.parentNode.insertBefore(slot, bigEl.nextSibling);
+    var res = null; try { res = O.compose(chart(), q); } catch (e) {} if (!res) return slot.remove();
+    res.asked = q; var b = O.hosted(res, q), note = '';
+    try { var Pd = dayPrediction(); if (Pd && Pd.text) note += ' Today’s prediction for them: “' + Pd.text + '”.'; } catch (e) {}
+    try { var rc = window.KMem && KMem.recall(topic); if (rc && rc.n > 1) note += ' They have asked about this ' + rc.n + ' times.'; } catch (e) {}
+    b.facts = (String(b.facts || '').slice(0, 800 - note.length) + note).slice(0, 800);
+    b.verdict = sum; b.timing = '';
+    b.cards = draws.map(function (x, i) { return { at: SPREAD_AT[i], name: T.title(x), means: T.meaning(x) }; });
+    var ctl = window.AbortController ? new AbortController() : null; setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
+    fetch(API + '/answer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        var t = j && j.by !== 'none' && j.text && String(j.text).trim(); if (!t || t.length < 40) return slot.remove();
+        keepRead(topic, q, t); var nw = tarotCard(topic, null, draws, q, true); sp.querySelector('.body').innerHTML = nw; stagger(sp);
+      }).catch(function () { slot.remove(); });
+  }
+  function tarotCard(topic, day, draws, q, htmlOnly) {
     draws = draws || savedDraw(topic, day, q);
     if (!draws) { var C = chart(); draws = topic ? T.draw(O._fnv(drawKey(topic, day, q) + '|spread'), 3) : T.draw(O._fnv(C.pid + '|' + (day || C.day) + '|tarot'), 1); }
     if (!topic) {
@@ -612,10 +637,17 @@
     var lean = three.reduce(function (a, x) { return a + T.lean(x); }, 0);
     var sum = lean >= 1.5 ? 'The cards are with you on this.' : lean <= -1 ? 'The cards say not like this, not yet.' : 'The cards are split. It comes down to your move.';
     var head = ''; try { var cr = O.compose(chart(), qq); head = cr && cr.head || ''; } catch (e) {}
-    var html2 = '<div class="card"><p class="rule">You asked the cards</p><p class="tq">“' + esc(qq) + '”</p><div class="big">' + sum + '</div><div class="whys">' +
+    var rd = savedRead(topic, qq), html2;
+    if (rd) { var rh = readHtml(rd);
+      html2 = '<div class="card"><p class="rule">You asked the cards</p><p class="tq">“' + esc(qq) + '”</p><div class="big' + (rh.big.length > 40 ? ' long' : '') + '">' + esc(rh.big) + '</div><div class="whys">' + rh.html + '</div>' +
+        '<p class="why tc-chart">' + three.map(function (x, i) { return '<b>' + SPREAD_AT[i] + ':</b> ' + esc(T.title(x)); }).join(' · ') + '</p></div>';
+      if (htmlOnly) return html2; }
+    else {
+    html2 = '<div class="card"><p class="rule">You asked the cards</p><p class="tq">“' + esc(qq) + '”</p><div class="big">' + sum + '</div><div class="whys">' +
       three.slice(0, 2).map(function (x, i) { return '<p class="why"><b>' + SPREAD_AT[i] + ': ' + esc(T.title(x)) + '.</b> ' + esc(T.meaning(x)) + '</p>'; }).join('') +
       '</div><div class="move"><b>' + SPREAD_AT[2] + ': ' + esc(T.title(three[2])) + '.</b> ' + esc(T.meaning(three[2])) + '</div>' +
       (head ? '<p class="why tc-chart"><b>Your chart, same question:</b> ' + esc(head) + '</p>' : '') + '</div>';
+    }
     var fig = '<figure class="pic spread">' + three.map(function (x) { return '<img class="' + (x.reversed ? 'rev' : '') + '" src="' + T.img(x.card) + '" alt="' + esc(T.title(x)) + '" decoding="async">'; }).join('') + '</figure>';
     return node(fig + '<div class="body">' + html2 + '</div>', 'scene tarot', { kind: 'tarot', topic: topic, q: qq });
   }
@@ -749,6 +781,7 @@
     chipMode = 'chat';
     R.el.remove();
     var sp = tarotCard(R.topic, null, R.picked, R.q); sp.classList.add('arrive'); stagger(sp);
+    try { var c3 = JSON.parse(sp.dataset.ctx || '{}'); if (c3.q && !savedRead(R.topic, c3.q)) tarotRead(sp, R.topic, R.picked, c3.q, (sp.querySelector('.big') || {}).textContent || ''); } catch (e) {}
     var spText = sp.querySelector('.body').innerText.replace(/\n+/g, '. ').replace(/\.\./g, '.');
     var hb2 = hearButton(sp, spText); if (voiceTurn) { voiceTurn = false; setTimeout(function () { talk(spText, hb2); }, 800); }
     logMsg({ t: 'tarot', topic: R.topic, q: R.q || '', d: tk() });
@@ -831,6 +864,10 @@
     var feelQ = /\b(think|thinks|feel|feels|love me|like me|want me|miss me|miss me|intentions?|honest|cheat\w*|lying|trust|still (into|thinking))\b/i.test(res.norm || '') || ((rq.named || []).length > 0 && !/^(how|should|when|day)$/.test(rq.kind));
     var big = whenish ? cap(F.when.replace(/^this month, /, '')) : feelQ && !plain && res.card && F.card && !res.tone ? firstSentence(T.meaning(F.card)) : res.head;
     var ym = !whenish && String(big).match(/(\d{4}) is an? \d+ year, (the year [^,.;]+)/); if (ym) big = ym[1] + ' is ' + ym[2] + '.';
+    var kMove = '';
+    if (src === 'k' && text) { var ks = String(text).split(/(?<=[.!?”"])\s+(?=[A-Z“"0-9])/), mi = -1; ks.forEach(function (x, i) { if (mi < 0 && /^Do this:/i.test(x)) mi = i; });
+      if (mi > 0) { kMove = ks.slice(mi).join(' ').replace(/^Do this:\s*/i, ''); ks = ks.slice(0, mi); }
+      if (!whenish && !plain && ks.length > 1) big = ks.shift(); text = ks.join(' '); }
     var rule = res.card && !plain && (!lord || (F.card && !res.tone && !whenish)) ? 'Your card: ' + res.card.name : lord ? lord + ' rules ' + (TOPIC_WORD[rq.topic] || 'this') : '';
     if (res.seen) rule = res.seen;
     var why = text ? [text] : (res.paras || [res.body]).map(firstSentence).filter(function (x) { return x && x.length > 8 && x !== big && !/\d+ year for you/.test(x) && !(/The day for it|Do it (today|tomorrow)/.test(res.move || '') && /^Circle /.test(x)) && !(res.card && x.indexOf(res.card.name.split(',')[0]) > -1); });
@@ -886,13 +923,15 @@
       // bite-sized: one short line per point, each under its own small label
       var bite = function (x, max) { x = firstSentence(String(x || '')).trim(); max = max || 110; if (x.length <= max) return x;
         var cut = Math.max(x.lastIndexOf('; ', max), x.lastIndexOf(', ', max), x.lastIndexOf(': ', max)); if (cut < 40) cut = x.lastIndexOf(' ', max); return x.slice(0, cut).replace(/[,;:]$/, '') + '.'; };
-      var bites = text ? String(text).split(/(?<=[.!?”])\s+(?=[A-Z“])/).slice(0, 3).map(function (x) { return ['', bite(x)]; })
+      var bites = text ? String(text).split(/(?<=[.!?”])\s+(?=[A-Z“])/).slice(0, 3).map(function (x) { return ['', bite(x, src === 'k' ? 190 : 110)]; })
         : [].concat(res.sky ? [['In the sky', bite(res.sky)]] : [], res.seen ? [['About you', bite(res.seen)]] : [], tl.slice(0, 1).map(function (x) { return ['Why', bite(x)]; }));
       if (!text && mvText) bites.push(['Your move', cap(bite(mvText).replace(/\.$/, '')) + '.']);
+      if (kMove) bites.push(['Your move', cap(kMove.replace(/\.$/, '')) + '.']);
       var rows = dateRows(F), skyName = F.planet === 'Moon' ? 'Moon' : F.planet, skySign = F.planet === 'Moon' ? F.moon : F.pSign;
-      html = '<div class="tsky">' + trueSky(skyName, skySign, qText || big) + '<div class="ts-top">' + (qText ? '<p class="ts-q">' + esc(qText) + '</p>' : '') + '<h2 class="ts-big big">' + esc(big) + '</h2></div></div>' +
-        '<div class="ts-body">' + (rows.length ? '<dl class="ts-dates">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
-        '<ul class="ts-bites">' + bites.map(function (x) { return '<li>' + (x[0] ? '<b>' + x[0] + '</b>' : '') + esc(x[1]) + '</li>'; }).join('') + '</ul>' +
+      html = '<div class="tsky">' + trueSky(skyName, skySign, qText || big) + '<div class="ts-top">' + (qText ? '<p class="ts-q">' + esc(qText) + '</p>' : '') + '<h2 class="ts-big big' + (big.length > 95 ? ' l3' : big.length > 55 ? ' l2' : '') + '">' + esc(big) + '</h2></div></div>' +
+        // the answer first (why, then your move), the dates after it: the result is what they came for
+        '<div class="ts-body"><ul class="ts-bites">' + bites.map(function (x) { return '<li' + (x[0] === 'Your move' ? ' class="mv"' : '') + '>' + (x[0] ? '<b>' + x[0] + '</b>' : '') + esc(x[1]) + '</li>'; }).join('') + '</ul>' +
+        (rows.length ? '<dl class="ts-dates">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
         (res.memo ? '<p class="ts-memo">' + esc(bite(res.memo, 80)) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + '</div>';
     } else {
     var split = false;
@@ -936,7 +975,8 @@
     var say1 = spoken(res, text), hb = hearButton(d, say1);
     // it arrives sealed: tap the wax seal, it cracks, the flap lifts and the letter is yours
     function opened() { lastChipKey = ''; syncChips(); stagger(d); verdictSound(res.tone); var hb = d.querySelector('.qa .big'); if (hb) deblur(hb); }
-    if (fresh && !voiceTurn) {
+    if (fresh && !voiceTurn && P.sealDay !== tk()) {   // the letter is for the first answer of the day; the rest simply arrive
+      P.sealDay = tk(); persist();
       [].forEach.call(thread.querySelectorAll('.scene.sealed'), function (o) { if (o === d) return; var oe = o.querySelector('.env2'); o.classList.remove('sealed'); if (oe) oe.remove(); });
       var env = document.createElement('button'); env.type = 'button'; env.className = 'env2';
       var dust = ''; for (var k = 0; k < 16; k++) dust += '<i style="--x:' + (Math.random() * 70 - 35).toFixed(0) + '%;--d:' + (Math.random() * 0.5).toFixed(2) + 's;--s:' + (0.4 + Math.random() * 0.9).toFixed(2) + '"></i>';
@@ -1027,7 +1067,18 @@
     }).catch(function () { return null; });
     return Promise.race([job, timeout]).then(function (t) { t = t && String(t).trim(); return t && t.length > 20 ? t : null; });
   }
-  function aiAvailable() { return sbReady().then(function (sb) { return sb || plHas(); }); }
+  // the hosted model: it starts from the closest written answer for this question and this chart and words it for the person
+  function kOK(res) { var rq = res.q; return navigator.onLine !== false && !!window.fetch && rq.topic !== 'today' && rq.scope !== 'day' && rq.kind !== 'day' && !/^Avoid /.test(res.head || ''); }
+  var lastAns = null;   // the newest answer shown: a question asked right under it is a follow-up and goes to the model with it
+  function kBody(res) { var b = O.hosted(res, res.asked), lc = null; try { lc = lastCtx(); } catch (e) {}
+    if (lastAns && lc && lc.kind === 'answer' && lastAns.q !== b.q) b.prev = { q: lastAns.q, a: lastAns.a }; return b; }
+  function kWord(res) {
+    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 18000);
+    return fetch(API + '/answer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kBody(res)), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { clearTimeout(to); var t = j && j.text && String(j.text).trim(); return t && t.length > 30 ? (j.by === 'none' ? { none: t } : t) : null; }).catch(function () { clearTimeout(to); return null; });
+  }
+  function engine() { try { return localStorage.getItem('kismat.engine') || (plHas() ? 'claude' : 'light'); } catch (e) { return 'light'; } }
+  function aiAvailable() { if (engine() !== 'claude') return Promise.resolve(false); return sbReady().then(function (sb) { return sb || plHas(); }); }
 
   /* ================= suggestions that follow the conversation ================= */
   var TOPICQ = {
@@ -1253,12 +1304,16 @@
     if (!res) { var nr = 'I couldn’t read that one. Try it as a question: “Will…”, “When…”, “Should I…”.'; kText(nr, true, { kind: 'pred' }); logMsg({ t: 'k', s: nr, ctx: { kind: 'pred' } }); return done(); }
     var plink = predLink(label || v);
     var hit = O.cached(chart().pid, res.key);
-    if (hit) { var c0 = consult(res, false, true); c0.done.then(function () { c0.remove(); answerCard(res, hit.text, hit.src, true); linkPred(plink); logMsg({ t: 'ans', q: v, key: res.key, memo: res.memo || '', pl: plink }); try { window.KMem && KMem.learn(label || v, res); } catch (e) {} done(); }); return; }
+    if (hit && (hit.src !== 'chart' || !kOK(res))) { var c0 = consult(res, false, true); c0.done.then(function () { c0.remove(); answerCard(res, hit.text, hit.src, true); linkPred(plink); logMsg({ t: 'ans', q: v, key: res.key, memo: res.memo || '', pl: plink }); try { window.KMem && KMem.learn(label || v, res); } catch (e) {} done(); }); return; }
     var cons = null;
-    aiAvailable().then(function (ok) { cons = consult(res, ok); return Promise.all([ok ? aiWord(res) : null, cons.done]); }).then(function (both) {
+    var own = false;
+    aiAvailable().then(function (ok) { own = ok; cons = consult(res, ok); return Promise.all([ok ? aiWord(res) : kOK(res) ? kWord(res) : null, cons.done]); }).then(function (both) {
       var t = both[0]; cons.remove();
-      var entry = t ? { text: t, src: 'ai' } : { text: null, src: 'chart' };
+      // not a question for a chart: one plain line, no reading
+      if (t && t.none) { kText(t.none, true, { kind: 'pred' }); logMsg({ t: 'k', s: t.none, ctx: { kind: 'pred' } }); return done(); }
+      var entry = t ? { text: t, src: own ? 'ai' : 'k' } : { text: null, src: 'chart' };
       O.remember(chart().pid, res.key, entry);
+      lastAns = { q: String(v).slice(0, 200), a: String(entry.text || res.text || '').slice(0, 600) };
       answerCard(res, entry.text, entry.src, true); linkPred(plink); logMsg({ t: 'ans', q: v, key: res.key, memo: res.memo || '', pl: plink }); try { window.KMem && KMem.learn(label || v, res); } catch (e) {} done();
       if (!(P.people || []).length && !P.askedPeople && LOG.filter(function (m) { return m.t === 'ans'; }).length >= 2 && !queue.length) { setTimeout(function () { if (busy || queue.length || thread.querySelector('.scene.sealed')) return; P.askedPeople = 1; persist(); var pq = 'Can I ask you something? Is there someone this is really about? A first name is enough, and it stays between us.'; kText(pq, true, { kind: 'pq' }); logMsg({ t: 'k', s: pq, ctx: { kind: 'pq' } }); resync({ kind: 'pq' }); toBottom(); }, 2200); }
     });
@@ -1691,7 +1746,7 @@
           code = code.replace(/\D/g, ''); meText(code.replace(/./g, '•')); logMsg({ t: 'me', s: '••••••' });
           fetch(API + '/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, code: code }) }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (v) {
             endCapture(); if (!v.ok || !v.j.token) return say2('That code didn’t match. Try again from the menu.');
-            localStorage.setItem('kismat.token', v.j.token); P.email = em; persist(); if (b) markKeep(b, 'Saved to ' + em);
+            localStorage.setItem('kismat.token', v.j.token); P.email = em; save('kismat.profile', P);   // not persist(): nothing is pushed until we know whose copy wins if (b) markKeep(b, 'Saved to ' + em);
             pullAccount(true).then(function (replaced) { if (!replaced) { pushAccount(); say2('Saved. Your chart, your people and your pages now live in your account, private to you.'); } });
           }).catch(function () { endCapture(); say2('I couldn’t check the code just now. Try again from the menu.'); });
         }, 'text');
@@ -1701,15 +1756,28 @@
     say.setAttribute('inputmode', 'email'); say.setAttribute('autocomplete', 'email');
   }
   var pushT = null;
-  function pushAccount() { var tok = localStorage.getItem('kismat.token'); if (!tok) return;
-    fetch(API + '/me', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ profile: { P: P, LOG: LOG.slice(-250), draws: load('kismat.draws', {}) }, updated: P.updated || Date.now() }) }).catch(function () {}); }
+  function pushAccount() { var tok = localStorage.getItem('kismat.token'); if (!tok) return Promise.resolve();
+    return fetch(API + '/me', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ profile: { P: P, LOG: LOG.slice(-250), draws: load('kismat.draws', {}) }, updated: P.updated || Date.now() }) }).catch(function () {}); }
+  // one phone, one person at a time: leaving takes everything about them off this phone (their account keeps its copy),
+  // so the next person never inherits a chart, a chat, a memory or a sign-in that is not theirs
+  function forgetDevice(keepToken) {
+    ['kismat.profile', 'kismat.thread', 'kismat.draws', 'kismat.reads', 'kismat.mem', 'kismat.swiped'].concat(keepToken ? [] : ['kismat.token']).forEach(function (k) { localStorage.removeItem(k); });
+    Object.keys(localStorage).forEach(function (k) { if (k.indexOf('prophexy.answers::') === 0) localStorage.removeItem(k); });
+    try { if (window.caches) caches.delete('kismat-profile'); } catch (e) {}
+  }
+  function leaveDevice() { clearTimeout(pushT); var go = function () { forgetDevice(false); location.reload(); };
+    var w = localStorage.getItem('kismat.token') ? Promise.all([pushAccount(), window.KMem && KMem.sync ? KMem.sync() : null]) : Promise.resolve();
+    Promise.race([w, new Promise(function (r) { setTimeout(r, 4000); })]).then(go, go); }
   function syncSoon() { if (!localStorage.getItem('kismat.token')) return; clearTimeout(pushT); pushT = setTimeout(pushAccount, 2500); }
   // returns true if this phone took the account's copy (and reloads)
   function pullAccount(fromSignIn) { var tok = localStorage.getItem('kismat.token'); if (!tok) return Promise.resolve(false);
     return fetch(API + '/me', { headers: { Authorization: 'Bearer ' + tok } }).then(function (r) { if (r.status === 401) { localStorage.removeItem('kismat.token'); return null; } return r.json(); }).then(function (j) {
       if (!j || !j.profile || !j.profile.P) return false;
       var remote = j.profile.P, newer = (remote.updated || 0) > (P.updated || 0) + 1000;
-      if ((fromSignIn && remote.dob && (!P.dob || newer)) || newer) { save('kismat.profile', Object.assign(remote, { email: P.email || remote.email })); if (j.profile.LOG) save('kismat.thread', j.profile.LOG); if (j.profile.draws) save('kismat.draws', j.profile.draws); location.reload(); return true; }
+      // signing in to an account that already holds someone else's chart: the account wins, and what this phone held is dropped
+      var other = fromSignIn && remote.dob && P.dob && pidOf(remote) !== pidOf(P);
+      if (other) forgetDevice(true);
+      if (other || (fromSignIn && remote.dob && (!P.dob || newer)) || newer) { save('kismat.profile', Object.assign(remote, { email: P.email || remote.email })); if (j.profile.LOG) save('kismat.thread', j.profile.LOG); if (j.profile.draws) save('kismat.draws', j.profile.draws); location.reload(); return true; }
       return false; }).catch(function () { return false; });
   }
 
@@ -1866,13 +1934,15 @@
     var on = !!P.notify && 'Notification' in window && Notification.permission === 'granted'; st('stNotify', on ? 'On' : 'Off', on);
     var Mx = me(), nl = Mx.top.length + Object.keys(Mx.people).length + (Mx.changes ? 1 : 0); st('stYou', Mx.qs ? Mx.qs + ' questions' : 'New', Mx.qs);
     var n = (P.people || []).length; st('stPeople', n ? n + (n === 1 ? ' person' : ' people') : 'No one yet', n);
-    st('stClaude', 'Off'); sbReady().then(function (sb) { if (sb) st('stClaude', 'On', true); }).catch(function () {});
+    st('stClaude', engine() === 'claude' && plHas() ? 'My Claude' : 'kismat, fast', engine() === 'claude' && plHas()); sbReady().then(function (sb) { if (sb && engine() === 'claude') st('stClaude', 'My Claude', true); }).catch(function () {});
   }
   $('brand').onclick = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('menu').addEventListener('click', function (e) {
     var mb = e.target && e.target.closest && e.target.closest('[data-m]'), m = mb && mb.dataset.m; if (!m) { if (e.target === $('menu')) $('menu').close(); return; }
     $('menu').close();
-    if (m === 'account') { $('menu').close(); return startAccount(null); }
+    if (m === 'account') { $('menu').close();
+      if (localStorage.getItem('kismat.token')) { if (confirm('Your readings are saved to ' + (P.email || 'your account') + '. Sign out on this phone? They stay in the account, and signing in again brings them back.')) leaveDevice(); return; }
+      return startAccount(null); }
     if (m === 'notify') { $('menu').close(); return enableNotifs(null); }
     if (m === 'install') {
       if (installEvt) { installEvt.prompt(); installEvt = null; $('menu').close(); return; }
@@ -1884,14 +1954,19 @@
     if (m === 'people') return startAddPerson();
     if (m === 'you') return ask('@you', 'Who am I, so far?');
     if (m === 'clear') { LOG = []; save('kismat.thread', LOG); location.reload(); return; }
-    if (m === 'reset') { if (!confirm('Start over? This forgets who you are on this device.')) return; localStorage.removeItem('kismat.profile'); localStorage.removeItem('kismat.thread'); location.reload(); return; }
+    if (m === 'reset') { var signed = !!localStorage.getItem('kismat.token');
+      if (!confirm(signed ? 'Start over? This signs you out and forgets you on this phone. Everything saved to ' + (P.email || 'your account') + ' stays there.' : 'Start over? This forgets who you are on this phone, and nothing was saved to an account.')) return;
+      leaveDevice(); return; }
     if (m === 'claude') {
+      // who writes the answers: kismat's own light model (default), or the person's own Claude through Phone Line
+      var useClaude = function (how) { localStorage.setItem('kismat.engine', 'claude'); kText('Answers are now written by your Claude' + (how ? ' ' + how : '') + '. Tap “Answers by” again to go back to kismat’s fast one.', true); toBottom(); };
       sbReady().then(function (sb) {
-        if (sb) { kText('Your Claude is already connected. New answers will be worded by it.', true); return; }
-        if (window.claude && window.claude.isRelay) return window.claude.request({ method: 'claude_connect', params: { models: ['claude-sonnet-5', 'claude-haiku-4-5'], reason: 'Word your kismat answers' } }).then(function () { kText('Connected. New answers will be worded by your Claude.', true); });
-        kText('Tell your Claude “call” and the number that appears at the bottom, then type the code it gives you.', true);
-        return plGet().then(function (l) { return l.connect(); }).then(function () { kText('Connected through Phone Line. New answers will be worded by your Claude.', true); toBottom(); })
-          .catch(function (er) { kText('That didn’t connect (' + String(er && er.message || er).slice(0, 80) + '). Answers still come from your chart.', true); });
+        if (engine() === 'claude' && (sb || plHas())) { localStorage.setItem('kismat.engine', 'light'); kText('Answers are now written by kismat: fast, and nothing to set up. Tap “Answers by” again to use your own Claude.', true); toBottom(); return; }
+        if (sb || plHas()) return useClaude(plHas() && !sb ? 'through Phone Line' : '');
+        if (window.claude && window.claude.isRelay) return window.claude.request({ method: 'claude_connect', params: { models: ['claude-sonnet-5', 'claude-haiku-4-5'], reason: 'Word your kismat answers' } }).then(function () { useClaude(''); });
+        kText('To use your own Claude: tell it “call” and the number that appears at the bottom, then type the code it gives you.', true);
+        return plGet().then(function (l) { return l.connect(); }).then(function () { useClaude('through Phone Line'); })
+          .catch(function (er) { kText('That didn’t connect (' + String(er && er.message || er).slice(0, 80) + '). Answers stay with kismat’s fast one.', true); });
       });
     }
   });
@@ -2234,7 +2309,7 @@
     html += '<section class="xa-card"><h2>People</h2>' + (pp.length ? rows(pp.slice(0, 6).map(function (p, i) { return [first(p.name), p.role || '', '@pair:' + i]; })) : '') + '<button type="button" class="xa-add" data-go="@addperson">Add someone</button></section>';
     var al = askedList();
     if (al.length) html += '<section class="xa-card"><h2>You asked</h2>' + rows(al) + '</section>';
-    html += '<section class="xa-card xa-set"><h2>Settings</h2>' + rows([['Save my readings', $('stAccount') ? $('stAccount').textContent : '', '#account'], ['Morning reading', $('stNotify') ? $('stNotify').textContent : '', '#notify'], ['Use my Claude', $('stClaude') ? $('stClaude').textContent : '', '#claude'], ['Home screen', 'Add', '#install'], ['Who is kismat', 'The story', '#story'], ['Clear chat', '', '#clear'], ['Start over', '', '#reset']]) + '</section>';
+    html += '<section class="xa-card xa-set"><h2>Settings</h2>' + rows([['Save my readings', $('stAccount') ? $('stAccount').textContent : '', '#account'], ['Morning reading', $('stNotify') ? $('stNotify').textContent : '', '#notify'], ['Answers by', $('stClaude') ? $('stClaude').textContent : '', '#claude'], ['Home screen', 'Add', '#install'], ['Who is kismat', 'The story', '#story'], ['Clear chat', '', '#clear'], ['Start over', '', '#reset']]) + '</section>';
     v.innerHTML = html;
   }
   function setTab(t) {

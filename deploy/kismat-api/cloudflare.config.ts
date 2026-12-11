@@ -1,4 +1,4 @@
-// api.kismat.chat: sign-in codes, profile sync and daily Web Push for kismat.
+// api.kismat.chat: sign-in codes, profile sync, daily Web Push and the answer model for kismat.
 import { bindings, defineConfig, triggers } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
@@ -10,6 +10,7 @@ export default defineConfig({
     entrypoint,
     domains: ["api.kismat.chat"],
     env: {
+      AI: bindings.ai({ dev: { remote: true } }),
       DB: bindings.d1({ name: "kismat-db", id: "9780ca10-4f30-40e5-9951-d5b91880ac93" }),
       EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["hello@kismat.chat"] }),
       VAPID_PRIVATE_JWK: bindings.secret(),
