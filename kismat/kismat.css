@@ -1446,3 +1446,20 @@ html:not(.night) .daysep span{background:#f4ecde}
 html,html:has(body){scroll-snap-type:none!important}
 .hero,.msg.scene,.frame{scroll-snap-align:none!important;scroll-snap-stop:normal!important}
 body:not(.tabs) .daysep{display:none}
+
+/* who kismat asked: one row per reader, tap to open their full reasoning */
+.qaT .ts-readers{margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.1)}
+.qaT .ts-readers .tr-h{margin:0 0 6px;font-size:14px;letter-spacing:0;color:rgba(244,241,234,.7)}
+.qaT .tr{border-bottom:1px solid rgba(255,255,255,.08)}
+.qaT .tr summary{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;min-height:56px;padding:10px 0;cursor:pointer;list-style:none;font-size:16px;line-height:1.3;color:#f4f1ea}
+.qaT .tr summary::-webkit-details-marker{display:none}
+.qaT .tr summary::after{content:"";grid-column:2;grid-row:1/3;width:9px;height:9px;border-right:2px solid rgba(244,241,234,.6);border-bottom:2px solid rgba(244,241,234,.6);transform:rotate(45deg);transition:transform .2s}
+.qaT .tr[open] summary::after{transform:rotate(-135deg)}
+.qaT .tr .tr-who{grid-column:1;color:rgba(244,241,234,.75)}
+.qaT .tr .tr-who b{color:#f4f1ea;font-weight:600}
+.qaT .tr .tr-find{grid-column:1;color:#e9c98a}
+.qaT .tr p{margin:0 0 10px;font-size:16px;line-height:1.5;color:#f4f1ea}
+.qaT .tr p:last-child{margin-bottom:16px}
+.qaT .ts-readers .tr-foot{margin:14px 0 0;font-size:14px;line-height:1.45;color:rgba(244,241,234,.6)}
+.qaT .ts-readers p,.qaT .ts-readers details{animation:none!important;opacity:1!important;transform:none!important}
+.qaT .tr summary::after{align-self:center;margin-right:4px}

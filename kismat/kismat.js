@@ -934,7 +934,7 @@
         // the answer first (why, then your move), the dates after it: the result is what they came for
         '<div class="ts-body"><ul class="ts-bites">' + bites.map(function (x) { return '<li' + (x[0] === 'Your move' ? ' class="mv"' : '') + '>' + (x[0] ? '<b>' + x[0] + '</b>' : '') + esc(x[1]) + '</li>'; }).join('') + '</ul>' +
         (rows.length ? '<dl class="ts-dates">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
-        (res.memo ? '<p class="ts-memo">' + esc(bite(res.memo, 80)) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + '</div>';
+        (res.memo ? '<p class="ts-memo">' + esc(bite(res.memo, 80)) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + readersHtml(res) + '</div>';
     } else {
     var split = false;
     var split = document.documentElement.classList.contains('night');   // at night the answer is always a story of pages; star writing only changes how the headline is drawn
@@ -998,7 +998,42 @@
   /* ================= working it out, in front of you: the real sky in 3D and each step as it is computed ================= */
   function tick(i) { var ac = audio(); if (!ac) return; var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'sine'; o.frequency.value = [523.25, 587.33, 659.25, 783.99, 880, 987.77, 1046.5][i % 7];
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.4); }
+  // kismat's readers: each one is one of the real readings behind an answer, with what it found and its full reasoning.
+  // They are kismat's characters, not people; nothing here is invented beyond their names.
+  function readers(res) {
+    var F = res.facts, V = F.V, tw = TOPIC_WORD[res.q.topic] || 'this', out = [], dm = function (d) { return d ? d.getDate() + ' ' + MONTHS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '') : ''; };
+    var RELW = { trine: 'in harmony with', sextile: 'friendly to', conj: 'right on', square: 'rubbing against', opp: 'opposite' };
+    if (V) out.push({ name: 'Vidya', role: 'Vedic astrologer', find: V.todayName + ', ' + V.taraName, sky: 'Moon', more: [
+      'Your birth star is ' + V.birthName + '.',
+      'The Moon is in the star ' + V.todayName + ' now. Counted from yours, that makes it ' + V.taraName + ': ' + V.taraIs + '.',
+      V.dasha ? 'You are in your ' + V.dasha.lord + ' period, a time of ' + V.dasha.is + '. Inside it, ' + V.dasha.sub + ' is running' + (V.dasha.subEnd ? ' until ' + dm(V.dasha.subEnd) : '') + ': ' + V.dasha.subIs + '.' : ''] });
+    if (F.pSign && F.planet !== 'Moon') out.push({ name: 'Noor', role: 'Western astrologer', find: F.planet + ' in ' + F.pSign, sky: F.planet, more: [
+      F.planet + ' is the planet I read for ' + tw + '.',
+      'It is in ' + F.pSign + ' now' + (RELW[F.rel] ? ', ' + RELW[F.rel] + ' your ' + F.sun + ' Sun.' : '. That is neutral to your ' + F.sun + ' Sun.'),
+      F.retro && F.retro.now ? F.planet + ' is moving backwards' + (F.retro.end ? ' until ' + dm(F.retro.end) : '') + ', which slows things.' : F.retro && F.retro.start ? F.planet + ' turns backwards on ' + dm(F.retro.start) + '. Move before then.' : '',
+      F.ingress ? 'It moves into ' + F.ingress.sign + ' on ' + dm(F.ingress.date) + (RELW[F.nextRel] ? ', ' + RELW[F.nextRel] + ' your Sun.' : '.') : '',
+      F.when ? 'The best window I found for you: ' + F.when.replace(/\.$/, '') + '.' : ''] });
+    out.push({ name: 'Ankit', role: 'Numerologist', find: F.focusYear + ' is ' + (/^[8]|^11/.test(String(F.fy)) ? 'an ' : 'a ') + F.fy + ' year for you', more: [
+      F.lifePath ? 'Your life path number is ' + F.lifePath + '.' : '',
+      'From your birth day and month, ' + F.focusYear + ' is ' + String(F.yearName || ('a ' + F.fy + ' year')).replace(/, $/, '') + '.',
+      'This month is a ' + F.pm + ' month for you.',
+      F.affYear > 0 ? 'That year number helps ' + tw + '.' : F.affYear < 0 ? 'That year number works against ' + tw + ', so it takes more effort.' : 'That year number is neutral for ' + tw + '.'] });
+    if (F.card) out.push({ name: 'Tara', role: 'Tarot reader', find: T.title(F.card), more: [
+      'I drew one card for your question: ' + T.title(F.card) + '.',
+      String(T.meaning(F.card)).replace(/\.?$/, '.'),
+      F.card.reversed ? 'It came out reversed, so what it shows is there but blocked.' : ''] });
+    out.forEach(function (r) { r.more = r.more.filter(Boolean); });
+    return out;
+  }
+  function readersHtml(res) {
+    var rs = readers(res); if (!rs.length) return '';
+    return '<div class="ts-readers"><p class="tr-h">Who I asked</p>' + rs.map(function (r) {
+      return '<details class="tr"><summary><span class="tr-who"><b>' + esc(r.name) + '</b> ' + esc(r.role) + '</span><span class="tr-find">' + esc(r.find) + '</span></summary>' + r.more.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</details>'; }).join('') +
+      '<p class="tr-foot">' + esc(rs.map(function (r) { return r.name; }).join(', ').replace(/, ([^,]+)$/, ' and $1')) + ' are kismat’s own readers, one for each way of reading you. The answer above is kismat putting them together in plain words.</p></div>';
+  }
   function stepsFor(res, ai) {
+    var rs = readers(res).map(function (r) { return ['Asking ' + r.name + ', ' + r.role.toLowerCase(), r.find, r.sky]; });
+    if (rs.length) return rs.concat([[ai ? 'Your Claude is putting it together' : 'Putting it together for you', '']]);
     var F = res.facts, V = F.V, out = [];
     if (F.pSign && F.planet !== 'Moon') out.push(['Finding ' + F.planet, 'in ' + F.pSign + ' tonight', F.planet]);
     if (V) out.push(['Your birth star', V.birthName]);
@@ -1011,7 +1046,7 @@
     return out;
   }
   function consult(res, ai, quick) {
-    var d = node('<figure class="pic plates"><img class="on" src="art/sky/sky.jpg?a=2" alt=""></figure><div class="body"><div class="card"><div class="big">Reading your sky</div><div class="steps"></div></div></div>', 'scene consult', null);
+    var d = node('<figure class="pic plates"><img class="on" src="art/sky/sky.jpg?a=2" alt=""></figure><div class="body"><div class="card"><div class="big">Asking my readers</div><div class="steps"></div></div></div>', 'scene consult', null);
     toBottom();
     var steps = stepsFor(res, ai), box = d.querySelector('.steps'), gap = quick ? 260 : 520, fig = d.querySelector('.pic');
     // the sky first, then the one planet that rules the question comes in and stays
