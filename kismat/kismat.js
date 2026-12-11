@@ -940,7 +940,7 @@
       var fold = function (cls, title, hint, inner) { return '<details class="tx ' + cls + '"><summary>' + title + (hint ? '<span>' + esc(hint) + '</span>' : '') + '</summary>' + inner + '</details>'; };
       // at a glance: when, and what each reader found, as tiles; tap one for the full reasoning. Nothing important hides behind a tap.
       var rds = readers(res), bestRow = rows.filter(function (x) { return /best/i.test(x[1]); })[0] || rows[1] || rows[0];
-      var tiles = [].concat(bestRow ? [{ k: 'when', tag: /best/i.test(bestRow[1]) ? 'Best time' : 'Next date', big: bestRow[0], sub: bestRow[1],
+      var tiles = [].concat(bestRow ? [{ k: 'when', tag: /best/i.test(bestRow[1]) ? 'Best time' : 'Next date', num: bestRow[0], big: bestRow[1], wide: 1,
         more: '<dl class="ts-dates">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' }] : [],
         rds.filter(function (r) { return r.tile; }).map(function (r) { return { k: r.name.toLowerCase(), tag: r.tile.tag, big: r.tile.big, sub: r.tile.sub, img: r.tile.img, round: r.tile.round, rev: r.tile.rev, num: r.tile.num,
           more: '<p class="gm-who"><b>' + esc(r.name) + '</b>, ' + esc(r.role.toLowerCase()) + '</p>' + r.more.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') }; }));
@@ -948,9 +948,9 @@
       html = '<h2 class="ts-say' + (big.length > 95 ? ' l3' : '') + '">' + strongD(big) + '</h2>' +
         '<div class="ts-card">' + (leadB ? '<p class="ts-lead"><b>In short</b>' + strongD(leadB[1]) + '</p>' : '') +
         (mvB ? '<p class="ts-mv"><b>Your move</b>' + esc(mvB[1]) + '</p>' : '') +
-        (tiles.length ? '<div class="gt-grid">' + tiles.map(function (t) { return '<button type="button" class="gt" data-k="' + t.k + '" aria-expanded="false">' +
-          (t.img ? '<img class="' + (t.round ? 'rd' : 'cd') + (t.rev ? ' rev' : '') + '" src="' + t.img + '" alt="" loading="lazy">' : t.num ? '<i class="gt-n">' + esc(t.num) + '</i>' : '') +
-          '<span class="gt-t"><small>' + esc(t.tag) + '</small><b>' + esc(t.big) + '</b>' + (t.sub ? '<em>' + esc(t.sub) + '</em>' : '') + '</span></button>'; }).join('') + '</div>' +
+        (tiles.length ? '<div class="gt-grid">' + tiles.map(function (t) { return '<button type="button" class="gt" data-k="' + t.k + '" aria-expanded="false"><small>' + esc(t.tag) + '</small>' +
+          (t.img ? '<img class="' + (t.round ? 'rd' : 'cd') + (t.rev ? ' rev' : '') + '" src="' + t.img + '" alt="" loading="lazy">' : t.num ? '<i class="gt-n' + (t.wide ? ' w' : '') + '">' + esc(t.num) + '</i>' : '') +
+          '<span class="gt-t"><b>' + esc(t.big) + '</b>' + (t.sub ? '<em>' + esc(t.sub) + '</em>' : '') + '</span></button>'; }).join('') + '</div>' +
           tiles.map(function (t) { return '<div class="gt-more" data-k="' + t.k + '" hidden>' + t.more + '</div>'; }).join('') +
           (rds.length ? '<p class="gt-foot">' + esc(names) + ' are kismat’s own readers. Tap one to see their reasoning.</p>' : '') : '') +
         fold('tx-why', 'Why', '', '<div class="ts-body">' + (restB.length ? '<ul class="ts-bites">' + restB.map(function (x) { return '<li>' + (x[0] ? '<b>' + x[0] + '</b>' : '') + strongD(x[1]) + '</li>'; }).join('') + '</ul>' : '') +
@@ -1044,7 +1044,7 @@
       F.card.reversed ? 'It came out reversed, so what it shows is there but blocked.' : ''] });
     // what each one found, short enough to read at a glance on the answer card
     out.forEach(function (r) { r.more = r.more.filter(Boolean);
-      if (r.name === 'Vidya') r.tile = { tag: 'Vidya · star today', big: cap(V.taraName), sub: 'Moon in ' + V.todayName };
+      if (r.name === 'Vidya') r.tile = { tag: 'Vidya · star today', big: cap(V.taraName), sub: 'Moon in ' + V.todayName, img: 'art/planets/moon.jpg', round: 1 };
       else if (r.name === 'Noor') r.tile = { tag: 'Noor · sky', big: F.planet + ' in ' + F.pSign, sub: RELW[F.rel] ? cap(RELW[F.rel]) + ' your Sun' : 'Neutral to your Sun', img: /^(Sun|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(F.planet) ? 'art/planets/' + F.planet.toLowerCase() + '.jpg' : '', round: 1 };
       else if (r.name === 'Ankit') r.tile = { tag: 'Ankit · ' + F.focusYear, num: F.fy, big: cap(String(F.yearName || '').split(', ')[1] || 'A ' + F.fy + ' year'), sub: 'Month ' + F.pm + ' now' };
       else if (r.name === 'Tara') r.tile = { tag: 'Tara · card', big: T.title(F.card), sub: F.card.reversed ? 'Reversed' : '', img: res.card && res.card.img || '', rev: F.card.reversed };

@@ -1537,3 +1537,12 @@ body.w3d .scene.consult .steps{align-items:flex-start;gap:6px;font-size:16px}
 .qaT .ts-lead{padding:12px 0 10px;font-size:16.5px;line-height:1.4}
 .qaT .ts-mv{margin-bottom:10px;padding:12px 14px;font-size:16.5px}
 .qaT .gt-grid{margin-bottom:10px}
+
+/* tiles read top to bottom: who, the picture or number, then what it means */
+.qaT .gt{flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-height:0;padding:10px 8px 12px;text-align:center}
+.qaT .gt>small{font-size:12.5px;line-height:1.2;color:rgba(244,241,234,.62)}
+.qaT .gt img.rd{width:52px;height:52px;margin:2px 0}
+.qaT .gt img.cd{width:40px;height:66px;margin:2px 0}
+.qaT .gt-n{width:auto;height:56px;display:grid;place-items:center;font-size:44px;line-height:1}
+.qaT .gt-n.w{font-size:26px;letter-spacing:-.02em}
+.qaT .gt-t{align-items:center;gap:2px}
