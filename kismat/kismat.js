@@ -932,7 +932,7 @@
       var rows = dateRows(F), skyName = F.planet === 'Moon' ? 'Moon' : F.planet, skySign = F.planet === 'Moon' ? F.moon : F.pSign;
       html = '<div class="tsky">' + trueSky(skyName, skySign, qText || big) + '<div class="ts-top">' + (qText ? '<p class="ts-q">' + esc(qText) + '</p>' : '') + '<h2 class="ts-big big' + (big.length > 95 ? ' l3' : big.length > 55 ? ' l2' : '') + '">' + esc(big) + '</h2></div></div>' +
         // the answer first (why, then your move), the dates after it: the result is what they came for
-        '<div class="ts-body"><ul class="ts-bites">' + bites.map(function (x) { return '<li' + (x[0] === 'Your move' ? ' class="mv"' : '') + '>' + (x[0] ? '<b>' + x[0] + '</b>' : '') + esc(x[1]) + '</li>'; }).join('') + '</ul>' +
+        '<div class="ts-body"><ul class="ts-bites">' + bites.map(function (x) { return '<li' + (x[0] === 'Your move' ? ' class="mv"' : '') + '>' + (x[0] ? '<b>' + x[0] + '</b>' : '') + esc(x[1]).replace(/\b(\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)(?: \d{4})?|(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4})\b/g, '<strong>$1</strong>') + '</li>'; }).join('') + '</ul>' +
         (rows.length ? '<dl class="ts-dates">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
         (res.memo ? '<p class="ts-memo">' + esc(bite(res.memo, 80)) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + readersHtml(res) + '</div>';
     } else {
@@ -1047,8 +1047,13 @@
   }
   function consult(res, ai, quick) {
     var d = node('<figure class="pic plates"><img class="on" src="art/sky/sky.jpg?a=2" alt=""></figure><div class="body"><div class="card"><div class="big">Asking my readers</div><div class="steps"></div></div></div>', 'scene consult', null);
-    toBottom();
     var steps = stepsFor(res, ai), box = d.querySelector('.steps'), gap = quick ? 260 : 520, fig = d.querySelector('.pic');
+    // every line is laid out from the start, so nothing moves or slides in as they appear, and the whole scene fits between the bar and the input
+    box.innerHTML = steps.map(function (st) { return '<p><b>' + esc(st[0]) + '</b>' + (st[1] ? ' <span>' + esc(st[1]) + '</span>' : '') + '</p>'; }).join('');
+    var lines = box.querySelectorAll('p');
+    if (TABS) { var cb = (document.querySelector('.top') || {}).offsetHeight || 64, cd = (document.querySelector('.dock') || {}).offsetHeight || 150, ct = ($('tabbar') || {}).offsetHeight || 0;
+      d.style.minHeight = Math.max(240, innerHeight - cb - cd - ct - 28) + 'px'; }
+    toBottom();
     // the sky first, then the one planet that rules the question comes in and stays
     var lord = res.facts.planet && /^(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(res.facts.planet) ? res.facts.planet : 'Moon', pre = new Image(); pre.src = 'art/sky/' + lord.toLowerCase() + '.jpg?a=2';
     var sky = { focus: function (name) { if (name !== lord) return; var src = 'art/sky/' + String(name).toLowerCase() + '.jpg?a=2', cur = fig.querySelector('img.on');
@@ -1060,8 +1065,7 @@
         setTimeout(function () {
           if (dead) return;
           var prev = box.querySelector('p.now'); if (prev) prev.classList.remove('now');
-          var p = document.createElement('p'); p.className = 'now'; p.innerHTML = '<b>' + esc(st[0]) + '</b>' + (st[1] ? ' <span>' + esc(st[1]) + '</span>' : '');
-          box.appendChild(p); requestAnimationFrame(function () { p.classList.add('on'); }); tick(i);
+          var p = lines[i]; p.classList.add('now'); p.classList.add('on'); tick(i);
           if (st[2] && sky) sky.focus(st[2]);
           if (i === steps.length - 1) setTimeout(ok, gap);
         }, 500 + i * gap);
@@ -2077,6 +2081,11 @@
   function dayName(k) { var t = tk(), y = tk(new Date(Date.now() - 864e5)); if (k === t) return 'Today'; if (k === y) return 'Yesterday';
     var d = new Date(k + 'T12:00'), same = d.getFullYear() === new Date().getFullYear();
     return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()] + ' ' + d.getDate() + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()] + (same ? '' : ' ' + d.getFullYear()); }
+  // while you read an older day, its name shows under the title; at Today it stays out of the way
+  (function () { var raf = 0, br = $('brand'); if (!br) return;
+    addEventListener('scroll', function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; var at = '', seps = thread.querySelectorAll('.daysep');
+      for (var i = 0; i < seps.length; i++) { if (seps[i].getBoundingClientRect().top <= 90) at = seps[i].textContent; else break; }
+      if (at && at !== 'Today' && TABS && !HOME) br.dataset.day = at; else delete br.dataset.day; }); }, { passive: true }); })();
   function daySep(k) { var e = document.createElement('div'); e.className = 'daysep'; e.dataset.day = k; e.innerHTML = '<span>' + dayName(k) + '</span>'; return e; }
   if (window.MutationObserver) new MutationObserver(function (list) {
     if (replaying) return; var t = tk(); if (shownDay === t) return;
