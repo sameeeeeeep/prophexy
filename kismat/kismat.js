@@ -937,15 +937,24 @@
       var strongD = function (t) { return esc(t).replace(/\b(\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)(?: \d{4})?|(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4})\b/g, '<strong>$1</strong>'); };
       var mvB = bites.filter(function (x) { return x[0] === 'Your move'; })[0], restB = bites.filter(function (x) { return x[0] !== 'Your move'; });
       var leadB = restB.filter(function (x) { return !x[0] || x[0] === 'Why'; })[0] || restB[0]; restB = restB.filter(function (x) { return x !== leadB; });
-      var rdH = readersHtml(res), rdN = rdH ? readers(res).map(function (r) { return r.name; }).join(', ') : '';
       var fold = function (cls, title, hint, inner) { return '<details class="tx ' + cls + '"><summary>' + title + (hint ? '<span>' + esc(hint) + '</span>' : '') + '</summary>' + inner + '</details>'; };
+      // at a glance: when, and what each reader found, as tiles; tap one for the full reasoning. Nothing important hides behind a tap.
+      var rds = readers(res), bestRow = rows.filter(function (x) { return /best/i.test(x[1]); })[0] || rows[1] || rows[0];
+      var tiles = [].concat(bestRow ? [{ k: 'when', tag: /best/i.test(bestRow[1]) ? 'Best time' : 'Next date', big: bestRow[0], sub: bestRow[1],
+        more: '<dl class="ts-dates">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' }] : [],
+        rds.filter(function (r) { return r.tile; }).map(function (r) { return { k: r.name.toLowerCase(), tag: r.tile.tag, big: r.tile.big, sub: r.tile.sub, img: r.tile.img, round: r.tile.round, rev: r.tile.rev, num: r.tile.num,
+          more: '<p class="gm-who"><b>' + esc(r.name) + '</b>, ' + esc(r.role.toLowerCase()) + '</p>' + r.more.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') }; }));
+      var names = rds.map(function (r) { return r.name; }).join(', ').replace(/, ([^,]+)$/, ' and $1');
       html = '<h2 class="ts-say' + (big.length > 95 ? ' l3' : '') + '">' + strongD(big) + '</h2>' +
-        '<div class="ts-card">' + (leadB ? '<p class="ts-lead">' + strongD(leadB[1]) + '</p>' : '') +
+        '<div class="ts-card">' + (leadB ? '<p class="ts-lead"><b>In short</b>' + strongD(leadB[1]) + '</p>' : '') +
         (mvB ? '<p class="ts-mv"><b>Your move</b>' + esc(mvB[1]) + '</p>' : '') +
+        (tiles.length ? '<div class="gt-grid">' + tiles.map(function (t) { return '<button type="button" class="gt" data-k="' + t.k + '" aria-expanded="false">' +
+          (t.img ? '<img class="' + (t.round ? 'rd' : 'cd') + (t.rev ? ' rev' : '') + '" src="' + t.img + '" alt="" loading="lazy">' : t.num ? '<i class="gt-n">' + esc(t.num) + '</i>' : '') +
+          '<span class="gt-t"><small>' + esc(t.tag) + '</small><b>' + esc(t.big) + '</b>' + (t.sub ? '<em>' + esc(t.sub) + '</em>' : '') + '</span></button>'; }).join('') + '</div>' +
+          tiles.map(function (t) { return '<div class="gt-more" data-k="' + t.k + '" hidden>' + t.more + '</div>'; }).join('') +
+          (rds.length ? '<p class="gt-foot">' + esc(names) + ' are kismat’s own readers. Tap one to see their reasoning.</p>' : '') : '') +
         fold('tx-why', 'Why', '', '<div class="ts-body">' + (restB.length ? '<ul class="ts-bites">' + restB.map(function (x) { return '<li>' + (x[0] ? '<b>' + x[0] + '</b>' : '') + strongD(x[1]) + '</li>'; }).join('') + '</ul>' : '') +
-          (res.memo ? '<p class="ts-memo">' + esc(bite(res.memo, 80)) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + '</div>') +
-        (rows.length ? fold('tx-dates', 'Dates', rows.length > 1 ? rows[rows.length - 1][0] : '', '<dl class="ts-dates">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>') : '') +
-        (rdH ? fold('tx-who', 'Who I asked', rdN, rdH) : '') + '</div>';
+          (res.memo ? '<p class="ts-memo">' + esc(bite(res.memo, 80)) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + '</div>') + '</div>';
     } else {
     var split = false;
     var split = document.documentElement.classList.contains('night');   // at night the answer is always a story of pages; star writing only changes how the headline is drawn
@@ -1033,9 +1042,21 @@
       'I drew one card for your question: ' + T.title(F.card) + '.',
       String(T.meaning(F.card)).replace(/\.?$/, '.'),
       F.card.reversed ? 'It came out reversed, so what it shows is there but blocked.' : ''] });
-    out.forEach(function (r) { r.more = r.more.filter(Boolean); });
+    // what each one found, short enough to read at a glance on the answer card
+    out.forEach(function (r) { r.more = r.more.filter(Boolean);
+      if (r.name === 'Vidya') r.tile = { tag: 'Vidya · star today', big: cap(V.taraName), sub: 'Moon in ' + V.todayName };
+      else if (r.name === 'Noor') r.tile = { tag: 'Noor · sky', big: F.planet + ' in ' + F.pSign, sub: RELW[F.rel] ? cap(RELW[F.rel]) + ' your Sun' : 'Neutral to your Sun', img: /^(Sun|Mercury|Venus|Mars|Jupiter|Saturn)$/.test(F.planet) ? 'art/planets/' + F.planet.toLowerCase() + '.jpg' : '', round: 1 };
+      else if (r.name === 'Ankit') r.tile = { tag: 'Ankit · ' + F.focusYear, num: F.fy, big: cap(String(F.yearName || '').split(', ')[1] || 'A ' + F.fy + ' year'), sub: 'Month ' + F.pm + ' now' };
+      else if (r.name === 'Tara') r.tile = { tag: 'Tara · card', big: T.title(F.card), sub: F.card.reversed ? 'Reversed' : '', img: res.card && res.card.img || '', rev: F.card.reversed };
+    });
     return out;
   }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.gt'); if (!b) return; var card = b.closest('.ts-card'); if (!card) return;
+    var was = b.classList.contains('on'); [].forEach.call(card.querySelectorAll('.gt'), function (x) { x.classList.remove('on'); x.setAttribute('aria-expanded', 'false'); });
+    [].forEach.call(card.querySelectorAll('.gt-more'), function (x) { x.hidden = true; });
+    if (was) return; b.classList.add('on'); b.setAttribute('aria-expanded', 'true'); var m = card.querySelector('.gt-more[data-k="' + b.dataset.k + '"]'); if (m) { m.hidden = false;
+      var dockTop = (document.querySelector('.dock') || { getBoundingClientRect: function () { return { top: innerHeight }; } }).getBoundingClientRect().top, over = m.getBoundingClientRect().bottom - dockTop + 12;
+      if (over > 0) { PIN = false; scrollBy({ top: Math.min(over, b.getBoundingClientRect().top - 90), behavior: 'smooth' }); } } });
   function readersHtml(res) {
     var rs = readers(res); if (!rs.length) return '';
     return '<div class="ts-readers"><p class="tr-h">Who I asked</p>' + rs.map(function (r) {

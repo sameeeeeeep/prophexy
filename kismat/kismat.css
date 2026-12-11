@@ -1509,3 +1509,31 @@ body.w3d .scene.consult{min-height:0!important;justify-content:flex-start!import
 body.w3d .scene.consult .card{text-align:left}
 body.w3d .scene.consult .big{font-size:clamp(20px,5.4vw,24px);font-weight:400;letter-spacing:-.02em}
 body.w3d .scene.consult .steps{align-items:flex-start;gap:6px;font-size:16px}
+
+/* ===== answer card at a glance: summary, move, and fact tiles ===== */
+.qaT .ts-lead b{display:block;margin-bottom:3px;font-size:14px;font-weight:600;color:rgba(244,241,234,.62)}
+.qaT .gt-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 -6px 12px}
+.qaT .gt{display:flex;align-items:center;gap:10px;min-height:76px;padding:10px 12px;border:0;border-radius:14px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:#f4f1ea;text-align:left;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.qaT .gt.on{box-shadow:inset 0 0 0 1.5px #e9c98a;background:rgba(242,196,107,.1)}
+.qaT .gt img.rd{flex:none;width:38px;height:38px;border-radius:50%;object-fit:cover}
+.qaT .gt img.cd{flex:none;width:34px;height:56px;border-radius:5px;object-fit:cover}
+.qaT .gt img.rev{transform:rotate(180deg)}
+.qaT .gt-n{flex:none;width:38px;font:600 34px/1 Outfit,system-ui,sans-serif;font-style:normal;text-align:center;color:#e9c98a}
+.qaT .gt-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.qaT .gt-t small{font-size:12.5px;line-height:1.2;color:rgba(244,241,234,.62)}
+.qaT .gt-t b{font-size:16px;font-weight:600;line-height:1.2;text-wrap:balance}
+.qaT .gt-t em{font-style:normal;font-size:13.5px;line-height:1.25;color:rgba(244,241,234,.72)}
+.qaT .gt-grid .gt:last-child:nth-child(odd){grid-column:1/-1}
+.qaT .gt-more{margin:0 0 12px;padding:14px 14px 4px;border-radius:14px;background:rgba(255,255,255,.05)}
+.qaT .gt-more p{margin:0 0 10px;font:400 16px/1.5 Outfit,system-ui,sans-serif;color:#f4f1ea}
+.qaT .gt-more .gm-who{color:rgba(244,241,234,.7)}.qaT .gt-more .gm-who b{color:#f4f1ea}
+.qaT .gt-more .ts-dates{margin:0 0 10px!important;padding:0!important;border:0!important}
+.qaT .gt-foot{margin:0 0 12px;font:400 13.5px/1.4 Outfit,system-ui,sans-serif;color:rgba(244,241,234,.6)}
+.qaT .gt,.qaT .gt *,.qaT .gt-more,.qaT .gt-more *,.qaT .gt-foot{animation:none!important;opacity:1}
+
+.qaT .gt{min-height:62px;padding:8px 10px;gap:9px}
+.qaT .gt img.rd{width:32px;height:32px}.qaT .gt-n{width:30px;font-size:30px}
+.qaT .gt-t b{font-size:15.5px}
+.qaT .ts-lead{padding:12px 0 10px;font-size:16.5px;line-height:1.4}
+.qaT .ts-mv{margin-bottom:10px;padding:12px 14px;font-size:16.5px}
+.qaT .gt-grid{margin-bottom:10px}
