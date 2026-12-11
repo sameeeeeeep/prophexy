@@ -260,7 +260,7 @@
     var yEnd = new Date(y, 11, 31, 23, 59), daysLeft = Math.max(0, Math.ceil((yEnd - now) / 864e5));
     var lateYear = m >= 10; // November, December: the year that matters is the one starting
     var py = yearNum(dob, y), pyNext = yearNum(dob, y + 1), pm = monthNum(dob, y, m);
-    var focusYear = rq.scope === 'nextyear' || (lateYear && rq.scope !== 'day' && rq.scope !== 'week' && rq.scope !== 'month') ? y + 1 : y;
+    var focusYear = rq.scope === 'nextyear' || (lateYear && rq.scope !== 'day' && rq.scope !== 'week' && rq.scope !== 'month' && rq.scope !== 'year') ? y + 1 : y;   // "this year" always means this year
     var fy = yearNum(dob, focusYear);
     var sunIdx = SIGNS.indexOf(ctx.sun); if (sunIdx < 0) sunIdx = 0;
     var planet = PLANET_FOR[rq.topic] || 'Jupiter';
@@ -298,6 +298,7 @@
     }
     if (F.V && (rq.scope === 'day' || rq.topic === 'today')) F.score = F.V.taraScore * 2 + F.affMonth * 0.5 + (F.waxing ? 0.5 : 0) + (F.cardLean || 0);
     F.yearName = aYear(fy) + ', ' + (YEAR_IS[fy] || ''); // kept for the AI brief
+    F.yearPhase = PHASE_WORD[PHASE[fy] || 2];   // the same year, in the words the answer uses
     return F;
   }
 
@@ -618,12 +619,12 @@
   var PHASE = { 1: 1, 4: 2, 8: 2, 22: 2, 2: 3, 6: 3, 11: 3, 3: 4, 5: 4, 7: 5, 9: 5 };
   var PHASE_WORD = { 1: 'a year of fresh starts', 2: 'a year of building and steady work', 3: 'a year of partnership and home', 4: 'a year of change and movement', 5: 'a year of endings and clearing out' };
   function hosted(res, q) {
-    var F = res.facts, rq = res.q, el = ELEMENT[F.sun] || 'e', ph = PHASE[F.py] || 2;
+    var F = res.facts, rq = res.q, el = ELEMENT[F.sun] || 'e', ph = PHASE[F.fy] || 2, thisY = F.focusYear === F.now.getFullYear();   // the year the answer is about, the same one the verdict was scored on
     var lean = F.score >= 1.5 ? 'y' : F.score >= -0.5 ? 'm' : 'n';
     var yn = rq.kind === 'yesno' || rq.kind === 'should';
     var verdict = yn ? (lean === 'y' ? 'Yes.' : lean === 'm' ? 'Not settled: it depends on one thing they do.' : 'No, not as things stand.')
       : (lean === 'y' ? 'The chart favours this.' : lean === 'm' ? 'Mixed: their own effort decides it.' : 'The chart is against this for now.');
-    var facts = ['Sun in ' + F.sun + ' (' + EL_WORD[el] + ').', 'They are in ' + PHASE_WORD[ph] + '.', F.lifePath ? 'Life path ' + F.lifePath + '.' : '',
+    var facts = ['Sun in ' + F.sun + ' (' + EL_WORD[el] + ').', (thisY ? 'This year is ' : F.focusYear + ' is ') + PHASE_WORD[ph] + ' for them (a ' + F.fy + ' year in numerology).', F.lifePath ? 'Life path ' + F.lifePath + '.' : '',
       F.person ? 'The person this is about: ' + nm(F.person) + (F.person.role ? ', their ' + String(F.person.role).toLowerCase() : '') + '.' : '']
       .concat((res.paras || []).filter(function (x) { return x !== res.seen; })).filter(Boolean).join(' ').replace(/\s+/g, ' ');
     return { q: String(q || res.asked || '').slice(0, 300), lean: lean, el: el, phase: ph, verdict: verdict, timing: (F.when || '').slice(0, 160), facts: facts.slice(0, 800), topic: rq.topic };

@@ -1015,7 +1015,7 @@
       F.when ? 'The best window I found for you: ' + F.when.replace(/\.$/, '') + '.' : ''] });
     out.push({ name: 'Ankit', role: 'Numerologist', find: F.focusYear + ' is ' + (/^[8]|^11/.test(String(F.fy)) ? 'an ' : 'a ') + F.fy + ' year for you', more: [
       F.lifePath ? 'Your life path number is ' + F.lifePath + '.' : '',
-      'From your birth day and month, ' + F.focusYear + ' is ' + String(F.yearName || ('a ' + F.fy + ' year')).replace(/, $/, '') + '.',
+      'From your birth day and month, ' + F.focusYear + ' is ' + String(F.yearName || ('a ' + F.fy + ' year')).replace(/, $/, '') + (F.yearPhase ? ': ' + F.yearPhase : '') + '.',
       'This month is a ' + F.pm + ' month for you.',
       F.affYear > 0 ? 'That year number helps ' + tw + '.' : F.affYear < 0 ? 'That year number works against ' + tw + ', so it takes more effort.' : 'That year number is neutral for ' + tw + '.'] });
     if (F.card) out.push({ name: 'Tara', role: 'Tarot reader', find: T.title(F.card), more: [
