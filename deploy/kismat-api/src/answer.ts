@@ -22,6 +22,9 @@ const SYS = `You are kismat, a plain-spoken astrologer answering one person's qu
 Rules:
 - Answer the exact question they asked, in the first sentence, about the person or thing they asked about. If it asks for a choice, a name, a number, a place, a kind of person or a day, give one.
 - The VERDICT and TIMING are already decided from their chart. Never change them, contradict them or soften them.
+- Do not inflate them either. A yes means the chart favours it, never that it is certain. Never repeat the asker's big words back as a promise (super successful, massive wealth, rich, famous, soulmate, perfect, forever). Say what the chart favours in plain words a person could check later: work that gets noticed and paid, more money coming in than going out, a move that goes through. Keep the asker's own subject (marriage stays marriage, a job stays a job); drop only the exaggeration.
+- The first sentence is read alone as a headline: under 14 words, naming the thing they asked about (never just "it"), the answer plus the one thing it rests on or the time it points to. If TIMING is a month or a date, the answer is strongest around then; never say the whole thing arrives on one day. In the first sentence give the month and year only, not the day of the month.
+- The second sentence is the reason, in words someone who knows no astrology would follow. Name at most one planet or sign and say what it does for this exact question. Never a bare phrase such as "your Jupiter in Leo supports your Libra Sun".
 - Start from the CLOSEST ANSWER. Keep its point, its reason and its "Do this" advice. Change only what is needed to fit this person's exact question, and add one chart fact or the timing. Do not add claims it does not make.
 - If TIMING is given, state it once, plainly.
 - Use at most two CHART FACTS, each with what it means in plain words. Use a date only if it is in TIMING or the facts.
@@ -105,7 +108,7 @@ export async function answer(env: AnswerEnv, b: any, netKey: string, day: string
   const guard = UNKNOWABLE.filter((g) => g[0].test(q + " " + (back && prev ? prev.q : "")));
 
   // the same question from the same chart gets the same words, on any device: kept for the month it was written in
-  const hb = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([q.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), lean, el, phase, verdict, timing, facts, day.slice(0, 7), prev, cards]))));
+  const hb = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(["v5", q.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), lean, el, phase, verdict, timing, facts, day.slice(0, 7), prev, cards]))));
   const h = Array.from(hb.slice(0, 16), (x) => x.toString(16).padStart(2, "0")).join("");
   const kept = await env.DB.prepare("SELECT t, intent, sim FROM answers WHERE h = ?").bind(h).first<{ t: string; intent: string | null; sim: number }>();
   if (kept) return { text: kept.t, intent: kept.intent, sim: kept.sim };
@@ -141,7 +144,7 @@ export async function answer(env: AnswerEnv, b: any, netKey: string, day: string
   }
   const user = (prev ? "EARLIER QUESTION: " + prev.q + "\nEARLIER ANSWER: " + prev.a + "\n" : "") + "QUESTION: " + q + (guard.length ? "\nIMPORTANT: the chart cannot show " + guard.map((g) => g[1]).join(" Nor ") + " Say in half a sentence that the chart does not show that, then answer what it does show." : "") +
     "\nVERDICT: " + (guard.length ? "not something the chart can rule on; speak about their own state and what to do" : verdict || (lean === "y" ? "favourable" : lean === "n" ? "not now" : "mixed, it depends on their own move")) +
-    (timing && !guard.length ? "\nTIMING: " + timing : "") + "\nCHART FACTS: " + facts +
+    (timing && !guard.length ? "\nTIMING: " + timing : "") + "\nTODAY: " + day + "\nCHART FACTS: " + facts +
     (cards.length ? "\nTHE CARDS (this is a tarot reading; the person chose these, in this order):\n" + cards.map((c: { at: string; name: string; means: string }) => "- " + c.at + ": " + c.name + ". " + c.means).join("\n") +
       "\nFOR THIS READING: answer from the cards first. Sentence one answers the question with the VERDICT, in plain words. Then say what the cards show about this exact question: name the first two cards once each and tie each to the question, never a general meaning. One short sentence may use a chart fact or what is noted about them. The last sentence, starting 'Do this:', comes from the third card. The CLOSEST ANSWER is background only." : "") +
     "\nCLOSEST ANSWER: " + (base || "none close. Answer from the verdict and the facts alone, and answer exactly what was asked.");
@@ -152,6 +155,11 @@ export async function answer(env: AnswerEnv, b: any, netKey: string, day: string
   };
   let text = await say(MODEL, { chat_template_kwargs: { enable_thinking: false } });
   if (text.length < 30) text = await say(SPARE, {});
+  // a month or a year the model made up (one that is not in the timing, the facts, the bank answer or the question) is taken out, with the word that led into it
+  const allow = (timing + " " + facts + " " + base + " " + q + " " + (prev ? prev.a : "") + " " + day.slice(0, 4)).toLowerCase();
+  text = text.replace(/\s+(?:by|before|after|around|in|until|till|from|on|during|since)\s+(?:the (?:end|start|middle) of\s+)?(?:\d{1,2}\s+)?(january|february|march|april|may|june|july|august|september|october|november|december)(?:\s+(\d{4}))?(?![a-z])/gi,
+    (m: string, mon: string, yr?: string) => (allow.includes(mon.toLowerCase()) && (!yr || allow.includes(yr)) ? m : ""));
+  text = text.replace(/\s+(?:by|before|after|around|in|until|till|from|during|since)\s+(20\d{2})\b/g, (m: string, yr: string) => (allow.includes(yr) ? m : ""));
   // an answer that still states the unknowable is not shown: the written bank answer goes out instead, or nothing
   if (guard.some((g) => g[2].test(text))) {
     if (base) return { text: base, intent: hit.intent, sim: Math.round(hit.sim * 1000) / 1000 };

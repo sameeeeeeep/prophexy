@@ -943,7 +943,7 @@
       var leadB = restB.filter(function (x) { return !x[0] || x[0] === 'Why'; })[0] || restB[0]; restB = restB.filter(function (x) { return x !== leadB; });
       var fold = function (cls, title, hint, inner) { return '<details class="tx ' + cls + '"><summary>' + title + (hint ? '<span>' + esc(hint) + '</span>' : '') + '</summary>' + inner + '</details>'; };
       // at a glance: when, and what each reader found, as tiles; tap one for the full reasoning. Nothing important hides behind a tap.
-      var rds = readers(res), bestRow = rows.filter(function (x) { return /best/i.test(x[1]); })[0] || rows[1] || rows[0];
+      var rds = readers(res), bestRow = rows.filter(function (x) { return /best/i.test(x[1]); })[0] || (whenish ? rows[1] || rows[0] : null);
       var tiles = [].concat(bestRow ? [{ k: 'when', tag: /best/i.test(bestRow[1]) ? 'Best time' : 'Next date', num: bestRow[0], big: bestRow[1], wide: 1,
         more: '<dl class="ts-dates">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' }] : [],
         rds.filter(function (r) { return r.tile; }).map(function (r) { return { k: r.name.toLowerCase(), tag: r.tile.tag, big: r.tile.big, sub: r.tile.sub, img: r.tile.img, round: r.tile.round, rev: r.tile.rev, num: r.tile.num,
@@ -955,7 +955,7 @@
       var rMore = function (t) { return '<div class="gt-more" data-k="' + t.k + '" hidden>' + t.more + '</div>'; };
       html = '<h2 class="ts-say' + (big.length > 95 ? ' l3' : '') + '">' + strongD(big) + '</h2>' +
         '<div class="ts-card bt">' +
-        (leadB || whenT ? '<div class="bc bc-lead">' + (leadB ? '<p class="ts-lead"><b>In short</b>' + strongD(leadB[1]) + '</p>' : '') +
+        (leadB || whenT ? '<div class="bc bc-lead">' + (leadB ? '<p class="ts-lead"><b>Why</b>' + strongD(leadB[1]) + '</p>' : '') +
           (whenT ? '<button type="button" class="gt bw" data-k="when" aria-expanded="false"><small>' + esc(whenT.tag) + '</small><i>' + esc(whenT.num) + '</i><em>' + esc(whenT.big) + '</em></button>' : '') + '</div>' + (whenT ? rMore(whenT) : '') : '') +
         (mvB ? '<p class="ts-mv bc"><b>Your move</b>' + esc(mvB[1]) + '</p>' : '') +
         (rdT.length ? '<div class="bc bc-rd"><b class="bc-h">Who I asked</b>' + rdT.map(function (t) { var w = String(t.tag).split(' · ');

@@ -491,7 +491,7 @@
     var bucket = rq.scope === 'day' || rq.kind === 'day' || rq.topic === 'today' ? ctx.day : rq.scope === 'week' ? ctx.day.slice(0, 8) + Math.ceil(now.getDate() / 7) : ctx.day.slice(0, 7);
     rq.norm = n; rq.bucket = bucket;
     // life questions are re-read each month, because the sky they quote moves; within a month they stay identical
-    var key = fnv((/\b(avoid|stay away|steer clear|careful|watch out|not do|shouldn'?t i?)\b/.test(n) ? 'v7a|' : 'v6|') + ctx.pid + '|' + n + '|' + bucket + '|' + (ctx.tob || '')).toString(36);
+    var key = fnv((/\b(avoid|stay away|steer clear|careful|watch out|not do|shouldn'?t i?)\b/.test(n) ? 'v11a|' : 'v11|') + ctx.pid + '|' + n + '|' + bucket + '|' + (ctx.tob || '')).toString(36);
     var r = rng(fnv(key + '|' + ctx.dob));
     var F = facts(ctx, rq, r), V = F.V, tw = TOPIC_WORD[rq.topic] || 'this';
     var KV = (typeof window !== 'undefined' ? window : globalThis).KVOICE, rv = rng(fnv(key + '|voice'));
@@ -665,18 +665,18 @@
 
   // where today's Moon sits counted from your own sign: the part of your life the day lights up. Different for each sign.
   var HOUSE = [null,
-    { on: 'you', 'do': 'do the one thing you want for yourself', avoid: 'saying yes just to be liked', night: 'the evening is yours; you are noticed more than usual' },
-    { on: 'money and food', 'do': 'look at what you earned and spent this week', avoid: 'buying something to feel better', night: 'money and a good meal are on your mind' },
-    { on: 'messages and short trips', 'do': 'send the message you have been drafting', avoid: 'passing on gossip', night: 'your phone stays busy and small errands pile up' },
-    { on: 'home and rest', 'do': 'fix one thing at home', avoid: 'bringing work home', night: 'you want to be home early, and you should be' },
-    { on: 'love and play', 'do': 'make time for what you enjoy', avoid: 'betting on a hunch', night: 'you feel playful and a little romantic' },
-    { on: 'daily work and health', 'do': 'clear the task you have been dodging', avoid: 'skipping meals or sleep', night: 'your body asks for an early night' },
-    { on: 'partners', 'do': 'ask the other person what they want', avoid: 'deciding alone for two people', night: 'one person takes up most of your evening' },
-    { on: 'shared money and secrets', 'do': 'check a bill, a loan or a password', avoid: 'lending money or sharing a secret', night: 'you feel more than you show' },
-    { on: 'luck and learning', 'do': 'say yes to the plan that takes you somewhere new', avoid: 'arguing about beliefs', night: 'you feel lucky and restless; plan a trip' },
-    { on: 'career', 'do': 'show your work to the person who decides', avoid: 'cutting corners where it shows', night: 'work follows you home, and it is worth it' },
-    { on: 'friends and gains', 'do': 'ask a friend for the favour', avoid: 'cancelling on people', night: 'friends pull you out, or into a long chat' },
-    { on: 'rest and letting go', 'do': 'finish early and switch off', avoid: 'overspending and late nights', night: 'you need quiet and a long sleep' }];
+    { on: 'you', 'do': 'do the one thing you want for yourself', avoid: 'saying yes just to be liked', night: 'the evening is yours; you are noticed more than usual', night2: 'people still look to you tonight; say what you want plainly', do2: 'ask for what you want in plain words', avoid2: 'putting yourself last again' },
+    { on: 'money and food', 'do': 'look at what you earned and spent this week', avoid: 'buying something to feel better', night: 'money and a good meal are on your mind', night2: 'you want comfort tonight: good food, your own bed, nothing new', do2: 'cook or eat one proper meal', avoid2: 'lending what you cannot spare' },
+    { on: 'messages and short trips', 'do': 'send the message you have been drafting', avoid: 'passing on gossip', night: 'your phone stays busy and small errands pile up', night2: 'a conversation runs longer than you planned tonight', do2: 'make the short call you keep putting off', avoid2: 'replying to everything at once' },
+    { on: 'home and rest', 'do': 'fix one thing at home', avoid: 'bringing work home', night: 'you want to be home early, and you should be', night2: 'family or the house takes your evening; let it', do2: 'call home or sit with family for a while', avoid2: 'staying out late' },
+    { on: 'love and play', 'do': 'make time for what you enjoy', avoid: 'betting on a hunch', night: 'you feel playful and a little romantic', night2: 'you want fun more than rest tonight; make a small plan', do2: 'tell someone you like them, or show it', avoid2: 'showing off' },
+    { on: 'daily work and health', 'do': 'clear the task you have been dodging', avoid: 'skipping meals or sleep', night: 'your body asks for an early night', night2: 'small chores nag at you tonight; do one and stop', do2: 'tidy your desk or your list before you start', avoid2: 'taking on other people’s chores' },
+    { on: 'partners', 'do': 'ask the other person what they want', avoid: 'deciding alone for two people', night: 'one person takes up most of your evening', night2: 'someone wants your full attention tonight; give it for an hour', do2: 'meet them halfway on one small thing', avoid2: 'keeping score' },
+    { on: 'shared money and secrets', 'do': 'check a bill, a loan or a password', avoid: 'lending money or sharing a secret', night: 'you feel more than you show', night2: 'something private sits on your mind tonight; you do not have to share it yet', do2: 'settle one thing you owe', avoid2: 'digging into someone else’s business' },
+    { on: 'luck and learning', 'do': 'say yes to the plan that takes you somewhere new', avoid: 'arguing about beliefs', night: 'you feel lucky and restless; plan a trip', night2: 'your mind is far from home tonight; read, watch or plan something big', do2: 'learn one thing from someone who knows more', avoid2: 'promising more than you can do' },
+    { on: 'career', 'do': 'show your work to the person who decides', avoid: 'cutting corners where it shows', night: 'work follows you home, and it is worth it', night2: 'you think about where your work is going tonight; write down one next step', do2: 'finish the piece of work people will see', avoid2: 'arguing with the boss' },
+    { on: 'friends and gains', 'do': 'ask a friend for the favour', avoid: 'cancelling on people', night: 'friends pull you out, or into a long chat', night2: 'a group plan or an old friend comes up tonight; say yes', do2: 'reach out to a friend you have not spoken to in a while', avoid2: 'going along with the group against your own sense' },
+    { on: 'rest and letting go', 'do': 'finish early and switch off', avoid: 'overspending and late nights', night: 'you need quiet and a long sleep', night2: 'you are slower than usual tonight; cancel one thing', do2: 'spend an hour alone with no plan', avoid2: 'crowds and noise' }];
   // what the day's star, counted from your birth star, asks of you
   var TARA_DO = ['keep the day simple and close to home', 'ask about money; it is your wealth day', 'double-check before you send or sign', 'settle something you want to last', 'do the slow, patient task', 'go after the thing you want most', 'rest more than you think you need', 'lean on a friend; people help you today', 'make your biggest ask of the month'];
   var TARA_AVOID = ['taking on anything extra; it is your own star, a sensitive day', '', 'starting anything new; it is a danger day', '', 'pushing; expect delays', '', 'starting anything new; it is the hardest day of your cycle', '', ''];
@@ -749,7 +749,9 @@
     // what to do, what to avoid
     var dos = [], avoid = [];
     // yours first: the part of life the Moon lights for your sign, then what the day's star is from your birth star; what is the same for everyone comes last
-    dos.push(HS['do']); avoid.push(HS.avoid);
+    // the Moon stays in one sign for two or three days: each house has a second line for the second day, so two days in a row never read the same
+    var signAt = function (k) { return Math.floor(S.positions(new Date(noon.getTime() - k * 864e5)).Moon / 30) % 12; }, moonDay = signAt(1) !== moonIdx ? 0 : signAt(2) !== moonIdx ? 1 : 2;
+    var two = moonDay === 1; dos.push(two ? HS.do2 : HS['do']); avoid.push(two ? HS.avoid2 : HS.avoid);
     if (V) { dos.push(TARA_DO[V.tara]); if (TARA_AVOID[V.tara]) avoid.unshift(TARA_AVOID[V.tara]); }
     var PD_DO = { 1: 'start the thing you keep postponing', 2: 'reply instead of pushing', 3: 'post, call, or say it out loud', 4: 'clear the boring task first', 5: 'take the unplanned option', 6: 'check on the person who never asks', 7: 'take an hour with no screen', 8: 'send the invoice or ask for the raise', 9: 'finish or end one thing', 11: 'act on your first instinct', 22: 'plan one size bigger' };
     dos.push(PD_DO[pd]);
@@ -762,7 +764,17 @@
     if (ph[0] === 'waning') avoid.push('launching; the Moon is waning');
     avoid.push('anything important between ' + lucky.rahu + ' (Rahu Kaal)');
     var uniq = function (a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); };
-    return { date: now, verdict: verdict, total: total, agree: agree, systems: sys, areas: areas, lucky: lucky, dos: uniq(dos).slice(0, 3), avoid: uniq(avoid).slice(0, 4), pd: pd, vedic: V, phase: ph[0], house: house, houseOn: HS.on, night: HS.night, moonSign: SIGNS[moonIdx] };
+    // the lines come from different readers, so one can tell you to do what another tells you to avoid. Each line is tagged with what it pushes (p) and what it warns against (f); a line that clashes with one already kept is dropped. Avoid is settled first (the star's warning leads it), then Do.
+    var PUSH = { start: /start the (thing|new)|go after|unplanned|say yes to the plan|make the change|somewhere new|one size bigger|biggest ask|one thing you want for yourself|go for the win|first instinct|waiting for permission|thinking small/, rest: /rest more|keep the day simple|finish early|hour alone|no screen|slow, patient/, commit: /sign or commit|want to last|plant, build/, flex: /unplanned|make the change|travel or|somewhere new/, hunch: /first instinct|unplanned|out of a hunch/, check: /double-check/, ask: /biggest ask|for the favour|ask for the raise|ask for what you want/, social: /lean on a friend|reach out to a friend|meet someone|ask a friend|show your work/, alone: /hour alone|no screen|switch off|close to home/, fight: /hard conversation|compete/, romance: /like them|dress up|meet someone/, spend: /\bbuy\b/, travel: /travel or|somewhere new/ };
+    var WARN = { start: /starting anything|big beginnings|launch|anything extra|pushing; expect/, ask: /anything extra|pushing; expect/, commit: /locking in|signing|promis/, hunch: /betting on a hunch/, check: /out of a hunch/, travel: /travel for something new/, rest: /thinking small/, social: /crowd|staying out late|late nights/, alone: /cancelling on people/, fight: /picking fights|arguing|forcing an answer/, romance: /new romance|first dates/, spend: /buying|overspending/ };
+    var OPP = { start: 'rest', rest: 'start', commit: 'flex', flex: 'commit', hunch: 'check', check: 'hunch', social: 'alone', alone: 'social' };
+    var tagsOf = function (x, T) { var o = []; for (var k in T) if (T[k].test(x)) o.push(k); return o; }, keptP = [], keptF = [];
+    var keep = function (list, isDo) { return uniq(list).filter(function (x) { var p = tagsOf(x, PUSH), f = isDo ? [] : tagsOf(x, WARN);
+      var bad = p.some(function (t) { return keptF.indexOf(t) >= 0 || (keptP.indexOf(OPP[t]) >= 0 && p.indexOf(OPP[t]) < 0); }) || f.some(function (t) { return keptP.indexOf(t) >= 0; });
+      if (!bad) { keptP = keptP.concat(p); keptF = keptF.concat(f); } return !bad; }); };
+    if (V) dos.push(CLASS_DO[V.todayClass][1]);
+    avoid = keep(avoid, false); dos = keep(dos, true); if (!dos.length) dos = ['keep to your usual routine'];
+    return { date: now, verdict: verdict, total: total, agree: agree, systems: sys, areas: areas, lucky: lucky, dos: dos.slice(0, 3), avoid: avoid.slice(0, 4), pd: pd, vedic: V, phase: ph[0], house: house, houseOn: HS.on, night: two ? HS.night2 : HS.night, moonDay: moonDay, moonSign: SIGNS[moonIdx] };
   }
 
   /* ================= the look back: years that should have turned your life, so you can check us ================= */
