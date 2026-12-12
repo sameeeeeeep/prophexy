@@ -953,14 +953,18 @@
       var whenT = tiles.filter(function (t) { return t.k === 'when'; })[0], rdT = tiles.filter(function (t) { return t.k !== 'when'; });
       var rPic = function (t) { return t.img ? '<img class="' + (t.round ? 'rd' : 'cd') + (t.rev ? ' rev' : '') + '" src="' + t.img + '" alt="" loading="lazy">' : '<i class="rr-n">' + esc(t.num || '') + '</i>'; };
       var rMore = function (t) { return '<div class="gt-more" data-k="' + t.k + '" hidden>' + t.more + '</div>'; };
-      html = '<h2 class="ts-say' + (big.length > 95 ? ' l3' : '') + '">' + strongD(big) + '</h2>' +
-        '<div class="ts-card bt">' +
-        (leadB || whenT ? '<div class="bc bc-lead">' + (leadB ? '<p class="ts-lead"><b>Why</b>' + strongD(leadB[1]) + '</p>' : '') +
-          (whenT ? '<button type="button" class="gt bw" data-k="when" aria-expanded="false"><small>' + esc(whenT.tag) + '</small><i>' + esc(whenT.num) + '</i><em>' + esc(whenT.big) + '</em></button>' : '') + '</div>' + (whenT ? rMore(whenT) : '') : '') +
-        (mvB ? '<p class="ts-mv bc"><b>Your move</b>' + esc(mvB[1]) + '</p>' : '') +
-        (rdT.length ? '<div class="bc bc-rd"><b class="bc-h">Who I asked</b>' + rdT.map(function (t) { var w = String(t.tag).split(' · ');
-          return '<button type="button" class="gt rr" data-k="' + t.k + '" aria-expanded="false"><span class="rr-a"><b>' + esc(w[0]) + '</b><em>' + esc(w[1] || '') + '</em></span>' + rPic(t) +
-            '<span class="rr-c"><b>' + esc(t.big) + '</b>' + (t.sub ? '<em>' + esc(t.sub) + '</em>' : '') + '</span></button>' + rMore(t); }).join('') + '</div>' : '') +
+      // one treatment: the answer's planet as a large real photo off the right edge beside the headline, then a single black glass panel with a thin edge of light. Inside it: what the sky says in one smooth line, the facts in a row, your move.
+      var noorT = rdT.filter(function (t) { return t.k === 'noor'; })[0], colT = rdT.filter(function (t) { return t.k !== 'noor'; });
+      var pImg = noorT && noorT.img ? noorT.img : 'art/planets/moon.jpg', pCap = noorT ? noorT.big + (noorT.sub ? ', ' + noorT.sub.charAt(0).toLowerCase() + noorT.sub.slice(1) : '') : '';
+      var cols = [].concat(whenT ? [{ k: 'when', v: whenT.num, s: /best/i.test(whenT.big) ? 'best month' : whenT.big }] : [],
+        colT.map(function (t) { return t.k === 'ankit' ? { k: t.k, v: String(t.num), s: lowerFirst(t.big) } : t.k === 'vidya' ? { k: t.k, v: 'Moon', img: t.img, s: lowerFirst(t.big) } : { k: t.k, v: t.big, s: t.sub ? lowerFirst(t.sub) : 'your card' }; }));
+      html = '<div class="hx"><h2 class="ts-say' + (big.length > 95 ? ' l3' : '') + '">' + strongD(big) + '</h2><span class="hx-p"><img src="' + pImg + '" alt="" loading="lazy"></span>' + (pCap ? '<p class="hx-c">' + esc(pCap) + '</p>' : '') + '</div>' +
+        '<div class="ts-card hp">' +
+        (leadB ? (noorT ? '<button type="button" class="gt hp-t" data-k="noor" aria-expanded="false"><b>' + esc(noorT.big) + '</b><span>' + strongD(leadB[1]) + '</span></button>' + rMore(noorT)
+          : '<div class="hp-t"><b>Why</b><span>' + strongD(leadB[1]) + '</span></div>') : '') +
+        (cols.length ? '<div class="hp-cols n' + cols.length + '">' + cols.map(function (c) { return '<button type="button" class="gt hp-c" data-k="' + c.k + '" aria-expanded="false"><b>' + esc(c.v) + (c.img ? '<img src="' + c.img + '" alt="" loading="lazy">' : '') + '</b><em>' + esc(c.s) + '</em></button>'; }).join('') + '</div>' +
+          (whenT ? rMore(whenT) : '') + colT.map(rMore).join('') : '') +
+        (mvB ? '<p class="hp-mv"><b>Your move</b>' + esc(mvB[1]) + '</p>' : '') + '</div><div class="ts-card hp-why">' +
         fold('tx-why', 'Why', '', '<div class="ts-body">' + (restB.length ? '<ul class="ts-bites">' + restB.map(function (x) { return '<li>' + (x[0] ? '<b>' + x[0] + '</b>' : '') + strongD(x[1]) + '</li>'; }).join('') + '</ul>' : '') +
           (res.memo ? '<p class="ts-memo">' + esc(bite(res.memo, 80)) + '</p>' : '') + (src === 'ai' ? '<p class="ts-memo">Worded by your Claude, from your chart.</p>' : '') + '</div>') + '</div>';
     } else {
@@ -1028,6 +1032,7 @@
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.4); }
   // kismat's readers: each one is one of the real readings behind an answer, with what it found and its full reasoning.
   // They are kismat's characters, not people; nothing here is invented beyond their names.
+  function lowerFirst(x) { x = String(x || ''); return /^[A-Z]([a-z]|\s)/.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x; }
   function readers(res) {
     var F = res.facts, V = F.V, tw = TOPIC_WORD[res.q.topic] || 'this', out = [], dm = function (d) { return d ? d.getDate() + ' ' + MONTHS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '') : ''; };
     var RELW = { trine: 'in harmony with', sextile: 'friendly to', conj: 'right on', square: 'rubbing against', opp: 'opposite' };
